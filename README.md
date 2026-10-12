@@ -1,77 +1,79 @@
-# Satellite Studio
+# 🛰️ Satellite Studio V4
 
-**InSAR & Lunar Research · Prototype 0.5.2 · Windows x64**
+**위성 자료 검색부터 InSAR 해석, 공간분석, 결과 탐색까지 하나의 연구 작업 공간에서.**
 
-[한국어](docs/README.ko.md) · [日本語](docs/README.ja.md) · [Quick start](docs/QUICKSTART.md) · [Release notes](docs/RELEASE-v0.5.2.md)
+![V4](https://img.shields.io/badge/Release-V4-16324F) ![Internal version](https://img.shields.io/badge/Source-4.0.6-007F86) ![Platform](https://img.shields.io/badge/Platform-Windows_x64-4567A9) ![Python](https://img.shields.io/badge/App-Python_3.12-3776AB)
 
-Satellite Studio connects satellite-data discovery, downloads, input checks, processing and result inspection in a project-based desktop workspace. The current prototype brings together **MintPy-based InSAR** and an independent **Lunar / ODE terrain and thermal** module.
+[English](docs/README.en.md) · [日本語](docs/README.ja.md) · [빠른 시작](docs/QUICKSTART.md) · [V4 업데이트](docs/RELEASE-v4.md) · [리소스 다운로드](resources/SatelliteStudio-v4.0-Full-Resources.zip)
 
-The interface manages the workflow; the scientific inputs, processing engines, units and assumptions remain explicit. It is a research prototype, not a completed general-purpose multi-sensor platform.
+> **2026-10-12 · V4 리소스 코드 업데이트**  
+> OneDrive 바탕화면의 V4 리소스 패키지를 비공개 저장소에 반영했습니다. 배포 파일명은 `v4.0`, 포함된 시작 화면과 설치 설정의 내부 버전은 `4.0.6`입니다. 이 저장소에는 편집 가능한 코드·리소스·빌드 설정·문서를 제공합니다.
 
-## Research workflow
+## V4에서 달라진 작업 흐름
 
 ```text
-Create or open a project
-        ↓
-Data Research  →  Search, select, process remotely where supported, download
-        ↓
-Data Input     →  Inspect files, select an area, check analysis readiness
-        ↓
-Analysis tools →  Run the selected engine and retain its settings and logs
-        ↓
-Results        →  Inspect maps, terrain, profiles and time series as applicable
-        ↓
-Research       →  Compare outputs, export measurements and retain project records
+자료검색 → 데이터 인풋 → 검사 · MintPy 검증 → 해석
+                                            ↓
+최근 작업물 ← 저장된 해석 결과 ← 결과보기 · 2D / 3D / 시계열
+                                            ↓
+                     공간분석 · 구역 팔레트 / SKATER / 침하판 / Moran
 ```
 
-## Two independent workspaces
-
-| | InSAR | Lunar / ODE |
-|---|---|---|
-| Data discovery | Official ASF Vertex browser, native ASF search and guided SBAS stack selection | Supported official PDS/MIT catalogs, with a separate official browser |
-| Processing | User-initiated HyP3 interferogram requests; local MintPy workflow and tool interface | Supported LOLA/SLDEM2015 elevation and Diviner GHRM terrain/thermal workflows |
-| Inspection | Input checks, AOI selection, MintPy validation and execution logs | Label/data pairing, structure, units, lunar coordinates and valid AOI pixels |
-| Results | 2D maps, pixel time series, GPU DEM terrain and PNG/CSV/GeoTIFF exports | 2D/3D layers, profiles, area comparisons, measurements and research notes |
-
-### InSAR
-
-Search for acquisitions, inspect a compatible stack, define pair criteria and submit supported interferogram jobs through the connected ASF account. Account job history, remote processing status and local downloads are kept distinct.
-
-Continue through **Check Data → Validate in MintPy → Start Analysis**. The desktop GUI remains separate from the external MintPy environment. The supplied screens show MintPy 1.6.4 with 70 connected tools; actual availability depends on the connected engine.
-
-The viewer keeps original filenames and units visible, links compatible results to pixel time series, and provides a GPU terrain view. Where enabled, vertical motion is an **estimate under a zero-horizontal-motion assumption**, not a directly observed vertical displacement.
-
-### Lunar / ODE
-
-Create a separate Lunar project, search supported products, retain the numerical data and matching labels, then run terrain, thermal or combined analysis. Inspect numerical layers, terrain geometry, point values, profiles and region comparisons; retain settings and research notes with the project.
-
-The supported product families are deliberately limited. Diviner GHRM products are **conditioned static maps**, not per-pixel observation time series. A product's coverage period must not be presented as a temperature animation.
-
-## Appearance and source navigation
-
-**Dark mode / White mode** applies to workspace controls, plots and 3D annotations. The project-start screen retains the navy appearance and the InSAR/Lunar background selected by the module.
-
-The standalone **Visual Scripting** HTML explores UI, Analysis Engine, Spatial Analysis and the included MintPy source. It is a **read-only source explorer**: edges represent static imports and call candidates, not an executable node pipeline or a complete runtime trace.
-
-## Scientific boundaries
-
-| Distinction | How to read the result |
+| 작업 | V4에 포함된 기능 |
 |---|---|
-| File integrity vs. scientific validity | A complete download or a successful process exit does not validate an observation. |
-| DEM height vs. displacement | Terrain elevation, LOS displacement and estimated vertical motion are different quantities. |
-| Display scale vs. exported values | Height/motion exaggeration is for display; it is not a new physical measurement. |
-| Grid spacing vs. resolving power | A smaller displayed pixel does not establish finer instrument resolution. |
+| 자료와 입력 | ASF·ASTER 자료검색, 통합 InSAR 입력, NISAR 입력·검사 관련 코드 |
+| 분석과 지형 | 별도 MintPy 엔진 연결·검수, ASC/DESC 정렬과 East/Up 결합, ASTER 지형 통합 |
+| 공간분석 | 구역 팔레트, SKATER 군집, 가변 반경 침하판 배치·피복, Moran 공간통계 |
+| 결과 탐색 | 2D 지도, DEM 기반 3D 지형, 지점·그룹 시계열, 영역 통계, 집중 보기 |
+| 내보내기 | PNG·CSV·GeoTIFF, Google Earth용 범위 KML/KMZ, 침하판 시계열 비교 |
+| 사용성 | 한국어·영어 전환, 결과 도구창, 최근 작업물과 프로젝트 관리, 종료·취소 처리 |
 
-Cloud synchronization, general cross-sensor fusion, raw thermal calibration and thermal-inertia inversion are not claimed as implemented. No field-validation accuracy or universal compatibility guarantee is claimed here.
+## 소스를 지도처럼 살펴보기
 
-## Distribution
+![V4 Source Atlas](SatelliteStudioV4/docs/visual-source-atlas-overview.png)
 
-**Documentation updated; 0.5.2 file upload is pending.** This documentation commit does not attach the installer, resource ZIP, offline HTML or screenshots. The old `SatelliteStudio-Full-Source.zip` remains a legacy archive and is not the new Prototype package.
+![소스 탐색 상세](SatelliteStudioV4/docs/visual-source-atlas-code.png)
 
-See [Distribution status](docs/DISTRIBUTION.md) for the exact supplied filenames and SHA-256 values. No unavailable download buttons are shown.
+리소스 패키지에 포함된 소스 탐색 화면입니다. `build_visual.py`로 독립 HTML 소스 탐색기를 만들 수 있습니다. 정적 코드 연결을 탐색하는 화면이며 실행형 노드 파이프라인이나 전체 런타임 추적을 의미하지 않습니다.
 
-## Documentation and provenance
+## 편집 가능한 리소스 코드
 
-[Quick start](docs/QUICKSTART.md) · [0.5.2 update](docs/RELEASE-v0.5.2.md) · [Distribution status](docs/DISTRIBUTION.md) · [Previous 0.1.0 README](docs/archive/README-0.1.0.md)
+```text
+SatelliteStudioV4/
+├── launcher.py            앱 시작점
+├── satellite_studio_v4/   앱 · 입력 · 해석 · 공간분석 · 결과보기
+├── engine_bridge/         외부 엔진 연결
+├── assets/                화면 리소스와 출처 정보
+├── docs/                  가이드 · 릴리스 기록 · 검토 자료
+├── requirements-build.txt 빌드 환경 패키지 목록
+└── Source-Manifest.json   원본 파일별 SHA-256
+resources/
+└── SatelliteStudio-v4.0-Full-Resources.zip
+```
 
-The feature descriptions follow the supplied 0.5.2 resource archive, its release documents and the author's application screenshots. Earlier release records retain their original scope; they are not relabeled as new 0.5.2 test results. Third-party source and license notices remain intact.
+원본 패키지의 **응용 Python 코드 177개 / 전체 Python 파일 184개**를 보존했습니다. 앱 보호용 `.pyd` 파일은 포함되지 않으며, 외부 라이브러리의 네이티브 확장은 별도입니다. EXE 및 설치 프로그램은 이번 코드 업로드에 포함하지 않았습니다.
+
+## 시작하기
+
+Windows에서 앱은 **Python 3.12**, MintPy 엔진은 별도 **Python 3.11** 환경을 사용합니다.
+
+```powershell
+cd SatelliteStudioV4
+python -m pip install -r requirements-build.txt
+python launcher.py
+```
+
+환경별 GIS/Qt 의존성이 필요합니다. 엔진 및 도움말에서 외부 MintPy 환경을 연결하고 검수한 뒤 해석하세요. [빠른 시작](docs/QUICKSTART.md)과 [원본 가이드](SatelliteStudioV4/Guide-v4.html)를 함께 참고할 수 있습니다. 원본 가이드의 6개 목차 설명은 이전 기록이며, 후속 릴리스 문서는 7개 목차를 기준으로 합니다.
+
+## 결과를 읽을 때
+
+- 단일 궤도 LOS는 시선 방향 변위입니다. 수직 추정은 수평변위 0, ASC+DESC의 East/Up 결합은 N=0 가정을 사용합니다.
+- 지형 높이, 변위, 표시 배율은 서로 다른 값입니다. 재표본화한 격자 간격은 센서 해상도를 높이지 않습니다.
+- 해석 결과 파일은 보존되지만 팔레트·SKATER·침하판·Moran의 현재 편집 상태는 세션 메모리에 유지됩니다. 필요한 결과를 직접 내보내세요.
+- 포함된 과거 검증 문서는 당시 입력·범위·조건에 대한 기록입니다. 이번 업로드를 새로운 실측 정확도 검증으로 제시하지 않습니다.
+
+## 업데이트 기록과 출처
+
+[V4 업데이트](docs/RELEASE-v4.md) · [배포 및 무결성](docs/DISTRIBUTION.md) · [이전 Prototype 0.5.2 기록](docs/RELEASE-v0.5.2.md) · [초기 README](docs/archive/README-0.1.0.md)
+
+소스·리소스는 제공된 V4 ZIP에서 가져왔습니다. 원본 릴리스 문서와 타사 라이선스·출처 표기는 그대로 보존했습니다. 저장소의 비공개 설정은 코드 사용권을 새로 부여하는 라이선스가 아닙니다.

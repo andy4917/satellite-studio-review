@@ -1,0 +1,113 @@
+{
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "type": "Feature",
+            "geometry": {
+                "coordinates": [
+                    [
+                        [
+                            125.54829,
+                            38.04658
+                        ],
+                        [
+                            124.76912,
+                            35.93468
+                        ],
+                        [
+                            127.43857,
+                            35.26035
+                        ],
+                        [
+                            128.29346,
+                            37.35115
+                        ],
+                        [
+                            125.54829,
+                            38.04658
+                        ]
+                    ]
+                ],
+                "type": "Polygon"
+            },
+            "properties": {
+                "centerLat": null,
+                "centerLon": null,
+                "stopTime": "2026-09-27T10:26:42Z",
+                "fileID": "NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001",
+                "flightDirection": "DESCENDING",
+                "pathNumber": 133,
+                "processingLevel": "SME2",
+                "url": "https://nisar.asf.earthdatacloud.nasa.gov/NISAR/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.h5",
+                "startTime": "2026-09-27T10:26:07Z",
+                "sceneName": "NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001",
+                "browse": [],
+                "platform": "NISAR",
+                "bytes": {
+                    "NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.h5": {
+                        "bytes": 100663296,
+                        "format": "HDF5"
+                    },
+                    "NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.h5.iso.xml": {
+                        "bytes": 77418,
+                        "format": "XML"
+                    },
+                    "NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001_QA_STATS.h5": {
+                        "bytes": 5432,
+                        "format": "HDF5"
+                    },
+                    "NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.rc.yaml": {
+                        "bytes": 4275,
+                        "format": "YAML"
+                    }
+                },
+                "md5sum": null,
+                "frameNumber": 70,
+                "granuleType": null,
+                "orbit": 6114,
+                "polarization": null,
+                "processingDate": "2026-09-29T06:36:23Z",
+                "sensor": "L-SAR",
+                "pgeVersion": "R05.02.0",
+                "crid": "P05023",
+                "mainBandPolarization": [
+                    "HH",
+                    "HV"
+                ],
+                "sideBandPolarization": [
+                    "HH",
+                    "HV"
+                ],
+                "frameCoverage": "Full",
+                "jointObservation": false,
+                "rangeBandwidth": null,
+                "productionConfiguration": "PR",
+                "collectionName": "NISAR_L3_SME2_PROVISIONAL_V1",
+                "orbitType": null,
+                "fileName": "NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.h5",
+                "beamModeType": null,
+                "additionalUrls": [
+                    "https://nisar.asf.earthdatacloud.nasa.gov/NISAR-JPL-PRIVATE-DATA/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.context.json",
+                    "https://nisar.asf.earthdatacloud.nasa.gov/NISAR-JPL-PRIVATE-DATA/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.dataset.json",
+                    "https://nisar.asf.earthdatacloud.nasa.gov/NISAR-JPL-PRIVATE-DATA/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.h5.log",
+                    "https://nisar.asf.earthdatacloud.nasa.gov/NISAR-JPL-PRIVATE-DATA/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.met.json",
+                    "https://nisar.asf.earthdatacloud.nasa.gov/NISAR/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.h5.iso.xml",
+                    "https://nisar.asf.earthdatacloud.nasa.gov/NISAR/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.rc.yaml",
+                    "https://nisar.asf.earthdatacloud.nasa.gov/NISAR/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001_QA_STATS.h5"
+                ],
+                "s3Urls": [
+                    "s3://sds-n-cumulus-prod-nisar-jpl-private-data/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.context.json",
+                    "s3://sds-n-cumulus-prod-nisar-jpl-private-data/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.dataset.json",
+                    "s3://sds-n-cumulus-prod-nisar-jpl-private-data/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.h5.log",
+                    "s3://sds-n-cumulus-prod-nisar-jpl-private-data/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.met.json",
+                    "s3://sds-n-cumulus-prod-nisar-products/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.h5",
+                    "s3://sds-n-cumulus-prod-nisar-products/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.h5.iso.xml",
+                    "s3://sds-n-cumulus-prod-nisar-products/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001.rc.yaml",
+                    "s3://sds-n-cumulus-prod-nisar-products/NISAR_L3_SME2_PROVISIONAL_V1/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001/NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001_QA_STATS.h5"
+                ],
+                "groupID": "NISAR_L3_PR_SME2_031_133_D_070_4005_DHDH_A_20260927T102607_20260927T102642_P05023_N_F_J_001",
+                "conceptID": "C2854344945-ASF"
+            }
+        }
+    ]
+}

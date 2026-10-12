@@ -1,27 +1,20 @@
-# Distribution status — Prototype 0.5.2
+# V4 배포 및 무결성
 
-[Overview](../README.md) · [Release notes](RELEASE-v0.5.2.md)
+2026-10-12 · 비공개 저장소 리소스 코드 업데이트
 
-**Documentation is updated. The three 0.5.2 distribution files and screenshot gallery have not been uploaded by the documentation commit.** The existing root `SatelliteStudio-Full-Source.zip` is retained as a legacy archive, not relabeled as the new package.
+| 항목 | 상태 |
+|---|---|
+| 편집 가능한 코드·리소스 | `SatelliteStudioV4/`에 업로드 |
+| 원본 Full-Resources ZIP | `resources/SatelliteStudio-v4.0-Full-Resources.zip`에 업로드 |
+| 독립 EXE / Setup EXE | 이번 업로드에서 제외 |
+| 독립 VisualScripting HTML | 별도 업로드하지 않음; 소스의 `build_visual.py`로 생성 가능 |
+| 기존 `SatelliteStudio-Full-Source.zip` | 과거 버전 아카이브; V4 패키지가 아님 |
 
-## Supplied files
+파일명은 v4.0, 소스 시작 화면과 설치 설정의 내부 버전은 4.0.6입니다.
 
-| Filename | Exact bytes | Upload status |
-|---|---:|---|
-| `SatelliteStudioPrototypeSetup.exe` | 242,076,571 | Pending |
-| `SatelliteStudioPrototype-Full-Resources.zip` | 13,720,901 | Pending |
-| `SatelliteStudioPrototype-VisualScripting.html` | 9,066,074 | Pending |
+**원본 ZIP 크기:** 11,833,900 bytes  
+**SHA-256:** `b1d668055d55c5b905d8798cd2566d603ce41401229069f74ae484bd421bbfaa`
 
-```text
-8853ebe7994c6ddfe416d9ac071d64d3840a40fb65ed58a7ac86576f0047f944  SatelliteStudioPrototypeSetup.exe
-761fddd1cec593cdd3970fbd537ba7fa584a1b3164e4522bfd6061d64c9acd54  SatelliteStudioPrototype-Full-Resources.zip
-42f767e46406b5364996b42f2cbeb06ac26e95a8887fa4372b001b3f417f31ae  SatelliteStudioPrototype-VisualScripting.html
-```
+[원본 리소스 ZIP 받기](../resources/SatelliteStudio-v4.0-Full-Resources.zip) · [원본 파일별 manifest](../SatelliteStudioV4/Source-Manifest.json)
 
-These are locally calculated file hashes, not code signatures or an independent assessment of installer safety. The installer was not executed for this update.
-
-## Prepared layout
-
-The separate publication bundle is prepared for `ruchio3480/satellite-studio` only: repository ID `1374051653`. It contains a screenshot gallery and overview, an unchanged `prototype/` source/resource tree, release notes, the three supplied files and an uploader.
-
-The uploader stops if the destination is not private or does not match the expected repository, checks local file hashes, preserves the existing legacy archive, and does not create GitHub Pages, a public repository, a gist or new collaborators. An actual GitHub upload must finish before this status is changed to completed.
+압축 해제한 원본 파일은 manifest의 SHA-256과 일치합니다. README 등 저장소 소개 문서는 원본 폴더 밖에서 관리합니다. 타사 라이선스 및 원본 문서는 보존했습니다.
