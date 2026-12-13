@@ -1,4 +1,29 @@
-# 🛰️ Satellite Studio V4
+# Satellite Studio
+
+Windows용 위성 지반변위 분석 도구입니다. ASF에서 관측 자료를 찾고, MintPy로 시계열을 계산하고, 현장 침하판과 위성 격자의 변화를 대조합니다.
+
+**2026.12.12 · 개발 보존본 11.0.0**  
+[전체 버전 기록](CHANGELOG.md) · [V11 소스](SatelliteStudioV11/) · [실행 및 빌드 안내](SatelliteStudioV11/README.md) · [검증 결과와 한계](docs/releases/SatelliteStudio-v11-QA.md) · [원본 ZIP](resources/SatelliteStudio-v11.0.0-Full-Resources.zip)
+
+## V11의 주요 변경
+
+- 관측망이 끊겨 값을 구할 수 없는 칸과 실제 변위가 0인 칸을 구분합니다.
+- 현장·위성 자료를 함께 회귀 분석할 때 두 자료가 공유하는 관측일만 사용합니다.
+- 입력 검사와 설정을 나란히 표시하고 기울기 분석, 저장 후 종료, 폴더 선택과 한국어·영어·일본어 전환을 보완했습니다.
+
+12월 12일 설치본 시험에서 15회 실행에 걸쳐 반복 포함 180개 항목을 확인했습니다. 실측과 위성 자료 805쌍은 기존 입력의 대응을 다시 확인한 수치입니다. NISAR 실자료 전 과정은 검증이 남아 있습니다.
+
+## 소스와 버전 구분
+
+`SatelliteStudioV11/launcher.py`가 V11의 시작점입니다. 내부의 `satellite_studio_v4` 모듈 이름은 호환성을 위해 유지했습니다. 루트의 `SatelliteStudioV4/`는 앞서 보관한 별도 버전입니다. V9의 일반인 모드 실험과 채팅 연동 버전은 서로 다른 개발 경로입니다.
+
+원본 ZIP의 SHA-256은 `f6f12ccc75bc67c72d89556446b5bdb9aee2cd87d8350b7ce6bacee449c8c1ad`입니다. 설치 프로그램과 분석 현장의 원시 관측 파일은 이번 커밋에 포함하지 않았습니다. 외부 배포 전 제3자 라이선스와 이미지의 사용 조건을 확인하세요.
+
+---
+
+## 보존 문서 · 2026년 10월
+
+### Satellite Studio V4
 
 **위성 자료 검색부터 InSAR 해석, 공간분석, 결과 탐색까지 하나의 연구 작업 공간에서.**
 

@@ -1,0 +1,2437 @@
+{
+  "schema": "SatelliteStudioV11.Source/1",
+  "application_version": "11.0.0",
+  "application_python_files": 258,
+  "total_python_files": 381,
+  "agent_resources": [
+    "docs/AI-Agent-Guide.md",
+    "tools/studio_agent_client.py",
+    "satellite_studio_v4/app/live_control.py",
+    "satellite_studio_v4/app/agent_connection.py",
+    "satellite_studio_v4/app/codex_session.py",
+    "satellite_studio_v4/app/codex_chat.py"
+  ],
+  "first_party_pyd_files": 0,
+  "files": {
+    "assets/chevron-dark.svg": {
+      "sha256": "90177b767b347c77a4fb8d358cd1bbd0dcd737d6a7244c8faa031ff7a430caba",
+      "bytes": 184
+    },
+    "assets/chevron-light.svg": {
+      "sha256": "af31ebc360b3d971eefcac59e1e99804e5313f29fcaecdd9dd47e8f4905794cc",
+      "bytes": 184
+    },
+    "assets/engine/conda-win-64.lock": {
+      "sha256": "6d4ae9f1f5092cfbc5c69d59cf9433fb918e46e26f3d09b335bb040523934f4a",
+      "bytes": 22374
+    },
+    "assets/engine/engine-lock.json": {
+      "sha256": "20813ea5154a922f8be6a238c14e53524e8d863f7fc514a0e9c4cc3482c74ea4",
+      "bytes": 94400
+    },
+    "assets/engine/pip-lock.json": {
+      "sha256": "9cb683fd40eae8737ceaad93654bf3a96caa869e8acd00880baa9a3d2719f76f",
+      "bytes": 83977
+    },
+    "assets/engine/pip-win-64.lock": {
+      "sha256": "8a7467aba44198bf4e170825043ea633b6d4a45c96de09183980263a73f1b063",
+      "bytes": 15873
+    },
+    "assets/locale/analysis.json": {
+      "sha256": "70bebf12138452bbc90bbd0261765f9623b84709cf406b1558b431df939dd1da",
+      "bytes": 55386
+    },
+    "assets/locale/interface.json": {
+      "sha256": "138b40e70207204f1769fe9de5f258d7594615ee9f568f175e0612001193adae",
+      "bytes": 716231
+    },
+    "assets/nisar-provenance.json": {
+      "sha256": "f8c14a8214f3469567ed6403eca805b38fb7d0aecf0c1401f771df3ac25ae8a4",
+      "bytes": 437
+    },
+    "assets/studio-v11.ico": {
+      "sha256": "764e0e986e1d5a561464600c7c27a6f6192684af2f3be57b1f45a08de4215544",
+      "bytes": 155676
+    },
+    "assets/studio-v11.png": {
+      "sha256": "abceaeb2cd57fe7fe0f81304ac62693a8442fbc444784f1d27a6efdb23aa9f0f",
+      "bytes": 1586930
+    },
+    "assets/version-v11.txt": {
+      "sha256": "8fbfe698fec91fb41f857e994af576658cea71f6b96faa812405ec8956b39f47",
+      "bytes": 616
+    },
+    "assets/welcome-nisar-source.txt": {
+      "sha256": "e58bc4231a1fd80807639b7d865f677469d8f1ab0d6263533f1cec6a34541aa3",
+      "bytes": 395
+    },
+    "assets/welcome-nisar.jpg": {
+      "sha256": "3234921fd829a091773b73e00dbefd6397b3860aa662b4240a1d1f7b805468a0",
+      "bytes": 1179998
+    },
+    "assets/welcome-sentinel1-source.txt": {
+      "sha256": "4b4561ea20fea537fdd8c1ae05dba6023229feaf3ba00b7db543c67879a0bde8",
+      "bytes": 757
+    },
+    "assets/welcome-sentinel1.jpg": {
+      "sha256": "5145e892de798ee2ffa229a46b4ac51e0e827992ef506bd2a53f1074ae725ba2",
+      "bytes": 1618837
+    },
+    "assets/welcome-terrain.png": {
+      "sha256": "a1e5eaa1031266b242dac457ad0442945d05f04df3827b5ecac35223c9f54d1f",
+      "bytes": 2039309
+    },
+    "build_visual.py": {
+      "sha256": "1548052be2d6ea355ce56120d1df5ef7bd3da332036e285c854014a29437d432",
+      "bytes": 17637
+    },
+    "collect_notices.py": {
+      "sha256": "322956592fc61887c8f638912dca602b6b6a0dce31a12933b429c6d92610350b",
+      "bytes": 1260
+    },
+    "docs/AI-Agent-Guide.md": {
+      "sha256": "6b3f360ea246699ede921a2ec3f076887048d9477d1510fbaef3dd10c629ba4a",
+      "bytes": 34060
+    },
+    "docs/build_engine_lock.py": {
+      "sha256": "08d5dd71a072202b2896228e6bebfda84bc369867b8110e41fc79fc89243d6d9",
+      "bytes": 8345
+    },
+    "docs/build_pip_lock.py": {
+      "sha256": "0ec58d5ce39b59ea0be5a6937f0be95413147149e9f828a276a5cb19a7cc3c75",
+      "bytes": 11543
+    },
+    "docs/cli_prep_nisar.py": {
+      "sha256": "9f1dc9751f55ca5b7457dfa8fa40eb9b4a3b762c31cd1bf2d4f2991b84803b5b",
+      "bytes": 3231
+    },
+    "docs/MintPy-LICENSE.txt": {
+      "sha256": "2c786535db9cc27ea36a2a569498023ff087e724ace1ade9682382a2d9b12290",
+      "bytes": 35900
+    },
+    "docs/nisar_corrections.py": {
+      "sha256": "a9684cfe4aa74c8046e6ef3330475b3a170daa61b171482eef0ca23bd6b22296",
+      "bytes": 6713
+    },
+    "docs/nisar_engine.py": {
+      "sha256": "01d424a6d3b0aba276de8a953fc8b776e2ed4b5389ee70007acaa3775f498b30",
+      "bytes": 7988
+    },
+    "docs/prep_nisar.py": {
+      "sha256": "987cdc9843c46e1ee826f0df04d75ae882e5e89fdc377cbae55e228cf4641b50",
+      "bytes": 48331
+    },
+    "engine_bridge/bridge.py": {
+      "sha256": "6dd1d6782cdbae7d84b3c8f4ef75b0b5dec3ebf25d64984c37fe89d0ee86e630",
+      "bytes": 5306
+    },
+    "engine_bridge/compat.py": {
+      "sha256": "f898f61ed176ffae9d0008aa8552c39d098e30babdb3918b161ec023d8a66a81",
+      "bytes": 1002
+    },
+    "engine_bridge/hyp3_compat.py": {
+      "sha256": "644a32d353184987c7d976d78d8a4870b5dfb6a88534c2aff8fddbfeae9b1679",
+      "bytes": 2232
+    },
+    "engine_bridge/preflight.py": {
+      "sha256": "182ba50a85d386b4007f6c38521ff3b6e2c67ce04d753cc0491ff32ade075e7e",
+      "bytes": 1951
+    },
+    "Guide-v11.html": {
+      "sha256": "0af1fb392b8ec59ec318ee15e358600bb948f443362b110f642a6289a8943539",
+      "bytes": 104118
+    },
+    "launcher.py": {
+      "sha256": "a9c2e060b260ec0b43eedd8077f8a1ca3e9dd871ab985538600136a42340e0fa",
+      "bytes": 15362
+    },
+    "package_full_source.py": {
+      "sha256": "f907d77901c59688199eb2e999a998893580f0b8cce89ee7bda0e3718f538bd5",
+      "bytes": 3558
+    },
+    "package_release.py": {
+      "sha256": "7763eca9063b451c243ffcdc2b96e6e33b82408b1b51c3e27e0036779c529206",
+      "bytes": 6543
+    },
+    "README.md": {
+      "sha256": "48d91e7bd6f8813e74a621d4133554fca6405ec6976f4f423d7b619bb35886ae",
+      "bytes": 2713
+    },
+    "requirements-build.txt": {
+      "sha256": "4da7a1e7f9b30686b6130776761ce67551629d9b78415da343482b3576b61e99",
+      "bytes": 1865
+    },
+    "satellite_studio_v4/__init__.py": {
+      "sha256": "ba9bd9375148ab1f7aedbb30d1e6cbdb6db5bd0f3563c6283c9835a61676bf3f",
+      "bytes": 74
+    },
+    "satellite_studio_v4/analysis/__init__.py": {
+      "sha256": "731ce0de18f0e049af432fa17bf112c45ba2cbe51f5c362d0f7a2f2a8ece7cf9",
+      "bytes": 97
+    },
+    "satellite_studio_v4/analysis/acquisition.py": {
+      "sha256": "2dafa0c589a9da70b49d289ebf1bf07cbae6b7e67a36fb4a8e8d4b62ceeae0d2",
+      "bytes": 15303
+    },
+    "satellite_studio_v4/analysis/aster_view.py": {
+      "sha256": "b4fd514f341bcaf386241098c4f68f6f99af21ad3deb9afae2b8b297f9719f09",
+      "bytes": 3961
+    },
+    "satellite_studio_v4/analysis/calendar_series.py": {
+      "sha256": "4c5efc9ddfbbd690a7868b1292849354597e1373a42e5ab7bc0781587f114957",
+      "bytes": 5001
+    },
+    "satellite_studio_v4/analysis/combined_terrain.py": {
+      "sha256": "600bfd37c5cc5f433ae57be91e14cd5a2b3ffaba61a30dbc9a931b5a6d13e84d",
+      "bytes": 11292
+    },
+    "satellite_studio_v4/analysis/engine_install.py": {
+      "sha256": "3eb9d6b0f610bd8fe28b042615f383e2bee797549845575db6db945ed0f03128",
+      "bytes": 16359
+    },
+    "satellite_studio_v4/analysis/engine_qa.py": {
+      "sha256": "07140a19d812fbf109654fcf015c67b24dd4663e1fc6b6c0392cb95d1ec61384",
+      "bytes": 3338
+    },
+    "satellite_studio_v4/analysis/integration.py": {
+      "sha256": "3f4aa3a4c26b10364b1a5e5020b61f188a1c552699270ae129a613941fedbc2c",
+      "bytes": 14862
+    },
+    "satellite_studio_v4/analysis/landfill_design.py": {
+      "sha256": "d6da7581e87922d9b5760c3a91e322aa2e682290f166bbd11a409f27261dd118",
+      "bytes": 29288
+    },
+    "satellite_studio_v4/analysis/lifecycle.py": {
+      "sha256": "f0d7dbc8b5e8bb965f229bfb107614effc35b47ac45552014ecc02981279a4a3",
+      "bytes": 3181
+    },
+    "satellite_studio_v4/analysis/mintpy_settings.py": {
+      "sha256": "a15c568743700ff727a7039288ff959017d4eb491dd487363cbf30518ce25452",
+      "bytes": 11825
+    },
+    "satellite_studio_v4/analysis/multi_view.py": {
+      "sha256": "5d8c756bad5a68ea1f180cb3c31ba699b55d9d26d55fa7e37f23d59559d074d5",
+      "bytes": 26210
+    },
+    "satellite_studio_v4/analysis/multigeometry.py": {
+      "sha256": "910ae7732a894e3bba7caa1875d2aa5c977087d2702813d5c35b01e5719a5e2b",
+      "bytes": 37767
+    },
+    "satellite_studio_v4/analysis/plates.py": {
+      "sha256": "fd22ac18c1a7f561557999aba7128db8f02d03c455ae56fd0c0db7c7edce8231",
+      "bytes": 38604
+    },
+    "satellite_studio_v4/analysis/plates_view.py": {
+      "sha256": "f080fe42ac87546aa8719700af091255898a312e80fd6d3308f9b014a4ac83a4",
+      "bytes": 22407
+    },
+    "satellite_studio_v4/analysis/presentation.py": {
+      "sha256": "d37003143ec9263d0be7d9749f37ccd84adc3652c22cc2b3c1044f35e3f8c1a7",
+      "bytes": 298
+    },
+    "satellite_studio_v4/analysis/qa.py": {
+      "sha256": "74400bff70baa87c0d0c949d8adb468fe8ee8cb2d3c44ce01627f3810e9f38f7",
+      "bytes": 9918
+    },
+    "satellite_studio_v4/analysis/research_hub.py": {
+      "sha256": "dff09ebd26e23a58e1268ec3ebfbc69d5e22f727f0d180327b2a4d4085ecd7fa",
+      "bytes": 6147
+    },
+    "satellite_studio_v4/analysis/research_view.py": {
+      "sha256": "90cce2b9c3197ae497304c68e7395bb31d7fdd8e3458c4ac0fe86a86e2c96a25",
+      "bytes": 8914
+    },
+    "satellite_studio_v4/analysis/result_io.py": {
+      "sha256": "4c7ee59a9a5a3689ca78dc116056224438a9292e36b65a6d05c72d848fe9b5a2",
+      "bytes": 10677
+    },
+    "satellite_studio_v4/analysis/results_view.py": {
+      "sha256": "11c84019330156551176b0c5cfb6e9307113ad44403cd6a601f448b0cee50cd1",
+      "bytes": 18446
+    },
+    "satellite_studio_v4/analysis/slope_model.py": {
+      "sha256": "39a8ac107c0cc8ebfc811948116290e3e279e189ea6a786a5cce0deca60f8cf5",
+      "bytes": 23412
+    },
+    "satellite_studio_v4/analysis/terrain_source.py": {
+      "sha256": "f7a06695de5f8ea22a356d885d85f7d405007b88ceff324849b2c58ed30c7952",
+      "bytes": 1105
+    },
+    "satellite_studio_v4/analysis/terrain_view.py": {
+      "sha256": "b995fb4d55a4374d87a90df0bde4412175ce76cbae90232c838c8f1b9aa640e8",
+      "bytes": 18598
+    },
+    "satellite_studio_v4/analysis/window.py": {
+      "sha256": "521cad278447854ba414420e94639eb295034142c131c4035d0d6a83d948c7be",
+      "bytes": 3091
+    },
+    "satellite_studio_v4/analysis/workflow.py": {
+      "sha256": "fbe04c02b7f996b4e036c91fc534906f1fedf996b0a85903bb66824b948777ee",
+      "bytes": 4458
+    },
+    "satellite_studio_v4/app/__init__.py": {
+      "sha256": "0b667cfc7f11cb549bff4faea286f27f81ce2b3f53dbef33291e02612a075576",
+      "bytes": 115
+    },
+    "satellite_studio_v4/app/agent_connection.py": {
+      "sha256": "ff3353fb9e96cb30ef53d3b4c43d2bf9d2cd45b0d3d8b100c2b9cd041e53bd62",
+      "bytes": 17019
+    },
+    "satellite_studio_v4/app/agent_credentials.py": {
+      "sha256": "89eb21b87dce6a9c6e5e37c2a9aa936c73e8cb063670a237f598d14ad0a0c4b0",
+      "bytes": 7475
+    },
+    "satellite_studio_v4/app/agent_files.py": {
+      "sha256": "d861b482b464c9ba757c2f4bce6c7aedc3f19f6ab6c3861063d44b14de8c6564",
+      "bytes": 2026
+    },
+    "satellite_studio_v4/app/agent_optional.py": {
+      "sha256": "fd6e8b8a37f168fd0e266e0e7841253ef2a31ad502bbd02b7e84a187c9dc5f1d",
+      "bytes": 1547
+    },
+    "satellite_studio_v4/app/agent_spatial.py": {
+      "sha256": "ef1881bc96881d7e278128964c5209a8339247ab6b8dced101028e8ac3992b4e",
+      "bytes": 36430
+    },
+    "satellite_studio_v4/app/agent_surface.py": {
+      "sha256": "776bd03189541176f2bf3fb4475d3fb918bc6a69a93e80a8531e2a4e931aa0e1",
+      "bytes": 27473
+    },
+    "satellite_studio_v4/app/agent_workbook.py": {
+      "sha256": "e53cf9fde3b8b0c502061f5765b18476cba0ab9cb6fff904cc801b5d7175518d",
+      "bytes": 6909
+    },
+    "satellite_studio_v4/app/agent_workspace.py": {
+      "sha256": "fce74054259173864c99488522cc0971c17e7bd3e57b438932454d9fad3a4475",
+      "bytes": 8519
+    },
+    "satellite_studio_v4/app/analysis_captions.py": {
+      "sha256": "d8d8286c5059e0860c215ad43148f48a10bd8bd4abf6a86882ddcc878ef2c51d",
+      "bytes": 4049
+    },
+    "satellite_studio_v4/app/autosave.py": {
+      "sha256": "334c10ef221b6877802e84eb943eb77d78d57bb54c76abe542f2473833c0bace",
+      "bytes": 3295
+    },
+    "satellite_studio_v4/app/chat_activity.py": {
+      "sha256": "88385015f1ebfdc75d9b702bd9534b4767999ce83ee3c8d845593d8852b17665",
+      "bytes": 4623
+    },
+    "satellite_studio_v4/app/chat_archive.py": {
+      "sha256": "27ea2ac60b74ee555f2916b18b78a34c24ca8d722084562d161619813bd34f4f",
+      "bytes": 3384
+    },
+    "satellite_studio_v4/app/chat_file_links.py": {
+      "sha256": "55bcadd3f38f419c4f36e1185df71c0a94c59abe964ee6d85fab83ddcc82970e",
+      "bytes": 1883
+    },
+    "satellite_studio_v4/app/chat_markdown.py": {
+      "sha256": "a4ea00351351f3e965599492bf713d9bedb5d05051fe7d6c1e70efeb74f2eefc",
+      "bytes": 13274
+    },
+    "satellite_studio_v4/app/chat_smoke.py": {
+      "sha256": "4aedc7da53f88effa5826ea05314ef1ad1bec21b5ec677119459f36576075d89",
+      "bytes": 11534
+    },
+    "satellite_studio_v4/app/chat_titlebar.py": {
+      "sha256": "00eb975bf9e76a7df84ec53781298842e222a6eb3ec931fc36f803dcb93bb13a",
+      "bytes": 6340
+    },
+    "satellite_studio_v4/app/chat_undo.py": {
+      "sha256": "ecc4cb460653085c5582b0411449f5b5ee1d1bd10596761dd28e7ca90a7897d1",
+      "bytes": 9282
+    },
+    "satellite_studio_v4/app/check_status.py": {
+      "sha256": "fb7840fb2cefbbea0669550ed27125fa3492b9e64dafc05966a404eaadd3d55b",
+      "bytes": 24051
+    },
+    "satellite_studio_v4/app/claude_session.py": {
+      "sha256": "c394a3b3c43f83677f8b556411ae0a148bd33f019c96dd9a432b04f753a54952",
+      "bytes": 40246
+    },
+    "satellite_studio_v4/app/cloud_view.py": {
+      "sha256": "e50f9888c284eb518088229029ca19fe41027b01076d215a04cd0ab4d2527c45",
+      "bytes": 37898
+    },
+    "satellite_studio_v4/app/codex_approvals.py": {
+      "sha256": "3934ea5c24994e1ac76d1a009f746e7c4d8455dfa4e213a5bcc1328a833eaaff",
+      "bytes": 19108
+    },
+    "satellite_studio_v4/app/codex_chat.py": {
+      "sha256": "c3894fb2c1aace02efc5194f84539f5a44400759d2be88dd8c428702db2595d6",
+      "bytes": 62351
+    },
+    "satellite_studio_v4/app/codex_request_card.py": {
+      "sha256": "3db723169a1cb6ed48ba29aab1fde42b58897df1b5bc6a57541e9bb968ed4646",
+      "bytes": 8573
+    },
+    "satellite_studio_v4/app/codex_session.py": {
+      "sha256": "9fbd2f670c9d3bf2e5505c5189ea1b7017b4b28cc34bdf54b7e427889d161c9c",
+      "bytes": 51765
+    },
+    "satellite_studio_v4/app/codex_shared.py": {
+      "sha256": "f4ae4b4fb8f0a537bf3cb43e211a37ee32ee3795fc66327a3437936f28203339",
+      "bytes": 12055
+    },
+    "satellite_studio_v4/app/codex_workflow.py": {
+      "sha256": "1fa5e7de05ac9c4c0c6d95e5639829ec5c5e325f160849122f8e348f1f28fadd",
+      "bytes": 22470
+    },
+    "satellite_studio_v4/app/delete_session.py": {
+      "sha256": "2b12a7d820049ff9cd8ea2e53bf4eb0aa8d218cef03dcbda13e70ab6b2c899c7",
+      "bytes": 4120
+    },
+    "satellite_studio_v4/app/desktop_sync_smoke.py": {
+      "sha256": "7c25d68d633301afc727648911d4f85b5b50b6c63f8358579070c67688b99cdd",
+      "bytes": 6373
+    },
+    "satellite_studio_v4/app/earth_link.py": {
+      "sha256": "efccb85d613e941abec42ff44cb01ccfaac1158897d2608691458fa4baeb6189",
+      "bytes": 5603
+    },
+    "satellite_studio_v4/app/engine_install.py": {
+      "sha256": "e3738c8f17ca64f24ced609fc3df1e306d479b1692b0bb4847bfc511969b5dfd",
+      "bytes": 38646
+    },
+    "satellite_studio_v4/app/engine_lock.py": {
+      "sha256": "9f80aee1614946fec7f45a9a61b73c915268da77b9dc188c9d305685aa4dcc5f",
+      "bytes": 1869
+    },
+    "satellite_studio_v4/app/engine_process.py": {
+      "sha256": "bea6a5d16f49e205f0ad3093bbb6d1384957cbc476b59ea0663878c69fdd3329",
+      "bytes": 10673
+    },
+    "satellite_studio_v4/app/engine_progress.py": {
+      "sha256": "3105cf97156e73292fdea653f78f335670601b2ff0cfa3fa7fe4c0a02c4806c3",
+      "bytes": 11521
+    },
+    "satellite_studio_v4/app/engine_qa.py": {
+      "sha256": "d1ea56d29dfcf135c0712880763abc47445c644fcf62455a406accda781649e9",
+      "bytes": 10406
+    },
+    "satellite_studio_v4/app/external_sync.py": {
+      "sha256": "bff43525256eb78a2133b06f64985dd546a3b9f1a1e3bbd11f32fcdff495328a",
+      "bytes": 22382
+    },
+    "satellite_studio_v4/app/input_view.py": {
+      "sha256": "bfafec5566cc0f2a967e74b262d6c8918c878f400ce247aaa023f4050fe657e8",
+      "bytes": 13830
+    },
+    "satellite_studio_v4/app/interface_locale.py": {
+      "sha256": "3a5bdf95d5df3ecd4b7f01beda104cc0dd0b3db4f1e73271a3dfd693441a6929",
+      "bytes": 1913
+    },
+    "satellite_studio_v4/app/library.py": {
+      "sha256": "a6a672c5975e55431bc89ff9ec0413ff3b709b2a0805e49ffb15d65e361a8cc3",
+      "bytes": 27958
+    },
+    "satellite_studio_v4/app/library_delete.py": {
+      "sha256": "92b959582c791d5921e7f79f4405507adedc4bb9ad58a46f2c2c8f920b6c069d",
+      "bytes": 9770
+    },
+    "satellite_studio_v4/app/lifecycle_guard.py": {
+      "sha256": "d821238ba32532c537d7f93b83ef7cc7e25d1718a877f506e099e255fb733ab1",
+      "bytes": 1020
+    },
+    "satellite_studio_v4/app/live_control.py": {
+      "sha256": "dcaf5904960ea5ff95e263aac9fa37a7193693f328791d058abf7326763226c0",
+      "bytes": 64795
+    },
+    "satellite_studio_v4/app/localization.py": {
+      "sha256": "2888995ce28597043618c14134fc1f84fa2b9c6bc31cbabbce9d0fe750a9e89a",
+      "bytes": 34094
+    },
+    "satellite_studio_v4/app/localization_catalog.py": {
+      "sha256": "151e77e44a2c5e54cdbddd34c674cf5237c64e15a508a7ef217f16f00b3a8371",
+      "bytes": 58486
+    },
+    "satellite_studio_v4/app/localization_qa.py": {
+      "sha256": "6de390f5df0f25a6201c6f42cdd541ef6cb51a8294823b887c76e1fe77b9a247",
+      "bytes": 16969
+    },
+    "satellite_studio_v4/app/map_canvas.py": {
+      "sha256": "71f6d7f43b0a3cd77d6e18031ecb6732a2b3daeee4fdcd4bb3f1b643f774d8aa",
+      "bytes": 27695
+    },
+    "satellite_studio_v4/app/map_controls.py": {
+      "sha256": "b04b145a6226ff3475c8cf4312784b7fe02434728140b61cbac3bfdd894cc979",
+      "bytes": 4267
+    },
+    "satellite_studio_v4/app/map_keys.py": {
+      "sha256": "2940bf50585618c978f804c8e88947335eb84667418ba63459fb022c05601b20",
+      "bytes": 3081
+    },
+    "satellite_studio_v4/app/minimal_storage.py": {
+      "sha256": "d8746f1c8c583e3f85bb7dc389fa4063a2ffb4ab51611b00af67c571cf246162",
+      "bytes": 5843
+    },
+    "satellite_studio_v4/app/mintpy_controls_qa.py": {
+      "sha256": "60e1d2ef218dab999d0ed2856af7f09c07052347e718f4c80241f0cff9f2e271",
+      "bytes": 10811
+    },
+    "satellite_studio_v4/app/nisar_input.py": {
+      "sha256": "2a28b8ed5b14c629f9656678d5813985a677f57aea9e7c91e83cd206a422517f",
+      "bytes": 1978
+    },
+    "satellite_studio_v4/app/nisar_result_kind.py": {
+      "sha256": "1d7ad1f3322add1f3d26c20cb9b34c5dac16f183a4a26e4e46d50df3e54eb9a0",
+      "bytes": 7426
+    },
+    "satellite_studio_v4/app/nisar_results.py": {
+      "sha256": "ea9ef703471e4ddbfcec37bc8b84f14fd4ecb29bcd810df772803be66b2144c3",
+      "bytes": 12811
+    },
+    "satellite_studio_v4/app/nisar_workflow.py": {
+      "sha256": "c01b913645d0754309b956393f937a4e20d9eda48027c666bddbefaaa0ad2ccc",
+      "bytes": 8049
+    },
+    "satellite_studio_v4/app/palette_preparation.py": {
+      "sha256": "8e1686b0badec96281713516e9df8db10b8a7def652069b1c1a07183a46b1234",
+      "bytes": 8207
+    },
+    "satellite_studio_v4/app/panel_splitter.py": {
+      "sha256": "27aa9abe6f3f330e67ecf0d102f91c8018b7ba3515641ca0ed25ee003ba29607",
+      "bytes": 2660
+    },
+    "satellite_studio_v4/app/performance_qa.py": {
+      "sha256": "817ed431af6ebfed95e0778d08800c15f821c12d40cc71b2e1b7a879ed9e7bc3",
+      "bytes": 11211
+    },
+    "satellite_studio_v4/app/period_settings.py": {
+      "sha256": "ded4cba6b4ec6fee6553e0824e19d5f29361b2aa082ebdf3193f8ba27be347c4",
+      "bytes": 10229
+    },
+    "satellite_studio_v4/app/persistence_qa.py": {
+      "sha256": "68e478165e252f12f2220cf8ab334419bdedf6f935ff4514a356a8fb8a3af270",
+      "bytes": 27733
+    },
+    "satellite_studio_v4/app/pipeline_qa.py": {
+      "sha256": "462ac7aa497a86781783e0dc91560c160d1970eedb9bfacaf07bf5d5c082ecc5",
+      "bytes": 15637
+    },
+    "satellite_studio_v4/app/plate_compare.py": {
+      "sha256": "b449a8e3fa21165b517847a8e99612183e407ce73f332efa12d2eadc9968156d",
+      "bytes": 68768
+    },
+    "satellite_studio_v4/app/plate_edit.py": {
+      "sha256": "d83404aa7b9aee5236ca66940963f7de7951221bb1a77fefc30750c899db55f3",
+      "bytes": 17808
+    },
+    "satellite_studio_v4/app/plate_insar_comparison.py": {
+      "sha256": "e8fcd9fcb6d2abe0037215fe49c5431dbb1e6a239def443b883f3dc5f1d1087b",
+      "bytes": 22610
+    },
+    "satellite_studio_v4/app/plate_performance_qa.py": {
+      "sha256": "5631acee919d470e275af2ac8e1d917673371b5f194ac953c7e7cbc5f6f79ec2",
+      "bytes": 8183
+    },
+    "satellite_studio_v4/app/project_import.py": {
+      "sha256": "31c8df1ca3f4ca60605288279bbcbd6cf8172456fed8976dda3282d0eb7289fa",
+      "bytes": 10233
+    },
+    "satellite_studio_v4/app/project_mcp.py": {
+      "sha256": "50c7285e229b6ac015cd5e43662d718301038c96ae2d555770628fc027f2e362",
+      "bytes": 7437
+    },
+    "satellite_studio_v4/app/project_shortcut.py": {
+      "sha256": "32a9427fca078decd8c403ade20eaed6a9ece001698f9376c72aae727e6c092f",
+      "bytes": 2607
+    },
+    "satellite_studio_v4/app/qa.py": {
+      "sha256": "cde18b6932e395133dba376d70085df2a6162a300c7db06f4eea3acfffd826dc",
+      "bytes": 17319
+    },
+    "satellite_studio_v4/app/reference_pixel.py": {
+      "sha256": "bd1f020a608b24921459c2f4973e75d9f3e16de83a9317a4e4a4bf6c1869975b",
+      "bytes": 1231
+    },
+    "satellite_studio_v4/app/region_model.py": {
+      "sha256": "8a5d62c3b1caf831e67d1bd61474932b8f5ee729c9742296a9e95a3b4b6d6730",
+      "bytes": 10336
+    },
+    "satellite_studio_v4/app/region_palette.py": {
+      "sha256": "66e02b114c4025d1dae11073e7fbd4e218b04a473458d7cbced450ee3f2ae770",
+      "bytes": 26326
+    },
+    "satellite_studio_v4/app/repair_qa.py": {
+      "sha256": "63d93f212dff9618ffeba1024605949ad64445432e89d6c7c59e4a562a83ce34",
+      "bytes": 22672
+    },
+    "satellite_studio_v4/app/replace_guard.py": {
+      "sha256": "1f532abffcbd3cd4196353bd226f76608e81eb59033bf591efc3fcec9584c393",
+      "bytes": 1762
+    },
+    "satellite_studio_v4/app/result_products.py": {
+      "sha256": "51dc1de10df349c97774ca1868f57395559200f979a9ccc1d09cf699465f61a6",
+      "bytes": 11307
+    },
+    "satellite_studio_v4/app/results_layout.py": {
+      "sha256": "fa24108a8e4ac833667650b0521854747f79fcac678e14181f30f601b226b03b",
+      "bytes": 27368
+    },
+    "satellite_studio_v4/app/results_qa.py": {
+      "sha256": "623ac62605db93ad7d4fa3c6c535918ce3eb0e6683bd3954d3997ff86e5dbd44",
+      "bytes": 11720
+    },
+    "satellite_studio_v4/app/results_ui.py": {
+      "sha256": "536971912ad135ddb3918c646be43c7063388a23864382a0d10c2517c217a9cb",
+      "bytes": 17975
+    },
+    "satellite_studio_v4/app/save_as.py": {
+      "sha256": "8d4ad12e3f9af7c13d9aa383c818aab8d4f62e4bc890c144e2e2f4edcfff0d07",
+      "bytes": 19594
+    },
+    "satellite_studio_v4/app/selector_popups.py": {
+      "sha256": "c6fc845e8218ecb8bcea4fcd2cd03b63e269c59e8557b430616e103c806709eb",
+      "bytes": 1610
+    },
+    "satellite_studio_v4/app/selector_qa.py": {
+      "sha256": "d3bf5f153919c6449759ab0905c87321c531751ee8fd471eb62781c2faa102d8",
+      "bytes": 9433
+    },
+    "satellite_studio_v4/app/series_hover.py": {
+      "sha256": "dbe4db181a2a6400d6347819446be2d6bc2a61659abc30ac63b0268e986bf450",
+      "bytes": 7819
+    },
+    "satellite_studio_v4/app/settlement_data.py": {
+      "sha256": "1928fe63d4461d580eea8423e2d89bb1fab1e22f94a1aee1b9976535d30a2004",
+      "bytes": 33483
+    },
+    "satellite_studio_v4/app/settlement_plot.py": {
+      "sha256": "7bfcd2f1ac0b63b21b05f6db99655e616237ae144342a4832b513ca9b7374e44",
+      "bytes": 5691
+    },
+    "satellite_studio_v4/app/shutdown.py": {
+      "sha256": "94de2591f1b1f201cd0d2ffe891ebe9207cc14254281ef76360dfd756396c8b4",
+      "bytes": 5900
+    },
+    "satellite_studio_v4/app/shutdown_qa.py": {
+      "sha256": "1aa09456ed2ca576f3a689f70905c2ff458a03ba50f0f14ca5cb3dcf26d9a394",
+      "bytes": 7670
+    },
+    "satellite_studio_v4/app/sidebar.py": {
+      "sha256": "4690081f2a20abbe44dfa70b8e4fb879c23f3b2094400635048db47276986e3b",
+      "bytes": 4696
+    },
+    "satellite_studio_v4/app/skater_panel.py": {
+      "sha256": "f074974f076f6307c995479527d5c7ce9a4a07a7e0d3baa236f12185f2b263f1",
+      "bytes": 52965
+    },
+    "satellite_studio_v4/app/slope_axes.py": {
+      "sha256": "46132cba14895a742e44f55fbdd3b4228872bd1e05829bd546713e405e8b6596",
+      "bytes": 1275
+    },
+    "satellite_studio_v4/app/slope_data.py": {
+      "sha256": "5d5dcf273fa3583a4c3fbeee71fe0159636f1d0b72deda4b19561feeacc270c5",
+      "bytes": 8142
+    },
+    "satellite_studio_v4/app/slope_display_controls.py": {
+      "sha256": "15e3832851eab478446950dc0735dc7d943f57354732575e13211c9542440feb",
+      "bytes": 7427
+    },
+    "satellite_studio_v4/app/slope_integration.py": {
+      "sha256": "2c8e5aefc4df259b8cb6511db69fa270f900196b26b263335aeb7ffd019b569a",
+      "bytes": 783
+    },
+    "satellite_studio_v4/app/slope_panel.py": {
+      "sha256": "389bb4a9f8d879dc2fc7cb82e37c3689427e2cd9cced7b71416d43d77abeb036",
+      "bytes": 54234
+    },
+    "satellite_studio_v4/app/slope_qa.py": {
+      "sha256": "8beea40bafe66031b8286537f64234503946af4e955525f5327df3d88eddc844",
+      "bytes": 16905
+    },
+    "satellite_studio_v4/app/slope_view.py": {
+      "sha256": "18e14b7084b887195399e7c80a0b7cad1e363f15394c1fc084487a86813f7267",
+      "bytes": 21639
+    },
+    "satellite_studio_v4/app/spatial_canvas.py": {
+      "sha256": "f71a04461375c0124f22a87c698d319e080974f36642ed3208bf2685b5942e7b",
+      "bytes": 27380
+    },
+    "satellite_studio_v4/app/spatial_controls.py": {
+      "sha256": "5abfe741cba404615ba53cc1373ff8e8166372df5c60dfc8ca41609ad39380b9",
+      "bytes": 8063
+    },
+    "satellite_studio_v4/app/spatial_qa.py": {
+      "sha256": "14443b3846dfa9c8103033d990922924bdf3eee6375004c952a54d87163dfe95",
+      "bytes": 20039
+    },
+    "satellite_studio_v4/app/spatial_results.py": {
+      "sha256": "20796e41ff4d6272b0779c0a498595237e559cf3609fcce189ecb958975b2c68",
+      "bytes": 64182
+    },
+    "satellite_studio_v4/app/spatial_store.py": {
+      "sha256": "70855e0cef56fa1085a43cd68994fded017f40b50d7258d2a1f404459a1dcbd7",
+      "bytes": 8918
+    },
+    "satellite_studio_v4/app/spatial_studio.py": {
+      "sha256": "ae302fe7fe05a23f2af5397227d6a15f216ff8115300c7c5f9a7e5f88595189c",
+      "bytes": 137988
+    },
+    "satellite_studio_v4/app/spatial_ui.py": {
+      "sha256": "e59be3436d44a1f75f711332acce6d5838f95464e4ec2b34fba1e94d01bac311",
+      "bytes": 6726
+    },
+    "satellite_studio_v4/app/spatial_workflow.py": {
+      "sha256": "9f9629851f9bd7a15c0096a5bae25a2d9742217eaee5c78b35b6f2d1e9c07d5c",
+      "bytes": 34569
+    },
+    "satellite_studio_v4/app/startup_cache.py": {
+      "sha256": "a788f22cffdb54c2426d832d585a0b18ccf112cd00db8c9a3418802d644f1692",
+      "bytes": 1913
+    },
+    "satellite_studio_v4/app/synthetic_survey.py": {
+      "sha256": "3537058d34d67a45520eb21a3f962bfe2dbdf31fe68903e57f1c7f3510fdfe43",
+      "bytes": 955
+    },
+    "satellite_studio_v4/app/theme.py": {
+      "sha256": "00f13f64dcaa3e719fff8b79b33db81a4228137b5a3bbff74eddaf12d46554af",
+      "bytes": 2917
+    },
+    "satellite_studio_v4/app/ui_messages.py": {
+      "sha256": "0952a865c58848b9788d35308348d7e4a9d77f4fa13d22e3cd2c2295e374dcb0",
+      "bytes": 36839
+    },
+    "satellite_studio_v4/app/v5_qa.py": {
+      "sha256": "94686b9b5c0dbf23cdbad1bf8405ec4f93d9aa8890710a3cb89cb1f837b69a29",
+      "bytes": 9368
+    },
+    "satellite_studio_v4/app/window.py": {
+      "sha256": "dff3d7d08f7544dccac2efd222fcb2814fa56050c095714860239a6345505c41",
+      "bytes": 20747
+    },
+    "satellite_studio_v4/app/workflow.py": {
+      "sha256": "fcb8cf29af1fa6288690e27528bab7414ee4163a10388d3263928eb5a6852019",
+      "bytes": 7396
+    },
+    "satellite_studio_v4/app/workspace_locale.py": {
+      "sha256": "d9100371fc77756b50305bb7d86bc628e0a34e18d5a4deef2cb923d07697d3a7",
+      "bytes": 39007
+    },
+    "satellite_studio_v4/core/__init__.py": {
+      "sha256": "3200f128759e4af7becc33e54f730cc352a539bfac8ce7ad83dfe01535e9cf79",
+      "bytes": 103
+    },
+    "satellite_studio_v4/core/appearance.py": {
+      "sha256": "b95f281a1b6d67e7123470f8173ec5476893a57fece820a9751796d7324cb990",
+      "bytes": 1240
+    },
+    "satellite_studio_v4/core/area.py": {
+      "sha256": "fcb0ff2cb7d3821adeea767ddd4bd75614a88da35bd1fb06523aeaacd9e3843e",
+      "bytes": 7719
+    },
+    "satellite_studio_v4/core/area_dialog.py": {
+      "sha256": "7e8391c4347b926a63806fc450eb1b7757209da6383f53ae0f147264fe9de1fb",
+      "bytes": 12360
+    },
+    "satellite_studio_v4/core/control_icons.py": {
+      "sha256": "35a7c458a46067bfb8ee0eb7c499571ebbcde2534c9005124bb1a2dddf37f358",
+      "bytes": 1825
+    },
+    "satellite_studio_v4/core/data_check_dialog.py": {
+      "sha256": "a9ec7f6f650a05145f886e1b605198ef549d0b6b4d1e14b5c66dbea50e34b336",
+      "bytes": 5661
+    },
+    "satellite_studio_v4/core/deformation.py": {
+      "sha256": "b0c4e7630ebfb0e009505fb2b05beb4e2a2b1fd0055d2bb487f48a944a8b30ac",
+      "bytes": 4392
+    },
+    "satellite_studio_v4/core/diagnostic.py": {
+      "sha256": "b8639860fd5de4cd54b11fe878ccfcabb5124221c821f96439e6cc44e741135f",
+      "bytes": 5453
+    },
+    "satellite_studio_v4/core/engine.py": {
+      "sha256": "559b34e17f6204a7ba3f2c00874b5b06bc55afbba76cbef62eec17950d409333",
+      "bytes": 4309
+    },
+    "satellite_studio_v4/core/failures.py": {
+      "sha256": "56802694d887bd5409b764700cb0aacfe54dea973ecb924252082807a5e091da",
+      "bytes": 5222
+    },
+    "satellite_studio_v4/core/folder_picker.py": {
+      "sha256": "a8c7c4fedcdd6d4534b20c4d83b1166ccb06a503c3570415766cb73f54c66731",
+      "bytes": 649
+    },
+    "satellite_studio_v4/core/form_scroll.py": {
+      "sha256": "608869de02b2a8f22581c9fcb74747efe35df8b5ee5f9186db5bf6915c53621c",
+      "bytes": 7594
+    },
+    "satellite_studio_v4/core/input_check/__init__.py": {
+      "sha256": "e1446ab29c818354c7662c86f5779fa9b4802cf6bb82d8f8698690ca1de09897",
+      "bytes": 71
+    },
+    "satellite_studio_v4/core/input_check/grids.py": {
+      "sha256": "c3c494f3a98ee2319ce8c9134ececffccdaa5da5e552cd1232dbdf259faf029c",
+      "bytes": 3553
+    },
+    "satellite_studio_v4/core/input_check/identify.py": {
+      "sha256": "35805dc355c6052125f083eda5b6470b1e297d4865ea654ed6e87591d06ebdf6",
+      "bytes": 10027
+    },
+    "satellite_studio_v4/core/input_check/models.py": {
+      "sha256": "d415698b1ac45e4e12f67b765d1b1f77ffd13c48eebbc720e0477c6d77a30177",
+      "bytes": 1324
+    },
+    "satellite_studio_v4/core/input_check/network.py": {
+      "sha256": "d6e484feb34726a72321db6214807a2729488593b2a13483b3e45ec52ee6c3a1",
+      "bytes": 2614
+    },
+    "satellite_studio_v4/core/input_check/scanner.py": {
+      "sha256": "faa2f94cdfe0c7f9d6c4ebd7e942241d9a5120be7b6a1a6c7910ed0dfd48d675",
+      "bytes": 18162
+    },
+    "satellite_studio_v4/core/jobs.py": {
+      "sha256": "c0cca848486d32ad5f326fd1b9f2bda7b19f0be78dbae517215358d2327560e2",
+      "bytes": 4637
+    },
+    "satellite_studio_v4/core/main_window.py": {
+      "sha256": "0126c55d298a0456849d8285822b51fb4d18f20c658980de437c5f29bff6ddc3",
+      "bytes": 36361
+    },
+    "satellite_studio_v4/core/network_quality.py": {
+      "sha256": "3813824bc7becadcd9750968bf526e65601e2a143f0cc93051b14d7ce7ac6b26",
+      "bytes": 7974
+    },
+    "satellite_studio_v4/core/raster.py": {
+      "sha256": "ca4a233c798bcd188cd1f9b23e0603548ece4c46a02d2988f7becdb3f7de1313",
+      "bytes": 10792
+    },
+    "satellite_studio_v4/core/result_files.py": {
+      "sha256": "c866a81b6c7321aac15b0f1b1fd04788b4015b4b0a0cfa84a9aaf70b75744971",
+      "bytes": 8432
+    },
+    "satellite_studio_v4/core/result_folders.py": {
+      "sha256": "4de1865c5f02a5e1e9f8a0b70d28d116a87d2fc81bc05d03651ec9b69c1e87cd",
+      "bytes": 4958
+    },
+    "satellite_studio_v4/core/result_labels.py": {
+      "sha256": "cb6d7bd48a6880fd9c3367087c47124a014a4c7e148dda0608c96f374eb7f6a9",
+      "bytes": 2293
+    },
+    "satellite_studio_v4/core/setup_engine.py": {
+      "sha256": "1b6a547e2d56d911ec28716d6e9ec20724117b98c7e6c01d29c52cafb5daeff9",
+      "bytes": 3413
+    },
+    "satellite_studio_v4/core/terrain.py": {
+      "sha256": "c1308a879f036f56a4bb7047a20e09341b64b38f6f79e6bba361ded8989d3e9f",
+      "bytes": 6452
+    },
+    "satellite_studio_v4/core/terrain_motion.py": {
+      "sha256": "6020182e9efa83cf174e731ef789cafa3443f7ba282df4ba9296fd349e77a3c4",
+      "bytes": 1980
+    },
+    "satellite_studio_v4/core/terrain_navigation.py": {
+      "sha256": "9ccf89010cca632e32bd2e6c8b218399423d599af815d3352822fbecc9391897",
+      "bytes": 8642
+    },
+    "satellite_studio_v4/core/terrain_view.py": {
+      "sha256": "714ba69840347989bc3b2a7ca545e04d024c2c85ec92ac0c3097c93745e99387",
+      "bytes": 36927
+    },
+    "satellite_studio_v4/core/theme.py": {
+      "sha256": "1fa9ba772d92de59ba3cd5b3262ee9a1282917c470cd632c1022790add3bb2c9",
+      "bytes": 3388
+    },
+    "satellite_studio_v4/core/tool_labels.py": {
+      "sha256": "4da0a9d1cc95e86af102557d251f1a3db03d75d7b8834d5e7d636cb0c433edc5",
+      "bytes": 3726
+    },
+    "satellite_studio_v4/core/tools_panel.py": {
+      "sha256": "50eddcb78f2f1fe4eb0b6b450825b562fa9a3b6aa4634d9c054779651027ea42",
+      "bytes": 13709
+    },
+    "satellite_studio_v4/core/view_masks.py": {
+      "sha256": "d94f6a81ca839667228f6542f7bbda544d9b4ffd111490eef9511fbedba7b625",
+      "bytes": 5209
+    },
+    "satellite_studio_v4/core/viewer.py": {
+      "sha256": "93826a56c91ae2cf856ec76e0623c8599ce4b5fc41d22f97a981992036705458",
+      "bytes": 28910
+    },
+    "satellite_studio_v4/core/workflow.py": {
+      "sha256": "1d39c0f489908bcf6ec97dab30e3e9aae742e8330b52afbd7b6c94cdc40466b9",
+      "bytes": 8475
+    },
+    "satellite_studio_v4/input/__init__.py": {
+      "sha256": "5d6befeb0b754e13581f559561a5a1391f99bae9a7c617316d694e0e2d0deeca",
+      "bytes": 104
+    },
+    "satellite_studio_v4/input/analysis.py": {
+      "sha256": "25823fb2ff10e6efabe055a83f810a668182e48ae3407b9d2bd275177e3cfac4",
+      "bytes": 5551
+    },
+    "satellite_studio_v4/input/cell_image.py": {
+      "sha256": "ab32ae9e0c2e6c820c3f5c5e60e2c2cef0fc55f721e12dce51e0e3ba7789370c",
+      "bytes": 5347
+    },
+    "satellite_studio_v4/input/download.py": {
+      "sha256": "376692394d8a63c6bd79bb8187d577b9a7c941f404cc3412619f79b614c1a484",
+      "bytes": 7458
+    },
+    "satellite_studio_v4/input/engine.py": {
+      "sha256": "1f532bb23c17ed6e04c8faa8557fd4697fd43948eb9a72c120ae924337f76f87",
+      "bytes": 5252
+    },
+    "satellite_studio_v4/input/geo_map.py": {
+      "sha256": "3ae7c11b06437ed987fe0633ec8e888bcf1c732d40985d11a80808597ec6c728",
+      "bytes": 14465
+    },
+    "satellite_studio_v4/input/guide_locale.py": {
+      "sha256": "ddc8e2a1d24a84241cc88f2a64c42587d2918af05bee19987b6f988aecaba8a5",
+      "bytes": 15537
+    },
+    "satellite_studio_v4/input/insar_view.py": {
+      "sha256": "82e0717232e3c3d446d8f4949e82a42327e95873e34894335e220455742d7af8",
+      "bytes": 7060
+    },
+    "satellite_studio_v4/input/language.py": {
+      "sha256": "f09121e1edcf0611ddbd9e2a9f742160d24f7e50eb759bea80c98e36c0db1cea",
+      "bytes": 29063
+    },
+    "satellite_studio_v4/input/locale_catalog.py": {
+      "sha256": "50e4ed80c19b62861792521010d7db5ed5bf349d148e38f64bfa12bb4c0ac9e9",
+      "bytes": 70850
+    },
+    "satellite_studio_v4/input/maps.py": {
+      "sha256": "52e3fe006a329b309885ba17790d1833efa19856b74586caf26d0557056c1d5f",
+      "bytes": 18273
+    },
+    "satellite_studio_v4/input/products.py": {
+      "sha256": "ade83029454cebe97e633395c16f87bce3aad4319847cb3ecc2b337048a0594b",
+      "bytes": 15703
+    },
+    "satellite_studio_v4/input/project_files.py": {
+      "sha256": "56a8faad97c2eb95619e08513dd26ec106ad9a9ac3b2c2aba486798d25b654cd",
+      "bytes": 17841
+    },
+    "satellite_studio_v4/input/qa.py": {
+      "sha256": "f70207b8a7d97c6d648d57db28d13ed96d116239427a0c1c875b1162ee5111ae",
+      "bytes": 8660
+    },
+    "satellite_studio_v4/input/research.py": {
+      "sha256": "f58345f76fc66e4af2d0ab769ab40120aec0dd570c0a2981999433cb33d9947a",
+      "bytes": 20395
+    },
+    "satellite_studio_v4/input/spatial_payload.py": {
+      "sha256": "87e936baaeeccf7c30209d3efd2aae823f9477a8e40e876ec5ae261de80bcb92",
+      "bytes": 2123
+    },
+    "satellite_studio_v4/input/spatial_view.py": {
+      "sha256": "277b0c0cfd0692709f2db645d0b501f3f82d16859dffd70c46428057aff4d1e6",
+      "bytes": 3337
+    },
+    "satellite_studio_v4/input/viewer.py": {
+      "sha256": "64a45b31491de86af8e8d1c51deeac67aeb7aab54f78d37e23cdfe2159768229",
+      "bytes": 10244
+    },
+    "satellite_studio_v4/input/window.py": {
+      "sha256": "fc8cd1edd4a746edd72bec0f55524cf78dd3fb653f3efe6a9e4dd12162a320ed",
+      "bytes": 10231
+    },
+    "satellite_studio_v4/input/workspace.py": {
+      "sha256": "85a8a0783e8a81ab251f13b95693a22eccfd197c3dcdbc8f0837b1e21033df6a",
+      "bytes": 31549
+    },
+    "satellite_studio_v4/platform/__init__.py": {
+      "sha256": "53555074352bc102a5f3c926ef94a5e84ce6ae8e5cd7ea75ac96af9f002d238c",
+      "bytes": 109
+    },
+    "satellite_studio_v4/platform/asf_provider.py": {
+      "sha256": "0fcc36fb32b983ae96a4d6bec8fe083e9611cfbd6a1e2341c1ac5ac31afa9fbc",
+      "bytes": 10589
+    },
+    "satellite_studio_v4/platform/asf_session.py": {
+      "sha256": "70fa3b73ce6188d7325f3766a1cf7ed7602750b5f6b3449676446a894c6d0b37",
+      "bytes": 1926
+    },
+    "satellite_studio_v4/platform/baseline_guard.py": {
+      "sha256": "3c10c1e2308b7d00fd3dc0f3ac0dfe5636f0f99524fd48b31a3e3c73a0ed4a13",
+      "bytes": 2269
+    },
+    "satellite_studio_v4/platform/catalog_downloads.py": {
+      "sha256": "74d2a7ee2081a6d9d32a7421c67eb6d40fbe770d654c6b6c81038620d11207ea",
+      "bytes": 15690
+    },
+    "satellite_studio_v4/platform/data_research.py": {
+      "sha256": "983a0f2b64ae5e15732a53ce852464f435d0e026d381de217f84735044b720b3",
+      "bytes": 32505
+    },
+    "satellite_studio_v4/platform/engine_setup.py": {
+      "sha256": "21214e0cef0deb437d629b8fa76ff94f184b173810c6dc11194bbbca83dd5b44",
+      "bytes": 3442
+    },
+    "satellite_studio_v4/platform/expanded_view.py": {
+      "sha256": "b2d8a64ee6f490d97c2656cb42de8d7e7f885b67308bc9036d5d46b83db894d0",
+      "bytes": 3968
+    },
+    "satellite_studio_v4/platform/floating_plot.py": {
+      "sha256": "320767e97c5abc4fbf7eb81e7ac02f9ab31046275861e33586fdd32c23466e36",
+      "bytes": 5396
+    },
+    "satellite_studio_v4/platform/guided_smoke.py": {
+      "sha256": "0a5caccc3b013ea310b76d3e752df0d529dbcc6da9e584926660ad125e88aeee",
+      "bytes": 6531
+    },
+    "satellite_studio_v4/platform/history_menu.py": {
+      "sha256": "4138c83078890c825d4c54c8c2975df111376bfe2f790d21ee5bd6958f3a8c15",
+      "bytes": 1446
+    },
+    "satellite_studio_v4/platform/hyp3_api.py": {
+      "sha256": "a32c9bfcc98f56e4c571499fe3e6614301517fd8ded1ea55a193db820498ce9a",
+      "bytes": 12136
+    },
+    "satellite_studio_v4/platform/hyp3_cache.py": {
+      "sha256": "1afdcffaa63458c79e528db16a303d4b0d9dc60a2c4388c9e001987f5d11589e",
+      "bytes": 2163
+    },
+    "satellite_studio_v4/platform/hyp3_jobs.py": {
+      "sha256": "fc592fd86723fc8fdfef24a1e80773cc31e31bb583461e7d16c34bb03f317377",
+      "bytes": 41156
+    },
+    "satellite_studio_v4/platform/hyp3_smoke.py": {
+      "sha256": "b5c843ad3293b8026e63edde3ee5e7dd6946108b75f7ec8264020fce8a4169dd",
+      "bytes": 8816
+    },
+    "satellite_studio_v4/platform/hyp3_transfer.py": {
+      "sha256": "a273b330479174441db2363d1798a131dcc6eadb62a86e263dc735e19c6cdc8c",
+      "bytes": 3676
+    },
+    "satellite_studio_v4/platform/insar_adapter.py": {
+      "sha256": "38f6b69ee97020bfaa88ae004f406f30720185db507906d57b4b2673d8184dfa",
+      "bytes": 18077
+    },
+    "satellite_studio_v4/platform/inspector.py": {
+      "sha256": "60d1b8e5ae987f141e2c2c226e6c3ad85715c3f222100f3ebc301b3a11b0dff4",
+      "bytes": 2917
+    },
+    "satellite_studio_v4/platform/modules.py": {
+      "sha256": "8a92ff88ab18f3a1e1c5af9dfc58244f35a2222e194fab8a40788398d41502ec",
+      "bytes": 616
+    },
+    "satellite_studio_v4/platform/native_research.py": {
+      "sha256": "b4d7f26c5fda7def365871d486723e98689dc85d6386b8ea03139a796954c090",
+      "bytes": 36623
+    },
+    "satellite_studio_v4/platform/persistence.py": {
+      "sha256": "39f1123a58f65a75f025338bb51240cdf17910f1128e085ac24e502fbdea1d6f",
+      "bytes": 1612
+    },
+    "satellite_studio_v4/platform/phase_guard.py": {
+      "sha256": "56d6cd70386734dd30ffcbe0fe13417578652a0dc7f0c56f59d8e7492bb9f267",
+      "bytes": 1294
+    },
+    "satellite_studio_v4/platform/plot_frame.py": {
+      "sha256": "37a8953468b0b121b1d7384f16e508eca6055958594f3ffdf86ac0bd792ad920",
+      "bytes": 5979
+    },
+    "satellite_studio_v4/platform/plot_navigation.py": {
+      "sha256": "5aae7075a0ad2108f9e602e06fc74a9df89abd2cbe804d22f301c7b85fadab37",
+      "bytes": 5584
+    },
+    "satellite_studio_v4/platform/presentation.py": {
+      "sha256": "6b3d18ce4a671c1e7ec55c810529e39f12c3ab4a7fcd26253695047bc90e5058",
+      "bytes": 26057
+    },
+    "satellite_studio_v4/platform/project.py": {
+      "sha256": "ec5b8107e8f265d9785e3dca0bbf943060b2095939ec3f9ae6e0f5b512128ab2",
+      "bytes": 7391
+    },
+    "satellite_studio_v4/platform/project_hub.py": {
+      "sha256": "4893db59d07903b1c4fb7eb2a2923529caeadda8fd3ce9acc330dabeb6c5bf99",
+      "bytes": 11735
+    },
+    "satellite_studio_v4/platform/qt_tasks.py": {
+      "sha256": "ca1e8efa7104b8c5d6c080e7d45b75881ccf2eea1778b3e18f358d8c4f8c3a59",
+      "bytes": 538
+    },
+    "satellite_studio_v4/platform/research_area.py": {
+      "sha256": "6cc9bad1d19e2e067c82f5f7bd9bfd2258bf705809ccb0d9f2853633408650c9",
+      "bytes": 11083
+    },
+    "satellite_studio_v4/platform/research_export.py": {
+      "sha256": "4d508571cc7eb6088b6520d2f9d566c2efab6bd0d3ba1756c972dab1f63b9a1c",
+      "bytes": 14396
+    },
+    "satellite_studio_v4/platform/research_export_controls.py": {
+      "sha256": "7dc4a32e7640502abfec1dd351adcd08701ef4cf23be3721e01dca3eebe6feb8",
+      "bytes": 9800
+    },
+    "satellite_studio_v4/platform/research_files.py": {
+      "sha256": "2d1054956cd670eef79387c235d6995fa99a3acf57ea0ab61eb1526e89039d59",
+      "bytes": 6875
+    },
+    "satellite_studio_v4/platform/research_smoke.py": {
+      "sha256": "143ea102245718d29a9c3560b8e016f338369cc092905e8ceefbc2dd20452e13",
+      "bytes": 3661
+    },
+    "satellite_studio_v4/platform/result_sync.py": {
+      "sha256": "6ca809a3a986fcd9bba5a4a51b51a436ca1974dd6f144326868232a309c1fc55",
+      "bytes": 2674
+    },
+    "satellite_studio_v4/platform/sbas_workflow.py": {
+      "sha256": "065a76b7459bb78c045940469b03c25d6bc7222594718fdee6055ee9eb6d0efe",
+      "bytes": 6822
+    },
+    "satellite_studio_v4/platform/smoke.py": {
+      "sha256": "7e029811e97279b7cdb126f1659ab738a76bf17f0d180f05e01b152ab88000f6",
+      "bytes": 6666
+    },
+    "satellite_studio_v4/platform/smooth_map.py": {
+      "sha256": "9155bf9bdf2cd828cf40e360a7e54f251dfab88ab6735816fe196091f450cd3d",
+      "bytes": 3409
+    },
+    "satellite_studio_v4/platform/smooth_viewer.py": {
+      "sha256": "3e962d2d82f3acf5dda87576c7d0527bcffb353b3255bc8c8ba421be360bfb49",
+      "bytes": 5250
+    },
+    "satellite_studio_v4/platform/spatial/__init__.py": {
+      "sha256": "3b7874edc7568329d2982ae8328b27d20f4128b249c4ec0e63c3264bb7dcf180",
+      "bytes": 82
+    },
+    "satellite_studio_v4/platform/spatial/acceptance.py": {
+      "sha256": "f24a6d2dabaf7fd3118f1f34edd43b0d8fa557e929c0dc5d7be11d1e099ecf9d",
+      "bytes": 3889
+    },
+    "satellite_studio_v4/platform/spatial/autocorrelation.py": {
+      "sha256": "9ef54deaf150537f44abf7ded44b43c5863195a8208aae6b2f051aaefd938836",
+      "bytes": 5846
+    },
+    "satellite_studio_v4/platform/spatial/catalog.py": {
+      "sha256": "7245026c16562b9dbdea087552f65e7059f90b40fc285eff51a7f34e47c48a09",
+      "bytes": 17080
+    },
+    "satellite_studio_v4/platform/spatial/common.py": {
+      "sha256": "f6724e36918789fe76ac7c4627f2fb1879038a928b42e55e63d5fb15bb26ab85",
+      "bytes": 4946
+    },
+    "satellite_studio_v4/platform/spatial/core.py": {
+      "sha256": "8c1592a519716dcb167b14788bb453d134b6d1b1213af66f95fb865211c0dbb3",
+      "bytes": 19185
+    },
+    "satellite_studio_v4/platform/spatial/data.py": {
+      "sha256": "9e5beef3c7e083d08f4dd5d66e1d22cad9ecee73d02307a8116cec59af09c132",
+      "bytes": 14201
+    },
+    "satellite_studio_v4/platform/spatial/figures.py": {
+      "sha256": "72bed2377226e0b7638411b08747cb5de90b767db249c3b7e56a438b5b89d8f6",
+      "bytes": 16389
+    },
+    "satellite_studio_v4/platform/spatial/readiness.py": {
+      "sha256": "b271ff51f0f32adff2e785b7e33520db56a040eeda0571d5385ec673fcefa3dd",
+      "bytes": 12280
+    },
+    "satellite_studio_v4/platform/spatial/reference_smoke.py": {
+      "sha256": "4ab9140d30231c2669f9b1d6323e940e98298b5fa704a30b20e7d4a6220144a5",
+      "bytes": 4879
+    },
+    "satellite_studio_v4/platform/spatial/registry.py": {
+      "sha256": "c5a042d8e1cf145045c8a008e1f2884bcdb7913b99f0633a18b0f4fb7e0cbfbd",
+      "bytes": 8988
+    },
+    "satellite_studio_v4/platform/spatial/regression.py": {
+      "sha256": "3fa28d458c9c626a5a876a4f8e0f841b348f6eafc15abf8c1b32b13420fbf7cf",
+      "bytes": 2110
+    },
+    "satellite_studio_v4/platform/spatial/runtime.py": {
+      "sha256": "377a46da483670d9baa04e5ce740f9ebca7178f261af529bb9bad9607b88c477",
+      "bytes": 389
+    },
+    "satellite_studio_v4/platform/spatial/storage.py": {
+      "sha256": "4dce7aa75abe3eb5688eaa98256158a1bb721cd03f5cb780f4513e01584e2c9e",
+      "bytes": 8150
+    },
+    "satellite_studio_v4/platform/spatial/temporal.py": {
+      "sha256": "da7fe9d666fe680e8ef3c9fe5303d15630bb5ecc1d8b081baa9a8d3fcde7c696",
+      "bytes": 5460
+    },
+    "satellite_studio_v4/platform/spatial/validation.py": {
+      "sha256": "f1cace6cffe77c64ce53973bcf4ef01eaa98653c172b091194657cdb3797ed56",
+      "bytes": 4719
+    },
+    "satellite_studio_v4/platform/spatial/workspace.py": {
+      "sha256": "07426501363b5216af029d67163b0825e94f27c9b30e9af06afb26138ed7a5b2",
+      "bytes": 42359
+    },
+    "satellite_studio_v4/platform/table_navigation.py": {
+      "sha256": "f328ef7e450d28df50e12a1e38fa00256f926001d678fd21bcc16bfafb263f8e",
+      "bytes": 2371
+    },
+    "satellite_studio_v4/platform/transfer_progress.py": {
+      "sha256": "32cf86959e2e341efec0bcb788f55abbd3ab94159d9484c8e882619b28801eec",
+      "bytes": 1947
+    },
+    "satellite_studio_v4/platform/ui_stress.py": {
+      "sha256": "0efdb9b286a3f985a86c8fc8ebc181b9182cb73c1d6d0387ad38d02882602449",
+      "bytes": 9734
+    },
+    "satellite_studio_v4/platform/window.py": {
+      "sha256": "b12b0d0dbc1ddce66abd5b53af92bfbc9d20ce575859195c08b54ddebfe65a93",
+      "bytes": 24641
+    },
+    "satellite_studio_v4/platform/workspace_menus.py": {
+      "sha256": "55bbddb1616b87c5a2d01ba5d5441e78a7f5ba187d50afe1ea52b52d5cc4a300",
+      "bytes": 9036
+    },
+    "SatelliteStudioV11.spec": {
+      "sha256": "0d70a163a476d78e0d3094b9dd3a5872bc9cd8f260ccd5001a6c2a7d8e71519d",
+      "bytes": 3789
+    },
+    "StudioV11.iss": {
+      "sha256": "527071a62c116146e1df889a5af07eebc06153455371375476c5dcf8c53e8d55",
+      "bytes": 5500
+    },
+    "tests/qa_skater_annual_offscreen.py": {
+      "sha256": "d87ee7ebd62a11c3d043799abb7692503a7297ba3ff6313e873042a91e936a88",
+      "bytes": 5053
+    },
+    "tests/test_agent_connection.py": {
+      "sha256": "1e05615a6e07df5ef8a37ff80e2568242fa14405320a142f194711fc69b91276",
+      "bytes": 9005
+    },
+    "tests/test_agent_credentials.py": {
+      "sha256": "d3a4b290e402dd0f3f105adf341565dced59c9937de5c9e04221b48c75dee5c1",
+      "bytes": 10497
+    },
+    "tests/test_agent_spatial.py": {
+      "sha256": "72cace07aa05d25bb75ae67beb615735c91425594426c59603e8f082130b64b3",
+      "bytes": 14087
+    },
+    "tests/test_agent_surface.py": {
+      "sha256": "5e3ad186c1faa353592d9630d08a7c7acd64608c5832639f13aa95bcb9d4e2d4",
+      "bytes": 10101
+    },
+    "tests/test_agent_workspace.py": {
+      "sha256": "2e9ac1614a7ac005a55322399e2c6786cd88d05b1ffbcda29ed6aee545a07e73",
+      "bytes": 3736
+    },
+    "tests/test_analysis_evidence.py": {
+      "sha256": "27dabe77e88034c32dd9fc65c09a80418ee7a0068b57db9e9dd18b037446dc9f",
+      "bytes": 2309
+    },
+    "tests/test_asf_guided_results.py": {
+      "sha256": "dd2105b7e17526c270fbe7e8ea17b90ecd5fc35c827a11abff8abb517c9f3baf",
+      "bytes": 4603
+    },
+    "tests/test_asf_polarization.py": {
+      "sha256": "d4b0d0daa670dd308b29c7383f381f4ac3ad045ed64d3d2550005d6e9cf79fc7",
+      "bytes": 3192
+    },
+    "tests/test_asf_search_aoi.py": {
+      "sha256": "458f41abf1d43e4dff3ac806cbaed2811eebf69e77aa93e43a53b9c09637243f",
+      "bytes": 3689
+    },
+    "tests/test_asf_session_lifecycle.py": {
+      "sha256": "25d2e9c1e5b840dc62a4f7d63489aec8f37db02f5a128de319ec2d3f58411718",
+      "bytes": 4436
+    },
+    "tests/test_asf_transfer_feedback.py": {
+      "sha256": "88219dd5386994e88a8d4e68bbc0c6ae309c0a6afe7885ee2a8b04cca8f9b57f",
+      "bytes": 3955
+    },
+    "tests/test_calendar_series.py": {
+      "sha256": "0cb82cfd142e998e3cb29d0f10e28fb422d3dfb625e9a622766587b45fba16bd",
+      "bytes": 4514
+    },
+    "tests/test_catalog_download_recovery.py": {
+      "sha256": "36109fcb1e92970e09c7c30f52d2ec6345a26c742435b0759cd9820092e20b09",
+      "bytes": 8174
+    },
+    "tests/test_chat_archive.py": {
+      "sha256": "9cb56bce35695dd94fbcd3f364e3092cf166ca0efdcb56c4f1a309f404a968ec",
+      "bytes": 975
+    },
+    "tests/test_chat_docking.py": {
+      "sha256": "e8b5425cc44ec1ee3e2a1d8ca2d5058fb2b05dfef36fec94baa13747dde9be06",
+      "bytes": 3423
+    },
+    "tests/test_chat_input_layout.py": {
+      "sha256": "8daa24939175b5e4d472da12d8b73d93707389ced197517433834c6474cb3c58",
+      "bytes": 1441
+    },
+    "tests/test_chat_markdown.py": {
+      "sha256": "d2af0f6fbb6c2f664184013dfa929a1333dc86d7dc9c7a170a5b963acee36336",
+      "bytes": 5611
+    },
+    "tests/test_chat_stream.py": {
+      "sha256": "df4177895b4ab89fcdd286b8b31396feefd289009c903978a93a8e8b0071b7cd",
+      "bytes": 5437
+    },
+    "tests/test_chat_undo.py": {
+      "sha256": "a6477e494bcbafe7603d60232abb4d66c660d96866aa4c5c73af845e7da9bede",
+      "bytes": 4266
+    },
+    "tests/test_claude_session.py": {
+      "sha256": "28a9c3c435d7161c7b82a92a7eee8204cf4a34ddcbebe4241abe5e199d21298e",
+      "bytes": 16076
+    },
+    "tests/test_codex_approvals.py": {
+      "sha256": "ed640e11a2923d8e3511fe6506900cb3d0e32d8ea16fdd5e0c70940900e85d1a",
+      "bytes": 11167
+    },
+    "tests/test_codex_discovery.py": {
+      "sha256": "89c9f792b79eb9321be5c723d4409b94c3392a14f587c55b3f1f3845cf9d78b2",
+      "bytes": 3294
+    },
+    "tests/test_codex_session.py": {
+      "sha256": "a17c6d8a6c24d9f9f439df50bae2d90b28a34526348a68ab213e4bebb6b1a104",
+      "bytes": 15864
+    },
+    "tests/test_codex_workflow.py": {
+      "sha256": "af44d7f7c9db2d6f37fa08cd3a99a0e80032c028617e238a6e5c803e275d99ac",
+      "bytes": 7506
+    },
+    "tests/test_current_palette.py": {
+      "sha256": "727a38aca81d1c63452097a9f7fb7b3345b895fbda6366b36260168d88a67985",
+      "bytes": 12623
+    },
+    "tests/test_engine_connection_badge.py": {
+      "sha256": "ebcfb7b7c6663a9b1904cdb3ea85310f2fa7372144fc3661ac403b35025c9c51",
+      "bytes": 3860
+    },
+    "tests/test_engine_connection_fallback.py": {
+      "sha256": "b1e1d0d15c6f4a9bc945afeb29f0549cbdd386913c393b8422be261f56c42859",
+      "bytes": 2654
+    },
+    "tests/test_engine_install.py": {
+      "sha256": "1ae4bbc378a327531ad22416a6523e91dd8769c8891bd54d32098f2037e572ce",
+      "bytes": 12883
+    },
+    "tests/test_engine_lock_artifacts.py": {
+      "sha256": "0d662408af11b8863a0ee6ff816ee0d83a733d4169b6bf3f58d43c08e4ebe85a",
+      "bytes": 4358
+    },
+    "tests/test_engine_process.py": {
+      "sha256": "c6cc4e656ca71ed88ecef8b4ed8a9d02c0a99335e3d9b799599ba537995b5806",
+      "bytes": 10652
+    },
+    "tests/test_engine_progress.py": {
+      "sha256": "bfa5febb75e5c0e7bd9f4c8a27de89ae6cce291907952d10226fc715a277bf16",
+      "bytes": 7847
+    },
+    "tests/test_engine_progress_ui.py": {
+      "sha256": "cc1673c10509f3a7fa7a7b5c7e685782e645b606fef374723dceb3c0ff877697",
+      "bytes": 5448
+    },
+    "tests/test_engine_recipe.py": {
+      "sha256": "09b2b37ca7a1ee8e1b022485f7eda67363308c2ae020f378f900554c6c3bbaea",
+      "bytes": 2495
+    },
+    "tests/test_failures.py": {
+      "sha256": "7353924062b6a8044202e28fc7bd888cd9b575f261877a46a94c432ac58f12d6",
+      "bytes": 4410
+    },
+    "tests/test_full_scene_input.py": {
+      "sha256": "5370a9658132078cddf980bb6bd1cab507abb16b43eb401a9bf8c2aca5b9f4bc",
+      "bytes": 5644
+    },
+    "tests/test_guided_search_map.py": {
+      "sha256": "2fcba59992b56388270d9ef8505d4acc2d887c2070cc667769c4c217264efaa8",
+      "bytes": 8011
+    },
+    "tests/test_hyp3_sync.py": {
+      "sha256": "14180d1af31a4ccc83c2d463386c1593c6a6d8f588272a33955a357503b90550",
+      "bytes": 4904
+    },
+    "tests/test_landfill_design.py": {
+      "sha256": "d4bc88dcf6f84dec7dc66f0d80d908a733188f02a3794c5b674fe8924885ca4c",
+      "bytes": 9176
+    },
+    "tests/test_landfill_input.py": {
+      "sha256": "a3e25466b4a1f0bf445304589a466b0073489b6d32fe8e924e99bd03e781a9a6",
+      "bytes": 4110
+    },
+    "tests/test_language_nested_protection.py": {
+      "sha256": "ff6a3c17a9d1fbeee40beac620a616c2c4f30bbc58fe603bcc8b8915bec79115",
+      "bytes": 1090
+    },
+    "tests/test_last_year_sse.py": {
+      "sha256": "26242b0028983970fc700bed8e50124bd747348cc21d052d1ba676131d8c0f81",
+      "bytes": 3044
+    },
+    "tests/test_live_control.py": {
+      "sha256": "ac6163eb5c75f7e0610fbb928976a4159b99fe4e35bcc4362b2b1584c54739cb",
+      "bytes": 22513
+    },
+    "tests/test_mintpy_reference_pixel.py": {
+      "sha256": "d47129b4d6da84481db0654b40f2263215f84643348eea09e6bb89ae58acf79c",
+      "bytes": 2343
+    },
+    "tests/test_mintpy_settings.py": {
+      "sha256": "de2ace4a70521b0b4a0be4886bec650e61b958639fa8f595aa2163fed0cff43a",
+      "bytes": 5340
+    },
+    "tests/test_moran_map_layout.py": {
+      "sha256": "cb067636df6617bf217c4e6a4c964c1baf4e3ad32d0920d435455793f5874097",
+      "bytes": 2540
+    },
+    "tests/test_moran_primary_map.py": {
+      "sha256": "a5cda7b0957d523801bfa7609ba0656d8d330c447cf828551d1cbf430b70f46d",
+      "bytes": 4115
+    },
+    "tests/test_moran_saved_map.py": {
+      "sha256": "febb05b804464ab8664611becfb2aedcef4bd34ff45918e83c01baa06870f401",
+      "bytes": 7201
+    },
+    "tests/test_moran_settings_layout.py": {
+      "sha256": "03d23341e702885c991fead3f77818d430c164aceb3bd9fdeb6282a35c6e4b56",
+      "bytes": 2470
+    },
+    "tests/test_native_cell_render.py": {
+      "sha256": "0c408f8826a433caec42949a1a873cc4725c87d906dd990842e3bfafe431c2f1",
+      "bytes": 6394
+    },
+    "tests/test_nisar_download.py": {
+      "sha256": "132ba98f93a97c1db565c2c75642a06ff850c22fb5ee8614758296ef2531a947",
+      "bytes": 6245
+    },
+    "tests/test_nisar_results_ui.py": {
+      "sha256": "8a999252834621882e668b542617d10179273f65d1117abf09f7953369503c75",
+      "bytes": 10592
+    },
+    "tests/test_nisar_search_consistency.py": {
+      "sha256": "41b9d191a3d14295b98c3caa45514d330cf60a18f31763d5fc71f76d6694939e",
+      "bytes": 3159
+    },
+    "tests/test_pip_lock_artifacts.py": {
+      "sha256": "ecb21e8e2a5e0abc21854b5ea46c4bd5d07fc8e86e7a9c7fce4e870ef1284b6e",
+      "bytes": 5079
+    },
+    "tests/test_plate_input.py": {
+      "sha256": "d78ee5be4f1f4331d1b4379b7568f62f2318e89f5b0de37c63050c4eb264a5d7",
+      "bytes": 9627
+    },
+    "tests/test_plate_selection.py": {
+      "sha256": "a344b96d9b7d0b1a844c26604f8811a2f9e63357056ee77fadb28958a6b79015",
+      "bytes": 3720
+    },
+    "tests/test_plates_annual.py": {
+      "sha256": "f0941ea218f7269c133609efc226c6c23497b2de72a4de085300b528de136f5d",
+      "bytes": 7129
+    },
+    "tests/test_plot_navigation.py": {
+      "sha256": "a0ea37a6408fd78008ae7116e2cfc92fc5a051af09e25bd6bdf3a54c135c04ea",
+      "bytes": 7887
+    },
+    "tests/test_recent_project_activation.py": {
+      "sha256": "9d460f4d6a7dd15099c9da76ae5d8f413b2824d63c0199fd1290cdb5185acf66",
+      "bytes": 3846
+    },
+    "tests/test_region_replace_guard.py": {
+      "sha256": "7c078b4d842d1369c37fd38c5e780f94c2af74330fde0fa8bb16f37247411909",
+      "bytes": 3984
+    },
+    "tests/test_report_workflow.py": {
+      "sha256": "d1e86453b7267dc50ae546c2b83e2a0ad05006592e4d92649a204de4e24e63b2",
+      "bytes": 4076
+    },
+    "tests/test_research_export.py": {
+      "sha256": "6fcd8fe908bd2376b03a94efebe79048d47113c585a558ac0818317db48894ee",
+      "bytes": 6124
+    },
+    "tests/test_research_language.py": {
+      "sha256": "3ec20d0a946d9b2c02b84ceca6914d87227a3369f1db981df4b3fc8652d2a0d9",
+      "bytes": 4082
+    },
+    "tests/test_research_review_catalog.py": {
+      "sha256": "069741a11ad7c9792260fd7de0fa6b6f9dcd09c5f84473a82e46e828232fcede",
+      "bytes": 6694
+    },
+    "tests/test_research_review_jobs.py": {
+      "sha256": "26b91261ea35a2c5812065ad6b6637cfabfd2a254f0d2432dcc04b2be2422ef1",
+      "bytes": 6375
+    },
+    "tests/test_research_review_transfer.py": {
+      "sha256": "c7ed98f85cf31bf4c2a26a4beb5ba4219439aa8dfaf86d8afed721ac7caae84b",
+      "bytes": 6522
+    },
+    "tests/test_research_search_restore.py": {
+      "sha256": "86d8b40d6e4c86e389f738fc0d596041a98315b3852e5c483147c4183e564655",
+      "bytes": 5683
+    },
+    "tests/test_results_surface_teardown.py": {
+      "sha256": "8922b066f55a082bbbf5091e22e4ad94f75a71e3f618825263613d8c9c669074",
+      "bytes": 1587
+    },
+    "tests/test_saved_area_download_export.py": {
+      "sha256": "c5d30d9635aafa33940129cf235016360b9d7dfefcf0b970fbdfebca41c1cff3",
+      "bytes": 3338
+    },
+    "tests/test_sbas_submission_workflow.py": {
+      "sha256": "5c456007a368ca86fea9651b902f3666114148d49f8d40127ba0ea8f8aebd17c",
+      "bytes": 15731
+    },
+    "tests/test_selector_popup_positions.py": {
+      "sha256": "15db153b05e7f7e6d1c41a699e9d10da9f62bf5efc8e927f2bac92540792dd05",
+      "bytes": 1909
+    },
+    "tests/test_settlement_data.py": {
+      "sha256": "6aa710fb8f0b20fb403b24097aac5d1100dcf8bf608c81a83a1cca1cb8d8e948",
+      "bytes": 11606
+    },
+    "tests/test_shared_sidebar.py": {
+      "sha256": "6d43a0d395f3a498fb633190d668727f7d6a62e4877f247a7f351039aa4d7e8c",
+      "bytes": 4821
+    },
+    "tests/test_slope_direction.py": {
+      "sha256": "86b22d8a5c34a8235f3ef68a36a5fd46b389f68b19f591788bb679a31091fa85",
+      "bytes": 12705
+    },
+    "tests/test_slope_display.py": {
+      "sha256": "f8a29414c79a38fa684ce7487d932c94f616ac0be5d13bf860e42ef0958d8a61",
+      "bytes": 9136
+    },
+    "tests/test_slope_model.py": {
+      "sha256": "8adc78129e77f10120bb5e17e59710876892d21fb237a790a54a9294b2a8b930",
+      "bytes": 10181
+    },
+    "tests/test_slope_navigation_parity.py": {
+      "sha256": "b288ece80136e5a5bd688cc76edaba4e95f35f5f7139a8c90fbba7c6e8fd6cca",
+      "bytes": 10029
+    },
+    "tests/test_slope_panel.py": {
+      "sha256": "1adcaaeabfcd78cb78eb580b25447b6ee7556c0c8f3cb50cfceba72b6345d5bf",
+      "bytes": 11342
+    },
+    "tests/test_slope_view_lifecycle.py": {
+      "sha256": "2d7b06801b7bd57b91d0e96b836577e30b4635a82133c0f986705f1984475bb4",
+      "bytes": 6011
+    },
+    "tests/test_spatial_plate_insar.py": {
+      "sha256": "972df8c3473bf0f3c7a44e5380639f020f8ec075180cfe6492d121561616cf8f",
+      "bytes": 4321
+    },
+    "tests/test_spatial_selection_cache.py": {
+      "sha256": "8603d19a1f68658f5b325848c8a90583212eb4f002b2f13d010b51302d10d764",
+      "bytes": 3475
+    },
+    "tests/test_spatial_settlement.py": {
+      "sha256": "0357c832697ac7b6d26525efeadc0a2ac84f94f919623fa8200828ccb9e5a3de",
+      "bytes": 9020
+    },
+    "tests/test_spatial_studio.py": {
+      "sha256": "68f6b8bb8c8752d41e1081b5c3a00b5b15b030c38a9794d4d4860799a44ccf82",
+      "bytes": 8180
+    },
+    "tests/test_startup_cache.py": {
+      "sha256": "03d5246b7d9c4e5c1d044c6bd504ac910fd752d11bb8968fd557ec4c0e78196f",
+      "bytes": 2539
+    },
+    "tests/test_studio_chat_documents.py": {
+      "sha256": "a4118b1508cfa44e3dfbd66d073a68117a34a6bfe4108c4f237d99442f1f6435",
+      "bytes": 7318
+    },
+    "tests/test_surface_camera.py": {
+      "sha256": "9263a31f2cc78f969168e16796d842345cad1d064477a35cbe4497f750af94fe",
+      "bytes": 4724
+    },
+    "tests/test_tool_working_folder.py": {
+      "sha256": "94516013529502c70da9dbfbcc0090e33968f4adf66d8e28c11e9ee995a5b375",
+      "bytes": 2930
+    },
+    "tests/test_v10_fixes.py": {
+      "sha256": "bd94cc74e473a2444a42a5dec56edcaa19eaacefef0786b6835690fdb0afb6b0",
+      "bytes": 6210
+    },
+    "tests/test_v11_lifecycle_and_pairing.py": {
+      "sha256": "707222b73c2cad1d4f4507fd1a379eeb205588e1ee07412dcc0e0956a705f3d8",
+      "bytes": 3025
+    },
+    "tests/test_v11_nisar_engine.py": {
+      "sha256": "ace7cfcb3d36429b974adeb9b5f62f5bcaba29539ed2dba29aa12479496348fb",
+      "bytes": 2343
+    },
+    "tests/test_v11_result_folders.py": {
+      "sha256": "c30803e3778877ffeef251f27f2b15214a5636183b2418b3a5cf067757a1db88",
+      "bytes": 4827
+    },
+    "tests/test_v11_science.py": {
+      "sha256": "12f93c7cf092f6b36c3d30a3d2cb7f6ec8af45ce7a774e571e8eac121c714a67",
+      "bytes": 9975
+    },
+    "tests/test_v11_spatial.py": {
+      "sha256": "a087e208ba3d5f08f33617b2350ab9d0da6e4d9d5cdcd6921751b56b1e123e27",
+      "bytes": 7983
+    },
+    "tests/test_validation_regressions.py": {
+      "sha256": "ecd1a8ffb8b8e40a9d0600371cdceba2220151b3579c96d4e3e635bb7c8af807",
+      "bytes": 6070
+    },
+    "tests/test_vertical_tool_panels.py": {
+      "sha256": "caedfa3ef66b9208aa513109b3661b1fc3f648c1881c0fc3a1872b324fa0bfde",
+      "bytes": 1707
+    },
+    "tests/test_view_masks.py": {
+      "sha256": "653e50b1df6342cce12d8156ce270d5c873a5db06eb72dc5fe8a250e9f5614f0",
+      "bytes": 4646
+    },
+    "tests/test_vworld_map.py": {
+      "sha256": "c7af74605b4f1ea04084c636a71f6c44c77f9619828ddf0c54c964bdacf3dccd",
+      "bytes": 7973
+    },
+    "tests/test_workflow_long_paths.py": {
+      "sha256": "2a3d9513c4805ad4c525bfd2f885b21c25eeccf5d96412443ef867740048eddf",
+      "bytes": 1333
+    },
+    "tests/test_workspace_language.py": {
+      "sha256": "b76a6d14452564943dc14bd528ee413a9e4e36669b77e359fc370c0a527271fc",
+      "bytes": 5357
+    },
+    "tests/test_zoom_dpi.py": {
+      "sha256": "f1bc4ae6c1c90fa86aecc000133cee1125196cc0a3f7a81707d4ebd5b4ad446d",
+      "bytes": 2887
+    },
+    "tests/verify_report_spatial.py": {
+      "sha256": "686e55d7911d484d9f9a42f24def75a41eb0feddab3ed86c5185cca66ca9da32",
+      "bytes": 5727
+    },
+    "third_party_licenses/affine/affine-3.0.1.dist-info_licenses_AUTHORS.txt": {
+      "sha256": "4c53297800b3226b0ce3c75ae5a60930a488bcd33b95333a5a8bca44497a5c2a",
+      "bytes": 274
+    },
+    "third_party_licenses/affine/affine-3.0.1.dist-info_licenses_LICENSE.txt": {
+      "sha256": "fc3636b54ff4072cf4b013ed9893c171ed25f88dae2b32722050499c1878cd6e",
+      "bytes": 1517
+    },
+    "third_party_licenses/altgraph/altgraph-0.17.5.dist-info_LICENSE": {
+      "sha256": "6c194d6db0c64d45535d10c95142b9b0cda7b7dcc7f1ddee302b3d536f3dbe46",
+      "bytes": 1002
+    },
+    "third_party_licenses/annotated-types/annotated_types-0.8.0.dist-info_licenses_LICENSE": {
+      "sha256": "fe1049884b1a0d9342901e88e07f32925d24b3121d9972b6a6805fb9824b095d",
+      "bytes": 1083
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_LICENSE.rst": {
+      "sha256": "dc0c37a9ade395ef3a9b909b7db944729bd0064d6ff1d65e76ecc5e9db055915",
+      "bytes": 1522
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_AURA_LICENSE.rst": {
+      "sha256": "bd886e5892d592e8e9bd66907bfd874cb6ecc2ff8fd92a41cdab2d57fcf1213e",
+      "bytes": 1493
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_CONFIGOBJ_LICENSE.rst": {
+      "sha256": "c208d2a3c953245c09fcc1420f3d57e360e981b7ebaf5c583ae502c193dc6aa7",
+      "bytes": 1595
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_DATATABLES_LICENSE.rst": {
+      "sha256": "71288671858dadf342ab8f42b95f96fd159c34f3fea564be53f0173d872c3580",
+      "bytes": 1450
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_ERFA.rst": {
+      "sha256": "437972031071a5f1bca3661a033439736760cbc86ba732ba0b6ffdab8abb266e",
+      "bytes": 2700
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_EXPAT_LICENSE.rst": {
+      "sha256": "3504125c3a93e51ef8f9c6c8f6f2bf2c3091e9f8083c9c87520bc9d483a3881c",
+      "bytes": 1230
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_GATSPY_LICENSE.rst": {
+      "sha256": "919f1620322f4a7f1960d89dc1e8437062c601468ebd341dfda5bed19deb347c",
+      "bytes": 1319
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_JQUERY_LICENSE.rst": {
+      "sha256": "82f506d546481087ce48f3fd26849621bd4d9325ba69cc0fcb87e19fff824948",
+      "bytes": 1120
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_NUMPY_LICENSE.rst": {
+      "sha256": "0df140136293abc93447017a43c32426194866fdd78f05d8ed47b681d9dd44e0",
+      "bytes": 1573
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_PLY_LICENSE.rst": {
+      "sha256": "e15f6b4aab43d4c4b32d5c586e0f2b68cb2195b2b24a580f50b4ebed5b30bb38",
+      "bytes": 1569
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_POSITIONAL_DEFAULTS.rst": {
+      "sha256": "901ed17ca67a5da649cb26079712290f32bb04b6f831819453e3c88c0b953357",
+      "bytes": 1091
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_PYFITS.rst": {
+      "sha256": "ee61a1b1cc4a662d2c8b9ec687e9d52be66aab5339447d7404bbdfac8e95cab3",
+      "bytes": 1499
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_PYTHON.rst": {
+      "sha256": "fe4403f4b45deead5ea868181a6e6310bfc51a3556422ccfbcb04b1580fb02f8",
+      "bytes": 13017
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_README.rst": {
+      "sha256": "936ea5aebdd2a3adb5e28ba745c35ec0b543ce0b1169d20c81c7da5c36c4afcf",
+      "bytes": 245
+    },
+    "third_party_licenses/astropy/astropy-8.0.1.dist-info_licenses_licenses_WCSLIB_LICENSE.rst": {
+      "sha256": "03c570a068086ee577dcd795519ea93462b2ed2fcb6dcc4dfce56a71a2fd6e5a",
+      "bytes": 7802
+    },
+    "third_party_licenses/astropy-iers-data/astropy_iers_data-0.2026.9.28.0.59.37.dist-info_licenses_LICENSE.rst": {
+      "sha256": "05d8ec3643773431cb5447b10711f119d79955470cdfbb8ca2e670a4432a153c",
+      "bytes": 1491
+    },
+    "third_party_licenses/attrs/attrs-26.1.0.dist-info_licenses_LICENSE": {
+      "sha256": "882115c95dfc2af1eeb6714f8ec6d5cbcabf667caff8729f42420da63f714e9f",
+      "bytes": 1109
+    },
+    "third_party_licenses/beautifulsoup4/beautifulsoup4-4.15.0.dist-info_licenses_AUTHORS": {
+      "sha256": "b989238918e1fdac1e46717cb405b63e92497a272413af0d989c1df6c8abcb6f",
+      "bytes": 2201
+    },
+    "third_party_licenses/beautifulsoup4/beautifulsoup4-4.15.0.dist-info_licenses_LICENSE": {
+      "sha256": "55b4d8d4b1e5bc86d10efac91b74c87bcb77526b0f5b9edaf8b9cd2adc7397b2",
+      "bytes": 1441
+    },
+    "third_party_licenses/certifi/certifi-2026.7.22.dist-info_licenses_LICENSE": {
+      "sha256": "e93716da6b9c0d5a4a1df60fe695b370f0695603d21f6f83f053e42cfc10caf7",
+      "bytes": 989
+    },
+    "third_party_licenses/charset-normalizer/charset_normalizer-3.5.2.dist-info_licenses_LICENSE": {
+      "sha256": "18577485d3704f1a479ded8e573c0976cfed315fd2fd17983fa988da4c2f70d1",
+      "bytes": 1092
+    },
+    "third_party_licenses/click/click-8.5.0.dist-info_licenses_LICENSE.txt": {
+      "sha256": "9a8ad106a394e853bfe21f42f4e72d592819a22805d991b5f3275029292b658d",
+      "bytes": 1475
+    },
+    "third_party_licenses/click-plugins/click_plugins-1.1.1.2.dist-info_licenses_AUTHORS.txt": {
+      "sha256": "154843f706715f9fbe77d292ee1501fb09c78324baee97675af00393c96b2de1",
+      "bytes": 90
+    },
+    "third_party_licenses/click-plugins/click_plugins-1.1.1.2.dist-info_licenses_LICENSE.txt": {
+      "sha256": "fa1986d06c7d3ba7763524604dbab39faf5b1a89c7812a8d5d932e7dd70036d2",
+      "bytes": 1517
+    },
+    "third_party_licenses/cligj/cligj-0.7.2.dist-info_LICENSE": {
+      "sha256": "5902d716544ddf9a34849b345c391abaf7c21ca16ed22706d6ac2f5503712594",
+      "bytes": 1469
+    },
+    "third_party_licenses/cloudpickle/cloudpickle-3.1.2.dist-info_licenses_LICENSE": {
+      "sha256": "3029ea34173e9fdc233ad315dc6b100bd1ea71f529b1c1af97664a272fdc55f5",
+      "bytes": 1754
+    },
+    "third_party_licenses/colorama/colorama-0.4.6.dist-info_licenses_LICENSE.txt": {
+      "sha256": "cac35c02686e5d04a5a7140bfb3b36e73aed496656e891102e428886d7930318",
+      "bytes": 1491
+    },
+    "third_party_licenses/contourpy/contourpy-1.4.0.dist-info_licenses_LICENSE": {
+      "sha256": "0e55e86a8fbf3e9b482ae8dc9e111e1b0dc09a7d300e7f480dda68c1125ed614",
+      "bytes": 1563
+    },
+    "third_party_licenses/cpsat-logutils/cpsat_logutils-1.0.0.dist-info_licenses_LICENSE": {
+      "sha256": "278c59a37c19f036d124391cf32055c94cf310e6d71cf4c9a7efea8781febb82",
+      "bytes": 1075
+    },
+    "third_party_licenses/cycler/cycler-0.12.1.dist-info_LICENSE": {
+      "sha256": "f1218143d766da3fea66f13396b7f15df46a83303f29bf96ba6e98eb4d42f408",
+      "bytes": 1497
+    },
+    "third_party_licenses/emcee/emcee-3.1.6.dist-info_LICENSE": {
+      "sha256": "5b4188c62d1ca46481057ab47cc15548552c06773e0704a6385cd98f330cb170",
+      "bytes": 1109
+    },
+    "third_party_licenses/esda/esda-2.10.0.dist-info_licenses_LICENSE.txt": {
+      "sha256": "b5f17b86e14ff6648be9c7ce217ae9934f6f17ddf60fa5315f4998ab83297d6b",
+      "bytes": 1483
+    },
+    "third_party_licenses/fonttools/fonttools-4.66.0.dist-info_licenses_LICENSE": {
+      "sha256": "22bef80697ecfaa17f97e62b9a26dfa12820be05583e8dd12ad169b241274c99",
+      "bytes": 1093
+    },
+    "third_party_licenses/fonttools/fonttools-4.66.0.dist-info_licenses_LICENSE.external": {
+      "sha256": "b082a5f86775b2641f01bccb8b9c82908481de5f502bb254b1e13bfc2a9f303d",
+      "bytes": 20410
+    },
+    "third_party_licenses/geopandas/geopandas-1.2.0.dist-info_licenses_LICENSE.txt": {
+      "sha256": "c60efa15937a5a82a5a2786a26be7452936fffec7a845724db0740e54535c8ea",
+      "bytes": 1498
+    },
+    "third_party_licenses/gstools/gstools-1.7.0.dist-info_licenses_AUTHORS.md": {
+      "sha256": "3d1471061d9a13724d2a3f806a0d38a24836c4a6dc3849f644a87b6be017174d",
+      "bytes": 666
+    },
+    "third_party_licenses/gstools/gstools-1.7.0.dist-info_licenses_LICENSE": {
+      "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+      "bytes": 7652
+    },
+    "third_party_licenses/gstools_cython/gstools_cython-1.2.0.dist-info_licenses_LICENSE": {
+      "sha256": "7d3a95e5e06978064ed3f8e2b7c8f845e7fd8a405294727cc708f94cb83b8059",
+      "bytes": 7817
+    },
+    "third_party_licenses/h5py/h5py-3.16.0.dist-info_licenses_LICENSE": {
+      "sha256": "b773bc7cf038637a7fd8087648cc28e05f0f24d53770d1827147a40a1d268ab5",
+      "bytes": 1550
+    },
+    "third_party_licenses/h5py/h5py-3.16.0.dist-info_licenses_licenses_hdf5.txt": {
+      "sha256": "d7c1924744336633bbaac5626107ab55c961715abc9f71744443e43a4db3f194",
+      "bytes": 3835
+    },
+    "third_party_licenses/h5py/h5py-3.16.0.dist-info_licenses_licenses_license.txt": {
+      "sha256": "9a6333afbf5c391994fe3e9f5241accb8c22a23eb50b2e7e9b00ea57dccf29d0",
+      "bytes": 1773
+    },
+    "third_party_licenses/h5py/h5py-3.16.0.dist-info_licenses_licenses_pytables.txt": {
+      "sha256": "635a613f100d7ee01946fa52413f612cfe402b01f5cc139c221898f25d04b057",
+      "bytes": 1673
+    },
+    "third_party_licenses/h5py/h5py-3.16.0.dist-info_licenses_licenses_python.txt": {
+      "sha256": "f44efbbdac3232645854843bec8e8a206621aab6c5d5cc3e4c3e838a2aa6d0cb",
+      "bytes": 2547
+    },
+    "third_party_licenses/h5py/h5py-3.16.0.dist-info_licenses_licenses_stdint.txt": {
+      "sha256": "30b76942adcfe2517aa56e7a81644b412a2a29d14ac5f0d299a567ec54a295e5",
+      "bytes": 1419
+    },
+    "third_party_licenses/h5py/h5py-3.16.0.dist-info_licenses_lzf_LICENSE.txt": {
+      "sha256": "d7b37a2bda245d5199b84a04cf4d91b899b4ad687076c8e0a92d792b521fd464",
+      "bytes": 1589
+    },
+    "third_party_licenses/hankel/hankel-1.2.2.dist-info_LICENSE.rst": {
+      "sha256": "2e5cc5e80439f3d11e72d612ccc1a977b7828faec1acbe4e4ee0d7e62e998bac",
+      "bytes": 1074
+    },
+    "third_party_licenses/idna/idna-3.20.dist-info_licenses_LICENSE.md": {
+      "sha256": "1a9a4f0e3d479a27240ddd59a9137a66ab4a0f9dfdc8ca6188cc0bfd85187f04",
+      "bytes": 1541
+    },
+    "third_party_licenses/ImageIO/imageio-2.38.0.dist-info_licenses_LICENSE": {
+      "sha256": "c453cf1368bb9e009e4d7e5334fc78511e665316a612ef54ee4fe1245678fe2c",
+      "bytes": 1307
+    },
+    "third_party_licenses/index.json": {
+      "sha256": "b61d88c29b5873fe8b996c817887439cabded3c01413a0474f7781b0eb0ecc9a",
+      "bytes": 130510
+    },
+    "third_party_licenses/iniconfig/iniconfig-2.3.0.dist-info_licenses_LICENSE": {
+      "sha256": "3409fa91f7ace557894632676656e32264fe5ef7581535725dc9a23774551bd4",
+      "bytes": 1098
+    },
+    "third_party_licenses/Jinja2/jinja2-3.1.6.dist-info_licenses_LICENSE.txt": {
+      "sha256": "3b49dcee4105eb37bac10faf1be260408fe85d252b8e9df2e0979fc1e094437b",
+      "bytes": 1475
+    },
+    "third_party_licenses/joblib/joblib-1.6.0.dist-info_licenses_LICENSE.txt": {
+      "sha256": "42612911c1872c5e4b43f6ae0e8ee59467cd350332241cf72ce90640264fae6a",
+      "bytes": 1527
+    },
+    "third_party_licenses/kiwisolver/kiwisolver-1.5.1.dist-info_licenses_LICENSE": {
+      "sha256": "b24c2bf6185f31a124ad6bacccae3071bdc7ad7882de00b00110aa62abb76a15",
+      "bytes": 3360
+    },
+    "third_party_licenses/lazy-loader/lazy_loader-0.6.dist-info_licenses_LICENSE.md": {
+      "sha256": "797b6937a4f976836efbbbb3ae333d7866ddc3eb3cb152972b2be348d3529372",
+      "bytes": 1539
+    },
+    "third_party_licenses/libpysal/libpysal-4.15.0.dist-info_licenses_LICENSE.txt": {
+      "sha256": "37acaa309d703b28061ef237b0bb010e16b1306a64ed53f0b208f4c5545fd024",
+      "bytes": 1531
+    },
+    "third_party_licenses/llvmlite/llvmlite-0.49.0.dist-info_licenses_LICENSE": {
+      "sha256": "7d6aa93e52a7ae9a995ff6a40c0ea5628311cdf1bd8dcd29c8ce9181f4af3a81",
+      "bytes": 1309
+    },
+    "third_party_licenses/llvmlite/llvmlite-0.49.0.dist-info_licenses_LICENSE.thirdparty": {
+      "sha256": "7b564c7af9ab446d245ba66adc8cda2f61d1d162f842899557499e80b715993a",
+      "bytes": 12786
+    },
+    "third_party_licenses/mapclassify/mapclassify-2.11.0.dist-info_licenses_LICENSE.txt": {
+      "sha256": "5c8ea2baa2c9542916502816af63275c60ff8ef19ded72bcbff669298dd47f2c",
+      "bytes": 1474
+    },
+    "third_party_licenses/markdown-it-py/markdown_it_py-4.2.0.dist-info_licenses_LICENSE": {
+      "sha256": "4a2260d6e2cd0f5a151a1e86dbfe7d3ed552b1e2beabf9941c1ba5c49cbce484",
+      "bytes": 1078
+    },
+    "third_party_licenses/markdown-it-py/markdown_it_py-4.2.0.dist-info_licenses_LICENSE.markdown-it": {
+      "sha256": "792c48c5a849a15fdf9e37e8bcf9e6d1dd13b32b46c642a748a0a46a9919d473",
+      "bytes": 1073
+    },
+    "third_party_licenses/MarkupSafe/markupsafe-3.0.3.dist-info_licenses_LICENSE.txt": {
+      "sha256": "4631ec0db5fd90a547e336817264c6798214338146f8ac94b4a57f96ee8c9ec4",
+      "bytes": 1503
+    },
+    "third_party_licenses/matplotlib/matplotlib-3.10.8.dist-info_LICENSE": {
+      "sha256": "dbb9ad7495a83b0f2f48c94b06e23020587d82f8d1492dcb717fb1ebc2f86c18",
+      "bytes": 40129
+    },
+    "third_party_licenses/matplotlib/matplotlib_mpl-data_fonts_ttf_LICENSE_DEJAVU": {
+      "sha256": "d75938dec098f06f0ac3c00853065d94f020be1c3c62ef1dc2975ba15b4d9b0e",
+      "bytes": 4816
+    },
+    "third_party_licenses/matplotlib/matplotlib_mpl-data_fonts_ttf_LICENSE_STIX": {
+      "sha256": "bab3d31dfef07f483624f2f65f2711e76065b8e7273278b1c071ede1041c9959",
+      "bytes": 5476
+    },
+    "third_party_licenses/mdurl/mdurl-0.1.2.dist-info_LICENSE": {
+      "sha256": "7c605df6e28667a9603118e98274f64a49ce3eed0d26fccce9534a345e0ef955",
+      "bytes": 2338
+    },
+    "third_party_licenses/meshio/meshio-5.3.5.dist-info_LICENSE.txt": {
+      "sha256": "3152e464fdd307cac91bf9668c66f86cb8e02cd40d5b48a8da1a241ae1264e79",
+      "bytes": 1093
+    },
+    "third_party_licenses/mgwr/mgwr-2.2.1.dist-info_LICENSE": {
+      "sha256": "cdb3845d61a515528b619e6948202282c5c6324043e871936f7df0816afbce74",
+      "bytes": 1523
+    },
+    "third_party_licenses/mpmath/mpmath-1.4.1.dist-info_licenses_LICENSE": {
+      "sha256": "01cb9dc26c9afd5804c2ebf72f9ef03b5fd48972875ed59a483a45f441971f1e",
+      "bytes": 1537
+    },
+    "third_party_licenses/narwhals/narwhals-2.26.0.dist-info_licenses_LICENSE.md": {
+      "sha256": "811445f30147b8f0c9d444c9025fd528f9532c54b7b83f6e2368473dc91cfdf0",
+      "bytes": 1082
+    },
+    "third_party_licenses/networkx/networkx-3.7.dist-info_licenses_LICENSE.txt": {
+      "sha256": "6025f323ea29dc2f0ee0abd9523bf910186f55b0e148e6ebf646c55566278e2e",
+      "bytes": 1763
+    },
+    "third_party_licenses/numba/numba-0.67.0.dist-info_licenses_LICENSE": {
+      "sha256": "5f7ae5e48a0a107a9d86a9ef6c18dcce68e55959855d39380050deaea366631c",
+      "bytes": 1310
+    },
+    "third_party_licenses/numba/numba-0.67.0.dist-info_licenses_LICENSES.third-party": {
+      "sha256": "e5ea3f50f1c1aa518a86903b85dfd40c4765589998eb683b9382d111d91bb9ee",
+      "bytes": 26891
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_LICENSE.txt": {
+      "sha256": "a804dff0ead9fadc5293456410bcbfc32bf024be9c4513459663fb7b442d2341",
+      "bytes": 45831
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy__core_include_numpy_libdivide_LICENSE.txt": {
+      "sha256": "d544761558b510866c21f7e8a2d5716fca76e0b98117e3b6b86314db7244d150",
+      "bytes": 1039
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy__core_src_common_pythoncapi-compat_COPYING": {
+      "sha256": "aea41976c720f91bd19725c16916a1ace40eb1ea42620d340e587a5de4bbcea0",
+      "bytes": 704
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy__core_src_highway_LICENSE": {
+      "sha256": "d208152e2777ffd0126eacc1bd21c0320d69e4e6b622d21a2a12a47e8ef73763",
+      "bytes": 21155
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy__core_src_multiarray_dragon4_LICENSE.txt": {
+      "sha256": "b0fd592d4ead563148e3977e7b589169d46a5ef2ff133c755a81af880a3fc919",
+      "bytes": 1441
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy__core_src_npysort_x86-simd-sort_LICENSE.md": {
+      "sha256": "a732977853530066790c42817087f4829b518dd98d340c916acbfd227e39d3cb",
+      "bytes": 1542
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy__core_src_umath_svml_LICENSE": {
+      "sha256": "585483905b13d4b42f800c55ba99e89d6e2e33ccd5f503e201c07531d148ff41",
+      "bytes": 1573
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy_fft_pocketfft_LICENSE.md": {
+      "sha256": "8db000e158c162e7249787852d8c69764706502ccee725c06641b31c1e95c8af",
+      "bytes": 1523
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy_linalg_lapack_lite_LICENSE.txt": {
+      "sha256": "19060ef465e1797d682ee0fc3081bd25ab1395e995e43d25c9d13c95d9a3cd6b",
+      "bytes": 2314
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy_ma_LICENSE": {
+      "sha256": "d78dbb208b80d92b4d333e41a4baae50d12444f46e53199fa7726a91de6e2da7",
+      "bytes": 1616
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy_random_LICENSE.md": {
+      "sha256": "b4bc2f4fa1c95778f1ed3dd8f14706bece399475b978f9f34b5d3cd72521b48a",
+      "bytes": 3582
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy_random_src_distributions_LICENSE.md": {
+      "sha256": "cf5619f25b112d5ce7c896efffc8e610bcb345dfadcc19f2c1460aa48fff2c9e",
+      "bytes": 2805
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy_random_src_mt19937_LICENSE.md": {
+      "sha256": "92c10699884321f1c2947fe2a70ab23b0fbf1507f756d89dd08f38c61fc3d4fa",
+      "bytes": 2986
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy_random_src_pcg64_LICENSE.md": {
+      "sha256": "41190663b77bee5302386495a07b7eabfbfa571aa0ae2f11da6764162062fc4f",
+      "bytes": 1176
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy_random_src_philox_LICENSE.md": {
+      "sha256": "322ac46d870c8aeead6c53adcccc839296fb3c8e456eae155081297daf7f8013",
+      "bytes": 1540
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy_random_src_sfc64_LICENSE.md": {
+      "sha256": "28cad82ce1379dc529df30da78ec012d7d0d1d576b03ddcb93388aee53659f59",
+      "bytes": 1253
+    },
+    "third_party_licenses/numpy/numpy-2.4.6.dist-info_licenses_numpy_random_src_splitmix64_LICENSE.md": {
+      "sha256": "454ec7350e478e037061850b67395753b425b1cb0a34bbc26290b020bf89d763",
+      "bytes": 340
+    },
+    "third_party_licenses/numpy/numpy__core_include_numpy_random_LICENSE.txt": {
+      "sha256": "d544761558b510866c21f7e8a2d5716fca76e0b98117e3b6b86314db7244d150",
+      "bytes": 1039
+    },
+    "third_party_licenses/numpy/numpy_ma_LICENSE": {
+      "sha256": "d78dbb208b80d92b4d333e41a4baae50d12444f46e53199fa7726a91de6e2da7",
+      "bytes": 1616
+    },
+    "third_party_licenses/numpy/numpy_random_LICENSE.md": {
+      "sha256": "b4bc2f4fa1c95778f1ed3dd8f14706bece399475b978f9f34b5d3cd72521b48a",
+      "bytes": 3582
+    },
+    "third_party_licenses/packaging/packaging-26.3.dist-info_licenses_LICENSE": {
+      "sha256": "cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48",
+      "bytes": 197
+    },
+    "third_party_licenses/packaging/packaging-26.3.dist-info_licenses_LICENSE.APACHE": {
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "bytes": 10174
+    },
+    "third_party_licenses/packaging/packaging-26.3.dist-info_licenses_LICENSE.BSD": {
+      "sha256": "b70e7e9b742f1cc6f948b34c16aa39ffece94196364bc88ff0d2180f0028fac5",
+      "bytes": 1344
+    },
+    "third_party_licenses/pandas/pandas-3.0.6.dist-info_LICENSE": {
+      "sha256": "9850f6b5bdef7346503065807b878deb8058b976c5c329f4c4d23bf4796ce9ae",
+      "bytes": 1634
+    },
+    "third_party_licenses/pefile/pefile-2024.8.26.dist-info_LICENSE": {
+      "sha256": "b44409c067c6da52bfb54bb6624fb11a7b52157c3a13ae1400232f8196e86ad3",
+      "bytes": 1083
+    },
+    "third_party_licenses/pillow/pillow-12.3.0.dist-info_licenses_LICENSE": {
+      "sha256": "4f7866a74802c6326f81faff59a56546b6aec2b10b91973e0e9308de95e79857",
+      "bytes": 78016
+    },
+    "third_party_licenses/pip/pip-25.0.1.dist-info_LICENSE.txt": {
+      "sha256": "634300a669d49aeae65b12c6c48c924c51a4cdf3d1ff086dc3456dc8bcaa2104",
+      "bytes": 1093
+    },
+    "third_party_licenses/platformdirs/platformdirs-4.12.2.dist-info_licenses_LICENSE": {
+      "sha256": "29e0fd62e929850e86eb28c3fdccf0cefdf4fa94879011cffb3d0d4bed6d4db6",
+      "bytes": 1089
+    },
+    "third_party_licenses/pluggy/pluggy-1.6.0.dist-info_licenses_LICENSE": {
+      "sha256": "d6b65e6c213a5d0b577911d34d6e5949b9f59d76c238c5071a2f3fc16cfb2606",
+      "bytes": 1110
+    },
+    "third_party_licenses/pointpats/pointpats-2.6.0.dist-info_licenses_LICENSE.txt": {
+      "sha256": "6b4df28ecb2650ba8683d7a6de0a837f3f26afc2cfc003f547621d47042ebf1d",
+      "bytes": 1473
+    },
+    "third_party_licenses/PuLP/pulp-4.0.0.dist-info_licenses_LICENSE": {
+      "sha256": "5b96f1b95f070bc1bd214f068c73877621045f9aba6e235a43f164d45c7db59c",
+      "bytes": 1149
+    },
+    "third_party_licenses/py-spy/py_spy-0.4.2.dist-info_licenses_LICENSE": {
+      "sha256": "2e1597b7eeb2ebd75dd15ff5863283ef452c9a51bc473150132b68c69fbe996d",
+      "bytes": 1109
+    },
+    "third_party_licenses/pycwt/pycwt-0.5.0b0.dist-info_licenses_LICENSE": {
+      "sha256": "a404db7a76f5e2a421b6b55113f0cceb373918fba414f7c08b213c8c92f94f94",
+      "bytes": 1611
+    },
+    "third_party_licenses/pydantic/pydantic-2.13.5.dist-info_licenses_LICENSE": {
+      "sha256": "a9e186f3ca16b5eef84318e7a701721351a00cb7b8ae3a4394b67b49e3529ef3",
+      "bytes": 1129
+    },
+    "third_party_licenses/pydantic_core/pydantic_core-2.46.5.dist-info_licenses_LICENSE": {
+      "sha256": "fbe7f615f18d135c07000e5a86325db27f42c7729699ef166ac1f7a3f4586bf4",
+      "bytes": 1101
+    },
+    "third_party_licenses/pyerfa/pyerfa-2.0.1.5.dist-info_LICENSE.rst": {
+      "sha256": "f392ad7c4070fff981eeea80b067ed43650e7a17583b1bc02b44ae68ff3a4c25",
+      "bytes": 1520
+    },
+    "third_party_licenses/pyevtk/pyevtk-1.7.0.dist-info_licenses_LICENSE.txt": {
+      "sha256": "a45605dc482c4862df7187712bd60a54db2842c7e30723011175eedccd3e6253",
+      "bytes": 1078
+    },
+    "third_party_licenses/Pygments/pygments-2.21.0.dist-info_licenses_AUTHORS": {
+      "sha256": "71a83872ad82f57be692cf827e048e2cd51d45169cfa1ea3f28706d97a872c0f",
+      "bytes": 11048
+    },
+    "third_party_licenses/Pygments/pygments-2.21.0.dist-info_licenses_LICENSE": {
+      "sha256": "a9d66f1d526df02e29dce73436d34e56e8632f46c275bbdffc70569e882f9f17",
+      "bytes": 1331
+    },
+    "third_party_licenses/pyinstaller/pyinstaller-6.19.0.dist-info_licenses_COPYING.txt": {
+      "sha256": "dcf75fdb959db1e3b41c0f8505069d2ece781b5ec6b3d0a4d30975cfc6580245",
+      "bytes": 32138
+    },
+    "third_party_licenses/pyinstaller-hooks-contrib/pyinstaller_hooks_contrib-2026.7.dist-info_licenses_LICENSE": {
+      "sha256": "91d0baaff00773038e72c0a1fc9d5d2d38706b7a2b9c04f34296608f931b9cd0",
+      "bytes": 27666
+    },
+    "third_party_licenses/PyKrige/pykrige-1.7.3.dist-info_licenses_LICENSE": {
+      "sha256": "74a81e33db05b6d3d2d81d5c96a1747ee3bc0c7df9021e81d4d02f698cc47f09",
+      "bytes": 1515
+    },
+    "third_party_licenses/pyogrio/pyogrio-0.13.0.dist-info_licenses_LICENSE": {
+      "sha256": "d4f257af1744b6dbd7700cebe02830d87e7ef9fe997d2b6262743358acffde22",
+      "bytes": 1123
+    },
+    "third_party_licenses/pyogrio/pyogrio_gdal_data_copyright": {
+      "sha256": "1dae3468e81d00da56e2936f74d33b8b3ad09d726437f19ce209a5dabea41f77",
+      "bytes": 21841
+    },
+    "third_party_licenses/pyogrio/pyogrio_gdal_data_LICENSE.TXT": {
+      "sha256": "1dae3468e81d00da56e2936f74d33b8b3ad09d726437f19ce209a5dabea41f77",
+      "bytes": 21841
+    },
+    "third_party_licenses/pyogrio/pyogrio_proj_data_copyright": {
+      "sha256": "6a8f30793e877d32e3f88b972f0970a051a3b5a26cd057d3993cb51e21c43319",
+      "bytes": 1784
+    },
+    "third_party_licenses/pyparsing/pyparsing-3.3.3.dist-info_licenses_LICENSE": {
+      "sha256": "a5425f9dc14ac74d4c5f0b679e941f2442e32cca7452a4418d5b1a49893ebe4e",
+      "bytes": 1062
+    },
+    "third_party_licenses/pyproj/pyproj-3.8.0.dist-info_licenses_LICENSE": {
+      "sha256": "c25d436b6fc9009a3d337ca024ed1caf615e55e10f4a0ace1673b9953821c8da",
+      "bytes": 1137
+    },
+    "third_party_licenses/pyproj/pyproj-3.8.0.dist-info_licenses_LICENSE_proj": {
+      "sha256": "ec8ad0defdbcfac5083e510c000c05a5b63144c685e0a879b7c081b5e44e24c7",
+      "bytes": 1753
+    },
+    "third_party_licenses/pyproj/pyproj_proj_dir_share_proj_copyright": {
+      "sha256": "6a8f30793e877d32e3f88b972f0970a051a3b5a26cd057d3993cb51e21c43319",
+      "bytes": 1784
+    },
+    "third_party_licenses/PySide6_Addons/PySide6_Addons-6.8.3.dist-info_LicenseRef-Qt-Commercial.txt": {
+      "sha256": "4f54763ac0fe2abd8f7f8d8fe370a94a08ebf84786aa0b91045bd6628deb08a3",
+      "bytes": 470
+    },
+    "third_party_licenses/PySide6_Essentials/PySide6_Essentials-6.8.3.dist-info_LicenseRef-Qt-Commercial.txt": {
+      "sha256": "4f54763ac0fe2abd8f7f8d8fe370a94a08ebf84786aa0b91045bd6628deb08a3",
+      "bytes": 470
+    },
+    "third_party_licenses/pytest/pytest-9.0.2.dist-info_licenses_LICENSE": {
+      "sha256": "ca836a5f9ecca3b2f350230faa20a48fb8b145653b5568d784862df864706b9b",
+      "bytes": 1091
+    },
+    "third_party_licenses/python-dateutil/python_dateutil-2.9.0.post0.dist-info_LICENSE": {
+      "sha256": "ba00f51a0d92823b5a1cde27d8b5b9d2321e67ed8da9bc163eff96d5e17e577e",
+      "bytes": 2889
+    },
+    "third_party_licenses/PyWavelets/pywavelets-1.10.0.dist-info_licenses_LICENSE": {
+      "sha256": "c11ed9dd380510d277ca9e57d3820f680c4c0c58bfd3ff5c18272bea1cdd6779",
+      "bytes": 1191
+    },
+    "third_party_licenses/PyWavelets/pywavelets-1.10.0.dist-info_licenses_licenses_bundled_LICENSE_numpy.txt": {
+      "sha256": "2b3e076071410ffafe86fa9ddaff63f5ae3c50056f7802f13a87386c6921f526",
+      "bytes": 1573
+    },
+    "third_party_licenses/PyWavelets/pywavelets-1.10.0.dist-info_licenses_licenses_bundled_LICENSE_scipy.txt": {
+      "sha256": "0bc9049fda0257f1aa8128e3e13c431af7267e25ba93562baeb4b545a8fc02bc",
+      "bytes": 1566
+    },
+    "third_party_licenses/pywin32-ctypes/pywin32_ctypes-0.2.3.dist-info_LICENSE.txt": {
+      "sha256": "dfa83b3e2709adfcdb838d9ad55823ca674abb780e60563d9dd9544ccbf785e9",
+      "bytes": 1644
+    },
+    "third_party_licenses/PyYAML/pyyaml-6.0.3.dist-info_licenses_LICENSE": {
+      "sha256": "8d3928f9dc4490fd635707cb88eb26bd764102a7282954307d3e5167a577e8a4",
+      "bytes": 1101
+    },
+    "third_party_licenses/rasterio/rasterio-1.4.4.dist-info_licenses_AUTHORS.txt": {
+      "sha256": "39fca2241566ac24bf7dd2db32ac94489f2d218cf92bd5d519edb6995570e062",
+      "bytes": 2666
+    },
+    "third_party_licenses/rasterio/rasterio-1.4.4.dist-info_licenses_LICENSE.txt": {
+      "sha256": "6332e0bd7836f930a5ef39c0a6b84c348bf746fe9020c5c9811d543274d88ec5",
+      "bytes": 1484
+    },
+    "third_party_licenses/rasterio/rasterio_gdal_data_copyright": {
+      "sha256": "1dae3468e81d00da56e2936f74d33b8b3ad09d726437f19ce209a5dabea41f77",
+      "bytes": 21841
+    },
+    "third_party_licenses/rasterio/rasterio_gdal_data_LICENSE.TXT": {
+      "sha256": "1dae3468e81d00da56e2936f74d33b8b3ad09d726437f19ce209a5dabea41f77",
+      "bytes": 21841
+    },
+    "third_party_licenses/rasterio/rasterio_proj_data_copyright": {
+      "sha256": "6a8f30793e877d32e3f88b972f0970a051a3b5a26cd057d3993cb51e21c43319",
+      "bytes": 1784
+    },
+    "third_party_licenses/requests/requests-2.34.2.dist-info_licenses_LICENSE": {
+      "sha256": "09e8a9bcec8067104652c168685ab0931e7868f9c8284b66f5ae6edae5f1130b",
+      "bytes": 10142
+    },
+    "third_party_licenses/requests/requests-2.34.2.dist-info_licenses_NOTICE": {
+      "sha256": "f5110972dedad2b4e9d314518daf3b7d72d6e02e499acd802181de6f74571dcc",
+      "bytes": 38
+    },
+    "third_party_licenses/rich/rich-15.0.0.dist-info_licenses_LICENSE": {
+      "sha256": "deed7c17a4318158190a3ea239cc879a5a50271cebb98ae7025f48fbe58dca15",
+      "bytes": 1056
+    },
+    "third_party_licenses/rtree/rtree-1.4.1.dist-info_licenses_LICENSE.txt": {
+      "sha256": "de223ba53080158085f705e424664e3f79b1418fb347bea76b7d6211c56064de",
+      "bytes": 1136
+    },
+    "third_party_licenses/ruptures/ruptures-1.1.10.dist-info_licenses_LICENSE": {
+      "sha256": "3b1283d12213f7b361599bf70b90091313ec869e0ffd2b3353973a4d4bc65ade",
+      "bytes": 1357
+    },
+    "third_party_licenses/scikit-gstat/scikit_gstat-1.0.24.dist-info_licenses_LICENSE": {
+      "sha256": "86a0a7ea6f269d11813700a9259d08280eac56eccc94fba33e20e9d022fad664",
+      "bytes": 1071
+    },
+    "third_party_licenses/scikit-image/scikit_image-0.26.0.dist-info_LICENSE.txt": {
+      "sha256": "c0ae0d653416915f77a6364eef489ab59fcb319514a806422285cb4359657c5b",
+      "bytes": 6587
+    },
+    "third_party_licenses/scikit-learn/scikit_learn-1.9.1.dist-info_licenses_COPYING": {
+      "sha256": "014b1b1ad74cf00997f7081a1635c3c203cd70c08f39c13d9a39347fcd464979",
+      "bytes": 2629
+    },
+    "third_party_licenses/scikit-learn/sklearn_externals_array_api_compat_LICENSE": {
+      "sha256": "464569596b7e6162762669e4e4d1fe8d2618c03901ca7ba36e2603415fb6865d",
+      "bytes": 1118
+    },
+    "third_party_licenses/scikit-learn/sklearn_externals_array_api_extra_LICENSE": {
+      "sha256": "8b2e8a4aa8a98ed811f17be2807b1eb90dcb021c1e5a0304d784d0a24f4ee907",
+      "bytes": 1118
+    },
+    "third_party_licenses/scikit-learn/sklearn_svm_src_liblinear_COPYRIGHT": {
+      "sha256": "5e6d496ace27b9b277e2311f894c8100660e8c95ce909c1c1f1abb4702946415",
+      "bytes": 1517
+    },
+    "third_party_licenses/scipy/scipy-1.15.3.dist-info_LICENSE.txt": {
+      "sha256": "f250e7cef15fbd99e8680093d112d7aa7579535b99995268df6c89ac926eb607",
+      "bytes": 46763
+    },
+    "third_party_licenses/scipy/scipy__lib__uarray_LICENSE": {
+      "sha256": "e4c4acc31e8287066d7c995d26e3ef902ca1977ee187b260b11c278366503811",
+      "bytes": 1543
+    },
+    "third_party_licenses/scipy/scipy_fft__pocketfft_LICENSE.md": {
+      "sha256": "c04661685cff9d8035fe1c4c3ab357e7f7633cafc06a73e9d90c3c5fede8a86a",
+      "bytes": 1523
+    },
+    "third_party_licenses/scipy/scipy_sparse_linalg__eigen_arpack_COPYING": {
+      "sha256": "fcb3c6c7de1460cf7d0863c3c5996e518eb8015a2eced36911f3da178440b3df",
+      "bytes": 1937
+    },
+    "third_party_licenses/scipy/scipy_spatial_qhull_src_COPYING.txt": {
+      "sha256": "962452e737df7c743a3dc2744232071028b8c0450e7674a55057c330ea1977eb",
+      "bytes": 1673
+    },
+    "third_party_licenses/setuptools/setuptools-84.0.0.dist-info_licenses_LICENSE": {
+      "sha256": "86da0f01aeae46348a3c3d465195dc1ceccde79f79e87769a64b8da04b2a4741",
+      "bytes": 1023
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_autocommand-2.2.2.dist-info_LICENSE": {
+      "sha256": "ade78d04982d69972d444a8e14a94f87a2334dd3855cc80348ea8e240aa0df2d",
+      "bytes": 7634
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_backports.tarfile-1.2.0.dist-info_LICENSE": {
+      "sha256": "86da0f01aeae46348a3c3d465195dc1ceccde79f79e87769a64b8da04b2a4741",
+      "bytes": 1023
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_importlib_metadata-8.7.1.dist-info_licenses_LICENSE": {
+      "sha256": "458502e12d97bbf64438606a20044aa85eb05fb0a8a807bb35dbec253fd1fc04",
+      "bytes": 10278
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_jaraco.text-4.0.0.dist-info_LICENSE": {
+      "sha256": "86da0f01aeae46348a3c3d465195dc1ceccde79f79e87769a64b8da04b2a4741",
+      "bytes": 1023
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_jaraco_context-6.1.0.dist-info_licenses_LICENSE": {
+      "sha256": "9755a18519666e5f0f4cae3daad3d7012bcae48a600b31237d75e9fe134e6683",
+      "bytes": 1076
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_jaraco_functools-4.4.0.dist-info_licenses_LICENSE": {
+      "sha256": "5a57cb4db85e2a2dd88c290628908add57e3451449e0a9a71fdfb38776fd759d",
+      "bytes": 1076
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_more_itertools-10.8.0.dist-info_licenses_LICENSE": {
+      "sha256": "09f1c8c9e941af3e584d59641ea9b87d83c0cb0fd007eb5ef391a7e2643c1a46",
+      "bytes": 1053
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_packaging-26.0.dist-info_licenses_LICENSE": {
+      "sha256": "cad1ef5bd340d73e074ba614d26f7deaca5c7940c3d8c34852e65c4909686c48",
+      "bytes": 197
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_packaging-26.0.dist-info_licenses_LICENSE.APACHE": {
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "bytes": 10174
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_packaging-26.0.dist-info_licenses_LICENSE.BSD": {
+      "sha256": "b70e7e9b742f1cc6f948b34c16aa39ffece94196364bc88ff0d2180f0028fac5",
+      "bytes": 1344
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_platformdirs-4.4.0.dist-info_licenses_LICENSE": {
+      "sha256": "29e0fd62e929850e86eb28c3fdccf0cefdf4fa94879011cffb3d0d4bed6d4db6",
+      "bytes": 1089
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_tomli-2.4.0.dist-info_licenses_LICENSE": {
+      "sha256": "b80816b0d530b8accb4c2211783790984a6e3b61922c2b5ee92f3372ab2742fe",
+      "bytes": 1072
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_wheel-0.46.3.dist-info_licenses_LICENSE.txt": {
+      "sha256": "30c23618679108f3e8ea1d2a658c7ca417bdfc891c98ef1a89fa4ff0c9828654",
+      "bytes": 1107
+    },
+    "third_party_licenses/setuptools/setuptools__vendor_zipp-3.23.0.dist-info_licenses_LICENSE": {
+      "sha256": "5a57cb4db85e2a2dd88c290628908add57e3451449e0a9a71fdfb38776fd759d",
+      "bytes": 1076
+    },
+    "third_party_licenses/setuptools/setuptools_config__validate_pyproject_NOTICE": {
+      "sha256": "09c9bcea95ca086f8bc5bed174e40bc835b297d40fb5f86bbbb570fe0a5581a7",
+      "bytes": 18737
+    },
+    "third_party_licenses/setuptools/setuptools_config_NOTICE": {
+      "sha256": "2dddf08818297a3b89d43d95ff659d8da85741108c9136dfa3a4d856c0623bd8",
+      "bytes": 493
+    },
+    "third_party_licenses/shapely/shapely-2.1.2.dist-info_licenses_LICENSE.txt": {
+      "sha256": "e8cd7d34604d2758ff589f0f34d6ed79c3f7fb14aaf5e12fb09221421391a3bf",
+      "bytes": 1612
+    },
+    "third_party_licenses/shapely/shapely-2.1.2.dist-info_licenses_LICENSE_GEOS": {
+      "sha256": "91a5bb11df4d44bfddc0c68db43681705326107781599fb6c6ff821042072d64",
+      "bytes": 27295
+    },
+    "third_party_licenses/shapely/shapely-2.1.2.dist-info_licenses_LICENSE_win32": {
+      "sha256": "9b30cd1a09789884dd54e5828e31d2bf8e6879034e7cf7b6e0321444cf6dd11d",
+      "bytes": 1179
+    },
+    "third_party_licenses/shiboken6/shiboken6-6.8.3.dist-info_LicenseRef-Qt-Commercial.txt": {
+      "sha256": "4f54763ac0fe2abd8f7f8d8fe370a94a08ebf84786aa0b91045bd6628deb08a3",
+      "bytes": 470
+    },
+    "third_party_licenses/six/six-1.17.0.dist-info_LICENSE": {
+      "sha256": "4375ba20e2b9c6c4e7cad2940a628fd90e95cc3d50ee92aae755715d8ba1fbd0",
+      "bytes": 1066
+    },
+    "third_party_licenses/soupsieve/soupsieve-2.10.dist-info_licenses_LICENSE.md": {
+      "sha256": "76a0acdb98c3a63681e20b6f096699ef8cad5fb35d56eef8387e0fa71d797a9a",
+      "bytes": 1096
+    },
+    "third_party_licenses/spaghetti/spaghetti-1.7.6.dist-info_LICENSE.txt": {
+      "sha256": "aba4bb431146b797c93ae1374dfa29a8a1ba062743023271a9bbfdaecd832678",
+      "bytes": 1472
+    },
+    "third_party_licenses/spglm/spglm-1.1.0.dist-info_LICENSE.txt": {
+      "sha256": "eec5caa7b4e1ddeb3d268335a6392ec7df846dc524a1892cbe10533bd4893f56",
+      "bytes": 1524
+    },
+    "third_party_licenses/spopt/spopt-0.7.0.dist-info_licenses_LICENSE.txt": {
+      "sha256": "057c61e78acd5374ca524b88e046a07cf7da85b578c0daa1247a51a905b4bc88",
+      "bytes": 1489
+    },
+    "third_party_licenses/spreg/spreg-1.9.1.dist-info_licenses_LICENSE.txt": {
+      "sha256": "3ef8cbee0481a86c1513c22c9a87b8f0053d345bafb8371ca52c275d7426b016",
+      "bytes": 1535
+    },
+    "third_party_licenses/threadpoolctl/threadpoolctl-3.7.0.dist-info_licenses_LICENSE": {
+      "sha256": "81ac619075248b06e53660b652d10e485f4675f5d0ae0f97ea22370da1f7e23b",
+      "bytes": 1507
+    },
+    "third_party_licenses/tifffile/tifffile-2026.9.20.dist-info_licenses_LICENSE": {
+      "sha256": "3cf196b1625812d2d119518294043e71017fe858355a58eb48e1e35b61213ce9",
+      "bytes": 1529
+    },
+    "third_party_licenses/tqdm/tqdm-4.70.1.dist-info_licenses_LICENCE": {
+      "sha256": "fcff87c3a47ce8028a8512aa182d4fcf0ad1c90544ee75cf9b343684cac194de",
+      "bytes": 1985
+    },
+    "third_party_licenses/typing-inspection/typing_inspection-0.4.4.dist-info_licenses_LICENSE": {
+      "sha256": "804b59b25f2c31bd278f9202a19ae49a3945aa2664387e2d0a128c7cacc61ec3",
+      "bytes": 1090
+    },
+    "third_party_licenses/typing_extensions/typing_extensions-4.16.0.dist-info_licenses_LICENSE": {
+      "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
+      "bytes": 13936
+    },
+    "third_party_licenses/tzdata/tzdata-2026.4.dist-info_licenses_LICENSE": {
+      "sha256": "df58f69ea88683035d720b5375bcef0cf5aeaa98a1d098d572e0992c378deb46",
+      "bytes": 625
+    },
+    "third_party_licenses/tzdata/tzdata-2026.4.dist-info_licenses_licenses_LICENSE_APACHE": {
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "bytes": 11357
+    },
+    "third_party_licenses/urllib3/urllib3-2.8.0.dist-info_licenses_LICENSE.txt": {
+      "sha256": "130e3a64d5fdd5d096a752694634a7d9df284469de86e5732100268041e3d686",
+      "bytes": 1093
+    },
+    "third_party_licenses/vtk/vtk-9.6.2.dist-info_licenses_LICENSE": {
+      "sha256": "fb3c1d41b57425cf3026c4bb4cd244c982a7a9475596424de5d1b7f32ea78285",
+      "bytes": 1795
+    },
+    "third_party_licenses/xlrd/xlrd-2.0.2.dist-info_LICENSE": {
+      "sha256": "b5a5dbce60265e305a815a6cb83ed07f24519d8ba644f2a307994488bced8815",
+      "bytes": 3771
+    },
+    "tools/studio_agent_client.py": {
+      "sha256": "ce969cace78a8451231539c57c158e0d4add03fba09535b73509d2dda1967938",
+      "bytes": 22763
+    },
+    "vendor/bin/runxlrd.py": {
+      "sha256": "09ba937be215bb31acb5f0e070385a644653be1fdf19e82fb1ced722411b3cd9",
+      "bytes": 16073
+    },
+    "vendor/xlrd/__init__.py": {
+      "sha256": "926b88133f1cbad6ad1a38d6dc499a0294c481c1e672c628d027161ffb61d8fd",
+      "bytes": 7320
+    },
+    "vendor/xlrd/biffh.py": {
+      "sha256": "1a3b41a08f4f34811d6d99864ef7c343c1ee85988b25dda87dda36aa6ba7ce60",
+      "bytes": 16651
+    },
+    "vendor/xlrd/book.py": {
+      "sha256": "d4b1f1c9631be74641230525642e14b4815e9b9cbca3c337cc00dc74f085ffce",
+      "bytes": 57527
+    },
+    "vendor/xlrd/compdoc.py": {
+      "sha256": "df191fb896cb44644c74f899541b160201a4b70ec99dafb0de9fe5713093e984",
+      "bytes": 21091
+    },
+    "vendor/xlrd/formatting.py": {
+      "sha256": "e8c87a18e33b1594e3d1c2781474a5d02568fbc227603bf6288653332704c3a4",
+      "bytes": 45573
+    },
+    "vendor/xlrd/formula.py": {
+      "sha256": "72011735609a6152b3219c1aec85b4b43702d485f352f86a25750e2fbe57a1ac",
+      "bytes": 94460
+    },
+    "vendor/xlrd/info.py": {
+      "sha256": "030b2f2f9ed9fa598a0c368205f515a24c0cc0fbc92e7f638c6b6a3fd81ebcec",
+      "bytes": 36
+    },
+    "vendor/xlrd/sheet.py": {
+      "sha256": "9a1c04a84b5e508418f632b90b25fceecb6e9363265d444e35ff3a91940c858d",
+      "bytes": 106806
+    },
+    "vendor/xlrd/timemachine.py": {
+      "sha256": "ec2b54ec563a9905bb1d23f91633352bda487cd7b1542b7f3c95c6d8cdc51007",
+      "bytes": 1757
+    },
+    "vendor/xlrd/xldate.py": {
+      "sha256": "4beb9468b5fc91ab86cb64a45ff33e4be141aaa43a1fd11f4c0569bf914c5f42",
+      "bytes": 7934
+    },
+    "vendor/xlrd-2.0.2.dist-info/INSTALLER": {
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508",
+      "bytes": 4
+    },
+    "vendor/xlrd-2.0.2.dist-info/LICENSE": {
+      "sha256": "b5a5dbce60265e305a815a6cb83ed07f24519d8ba644f2a307994488bced8815",
+      "bytes": 3771
+    },
+    "vendor/xlrd-2.0.2.dist-info/METADATA": {
+      "sha256": "ae263dba4d616210bb2d709cd091ba453984314f79f8f50f44af864352656dec",
+      "bytes": 3513
+    },
+    "vendor/xlrd-2.0.2.dist-info/RECORD": {
+      "sha256": "78e5eb1a638506b29f47ca2e950442bcf28842265c40a7c7bc5cc081fc4937ab",
+      "bytes": 1843
+    },
+    "vendor/xlrd-2.0.2.dist-info/REQUESTED": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    "vendor/xlrd-2.0.2.dist-info/top_level.txt": {
+      "sha256": "9d9faddd273f0aa36c72d4b72fe577eaa5f00b90ee005be40758a7240a45fef3",
+      "bytes": 5
+    },
+    "vendor/xlrd-2.0.2.dist-info/WHEEL": {
+      "sha256": "5b367c7308e1f25d23b542cd8d8ab51e9afe582a824603ebfbe4d7e0fe48d56a",
+      "bytes": 110
+    }
+  }
+}
