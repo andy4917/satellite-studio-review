@@ -40,7 +40,7 @@ public sealed class AsfCatalogClient
             || http.DefaultRequestHeaders.Contains("Proxy-Authorization") || http.DefaultRequestHeaders.Contains("X-Api-Key"))
             throw new CatalogException(CatalogError.InvalidQuery, "Use a dedicated anonymous client for ASF searches.");
         using var request = new HttpRequestMessage(HttpMethod.Get, selection.Uri);
-        request.Headers.UserAgent.ParseAdd("GroundMotionDesk/1.0");
+        request.Headers.UserAgent.ParseAdd("SatSonar/1.0");
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/geo+json"));
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

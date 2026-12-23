@@ -1,4 +1,4 @@
-# 화면 개발 인계 · Ground Motion Desk 로컬 API v1
+# 화면 개발 인계 · SatSonar 로컬 API v1
 
 ## 사용자 목표와 작업 환경
 
@@ -6,12 +6,12 @@
 
 ## 범위와 소유권
 
-[UX 검토](WORKFLOWS.md)는 작업과 오류 복구를 다룬다. 새 화면 구현은 별도 작업이다. 원본 기준은 `4b74bc7b164c6ac3f52a61a6ae21b0fe0b6ce9e3`이다.
+[UX 검토](WORKFLOWS.md)는 작업과 오류 복구를 다룬다. 현재 버전은 SatSonar 데스크톱과의 연동을 포함한다. 원본 기준은 `4b74bc7b164c6ac3f52a61a6ae21b0fe0b6ce9e3`이다.
 
 | 구분 | 소유자와 범위 |
 |---|---|
 | backend-owned | Codex. `src`의 계산·자료처리·저장·Windows 엔진, 예제, 로컬 진단과 개발자 검토. |
-| frontend-owned | Claude. 기존 화면 및 향후 UI, API 소비 코드와 클라이언트 상태, 화면 검증. 이번 변경에서 새 프론트엔드는 보류됨 |
+| frontend-owned | Claude. `desktop/`의 UI, API 소비 코드와 클라이언트 상태, 화면 검증. |
 | contract-owned | Codex 작성, Claude 읽기. `src/Studio.Host`의 요청 처리·스키마, 각 모듈의 공개 입출력 자료형, `contracts/`, 이 인계서 |
 | shared-root | 이번 범위의 담당자는 Codex. 루트 문서, Git 속성, 솔루션, 공통 빌드 설정, 잠금 파일과 패키징. 양쪽 작업 시 별도 작업 트리와 변경 범위를 사용 |
 
@@ -22,10 +22,10 @@
 [전체 계약](../contracts/studio-v1.schema.json)은 JSON Schema 2020-12 문서다. 버전은 정수 1이며, 54개 요청, 대응하는 54개 성공 응답, 공통 오류 응답을 포함한다. 기존 v1의 44개 요청과 59개 자료형을 유지한다. 배포 ZIP의 SHA-256은 같은 이름의 `.sha256` 파일에 기록한다. 호스트의 `--schema` 출력과 검증 단계에서 대조한다. 각 메서드의 실제 등록은 `src/Studio.Host/Operations.cs`, 입출력 규칙은 `Protocol.cs`, 검증 가능한 오류 코드는 `src/Studio.Backend/Contracts.cs`에 있다.
 
 ~~~powershell
-.\GroundMotionDesk.exe --workspace "C:\GroundMotionDesk\QA" --offline
+.\SatSonar.Engine.exe --workspace "C:\SatSonar\QA" --offline
 ~~~
 
-- 개발 빌드의 실행 파일은 `src/Studio.Host/bin/Release/net10.0/GroundMotionDesk.exe`다. 클라이언트는 표준 입력·출력·오류를 비동기로 연결하고, 표준 출력을 계속 비운다. 셸 해석이나 별도 공개 포트가 필요 없다.
+- 개발 빌드의 실행 파일은 `src/Studio.Host/bin/Release/net10.0/SatSonar.Engine.exe`다. 클라이언트는 표준 입력·출력·오류를 비동기로 연결하고, 표준 출력을 계속 비운다. 셸 해석이나 별도 공개 포트가 필요 없다.
 - UTF-8 한 줄에 JSON 객체 하나를 보낸다. 응답 순서는 요청 순서와 달라질 수 있다. 활성 요청 사이에 중복되지 않는 `id`로 대응한다. 1~96자이며 공백과 제어문자는 허용하지 않는다. 요청당 상한은 8,388,608 UTF-16 코드 단위다. LF와 CRLF는 모두 줄 종료로 처리한다. 잘못 인코딩된 줄은 `invalid_request`, 초과된 줄은 `too_large`로 거부하고 다음 요청을 계속 받는다. 요청 전체를 읽지 못하면 오류의 `id`가 null일 수 있다. 수신 측은 더 큰 결과를 읽을 수 있어야 한다.
 - `params`는 항상 객체다. 이름과 enum은 스키마의 대소문자를 그대로 쓴다. 추가 필드·중복 키를 거부한다. 날짜는 `YYYY-MM-DD`, 시각은 오프셋 포함이다. 경로는 로컬 절대 경로, 식별자는 0이 아닌 UUID를 사용한다.
 - 일반 연결은 동시 요청 16개까지다. `--batch`는 요청을 순차 처리하고 EOF에서 해당 배치가 제출한 작업을 확인한다. 실패·취소 시 비정상 종료한다. 일반 연결의 각 요청은 `ok`, 각 작업은 `status`를 따로 확인한다.
@@ -68,7 +68,7 @@
 ~~~jsonl
 {"version":1,"id":"q1","method":"system.describe","params":{}}
 {"version":1,"id":"q2","method":"project.create","params":{"projectId":"2ca73115-a98b-4015-823d-4d9f2226fef2","name":"현장 A"}}
-{"version":1,"id":"q3","method":"dataset.attach","params":{"projectId":"2ca73115-a98b-4015-823d-4d9f2226fef2","expectedRevision":1,"datasetId":"cd51e4f6-01d6-4f70-a58e-38c98d44fb38","input":{"path":"C:\\GroundMotionDesk\\examples\\network\\timeseries.h5"}}}
+{"version":1,"id":"q3","method":"dataset.attach","params":{"projectId":"2ca73115-a98b-4015-823d-4d9f2226fef2","expectedRevision":1,"datasetId":"cd51e4f6-01d6-4f70-a58e-38c98d44fb38","input":{"path":"C:\\SatSonar.Engine\\examples\\network\\timeseries.h5"}}}
 {"version":1,"id":"q4","method":"analysis.map","params":{"projectId":"2ca73115-a98b-4015-823d-4d9f2226fef2","datasetId":"cd51e4f6-01d6-4f70-a58e-38c98d44fb38","jobId":"2a7a2b93-537c-4212-9b52-8e944db61adc","period":{"measure":"velocity"}}}
 {"version":1,"id":"q5","method":"job.wait","params":{"projectId":"2ca73115-a98b-4015-823d-4d9f2226fef2","jobId":"2a7a2b93-537c-4212-9b52-8e944db61adc"}}
 {"version":1,"id":"q6","method":"job.results","params":{"projectId":"2ca73115-a98b-4015-823d-4d9f2226fef2","jobId":"2a7a2b93-537c-4212-9b52-8e944db61adc"}}

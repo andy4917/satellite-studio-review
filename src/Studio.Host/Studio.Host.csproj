@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <AssemblyName>GroundMotionDesk</AssemblyName>
-    <Product>Ground Motion Desk</Product>
+    <AssemblyName>SatSonar.Engine</AssemblyName>
+    <Product>SatSonar</Product>
     <Description>Local InSAR ground motion analysis and field comparison</Description>
   </PropertyGroup>
   <ItemGroup>

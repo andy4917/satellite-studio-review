@@ -1,4 +1,4 @@
-# Ground Motion Desk
+# SatSonar
 
 Windows x64에서 위성 레이더로 관측한 지표 변화를 확인하고 현장 계측과 대조하는 로컬 분석 도구입니다. **한 지점의 움직임을 어떤 방향과 기준으로 계산했는지, 몇 건의 관측으로 설명할 수 있는지** 함께 기록합니다.
 
@@ -8,12 +8,12 @@ Windows x64에서 위성 레이더로 관측한 지표 변화를 확인하고 �
 
 ## 처음 사용하기
 
-Windows 배포 ZIP을 로컬 폴더에 모두 풀고 `GroundMotionDesk.exe`가 있는 폴더에서 PowerShell을 엽니다. 소스만 있다면 [빌드 절차](#소스에서-빌드하기)를 먼저 진행하세요.
+Windows 배포 ZIP을 로컬 폴더에 모두 풀고 `SatSonar.Engine.exe`가 있는 폴더에서 PowerShell을 엽니다. 소스만 있다면 [빌드 절차](#소스에서-빌드하기)를 먼저 진행하세요.
 
 **설치가 정상인지 확인할 때는 이 한 줄만 실행하세요.**
 
 ~~~powershell
-.\GroundMotionDesk.exe check
+.\SatSonar.Engine.exe check
 ~~~
 
 새 임시 자료로 계산과 파일 보호를 검사합니다. 완료하면 임시 자료를 정리하며 사용자 작업 폴더는 건드리지 않습니다. `PASS`와 종료 코드 0이면 다섯 단계가 통과한 것입니다. 실패하면 단계와 원인이 표시됩니다. 네트워크, Python, 별도 시험 도구는 필요하지 않습니다.
@@ -21,7 +21,7 @@ Windows 배포 ZIP을 로컬 폴더에 모두 풀고 `GroundMotionDesk.exe`가 �
 **결과를 직접 살펴보려면** 다음 명령으로 예제를 만드세요.
 
 ~~~powershell
-.\GroundMotionDesk.exe demo .\첫검토
+.\SatSonar.Engine.exe demo .\첫검토
 ~~~
 
 이 한 줄로 합성 자료를 등록하고 지도를 만듭니다. 세션을 닫고 저장된 프로젝트를 다시 열어 현장 대조 결과와 지도 ZIP까지 확인합니다. Python, 로그인, 인터넷 연결이 필요하지 않습니다. 폴더를 생략하면 사용자별 로컬 예제 폴더를 새로 만들고 경로를 출력합니다.
@@ -39,9 +39,9 @@ Windows 배포 ZIP을 로컬 폴더에 모두 풀고 `GroundMotionDesk.exe`가 �
 - `review`는 저장한 지도를 다시 열고 원본까지 대조합니다. `verify`는 받은 ZIP 안의 파일 목록, 크기, 내용을 압축 해제 없이 검사합니다.
 
 ~~~powershell
-.\GroundMotionDesk.exe review .\첫검토
+.\SatSonar.Engine.exe review .\첫검토
 $r = Get-Content -LiteralPath .\첫검토\example-receipt.json -Raw -Encoding utf8 | ConvertFrom-Json
-.\GroundMotionDesk.exe verify (Join-Path .\첫검토 $r.archive)
+.\SatSonar.Engine.exe verify (Join-Path .\첫검토 $r.archive)
 ~~~
 
 [예제 안내](examples/README.md)에서 조건을 바꿨을 때 해석이 어떻게 달라지는지 확인할 수 있습니다.
@@ -51,15 +51,15 @@ $r = Get-Content -LiteralPath .\첫검토\example-receipt.json -Raw -Encoding ut
 분석할 자료는 좌표계, 격자 간격, 변위 단위, 관측일을 가진 지오코딩된 시계열 HDF5입니다. 원본을 수정하지 않습니다. 고유한 새 작업 폴더를 사용하세요. 아래 입력은 방금 만든 예제의 복사본이므로 그대로 연습할 수 있습니다.
 
 ~~~powershell
-.\GroundMotionDesk.exe plan .\첫검토\자료\timeseries.h5 .\현장검토 velocity --point 0,3
+.\SatSonar.Engine.exe plan .\첫검토\자료\timeseries.h5 .\현장검토 velocity --point 0,3
 ~~~
 
 출력의 기간, 기준일, 기준점, 양수 방향, 사용 가능한 관측을 확인합니다. 계속하려면 같은 폴더를 지정합니다.
 
 ~~~powershell
-.\GroundMotionDesk.exe run .\현장검토
-.\GroundMotionDesk.exe review .\현장검토
-.\GroundMotionDesk.exe export .\현장검토
+.\SatSonar.Engine.exe run .\현장검토
+.\SatSonar.Engine.exe review .\현장검토
+.\SatSonar.Engine.exe export .\현장검토
 ~~~
 
 `plan`은 계산 가능 여부를 실제 자료로 확인합니다. `run`은 그 조건과 원본이 여전히 같은지 대조하고 결과를 저장합니다. 새 기준이나 다른 기간을 적용하려면 별도 작업 폴더에 새 계획을 만드세요. 처리 중에는 Ctrl+C로 중지할 수 있습니다. 취소나 실패 원인을 해결한 뒤 아래 방법으로 재시도할 수 있습니다.
@@ -81,7 +81,7 @@ $r = Get-Content -LiteralPath .\첫검토\example-receipt.json -Raw -Encoding ut
 MintPy의 2차원 `velocity.h5`가 있다면 `plan`을 거치지 않고 읽습니다. 아래의 파일 경로와 선택 지점은 실제 자료에 맞춰 바꾸세요.
 
 ~~~powershell
-.\GroundMotionDesk.exe inspect-velocity .\geo_velocity.h5 --point 180,21
+.\SatSonar.Engine.exe inspect-velocity .\geo_velocity.h5 --point 180,21
 ~~~
 
 단위는 mm/년으로 맞춥니다. `velocityStd`가 있으면 원본 표준편차를 함께 기록합니다. 좌표계 코드가 없으면 원본 격자 안의 위치만 다룹니다. 필터는 `--mask` 또는 `--coherence`와 `--threshold`로 직접 선택합니다. 격자가 다르면 원본에 임의로 맞추지 않습니다. 파일에 저장된 속도와 시계열에서 다시 구한 속도는 연도가 바뀌는 구간 등에서 시간축의 정의에 따라 달라질 수 있습니다. [공개 자료 검증과 속도 차이의 예](docs/REAL_DATA.md)를 참고하세요.
@@ -91,7 +91,7 @@ MintPy의 2차원 `velocity.h5`가 있다면 `plan`을 거치지 않고 읽습�
 아래 명령은 **합성 예제 전용**입니다. 현장 파일에서는 부호, 관측각과 수평 이동 가정을 먼저 확인하세요. CSV와 지원하는 XLSX·XLS 양식을 읽습니다. 보간값과 실측 여부가 불명확한 값은 기본적으로 제외합니다.
 
 ~~~powershell
-.\GroundMotionDesk.exe compare .\현장검토 .\첫검토\자료\field.csv --positive down --incidence 60 --assume-zero-horizontal
+.\SatSonar.Engine.exe compare .\현장검토 .\첫검토\자료\field.csv --positive down --incidence 60 --assume-zero-horizontal
 ~~~
 
 - 계측의 양수가 하강이면 `--positive down`, 상승이면 `--positive up`입니다. 입력 부호가 파일과 충돌하면 중지합니다. 공통 실측일 수는 `--minimum`으로 설정합니다.
@@ -112,14 +112,14 @@ MintPy의 2차원 `velocity.h5`가 있다면 `plan`을 거치지 않고 읽습�
 
 ## 소스에서 빌드하기
 
-[소스 저장소](https://github.com/andy4917/satellite-studio-review/tree/product/ground-motion-desk)의 `GroundMotionDesk.slnx`가 있는 폴더에서 실행합니다. Windows x64, PowerShell 7.2 이상, `global.json`에서 허용한 .NET 10 SDK가 필요합니다. 첫 복원에는 NuGet 패키지 접근이 필요합니다.
+[소스 저장소](https://github.com/andy4917/satellite-studio-review/tree/product/satsonar)의 `SatSonar.slnx`가 있는 폴더에서 실행합니다. Windows x64, PowerShell 7.2 이상, `global.json`에서 허용한 .NET 10 SDK가 필요합니다. 첫 복원에는 NuGet 패키지 접근이 필요합니다.
 
 ~~~powershell
-dotnet restore GroundMotionDesk.slnx --locked-mode -m:1
+dotnet restore SatSonar.slnx --locked-mode -m:1
 if ($LASTEXITCODE) { throw '패키지 복원 실패' }
-dotnet build GroundMotionDesk.slnx -c Release --no-restore -m:1
+dotnet build SatSonar.slnx -c Release --no-restore -m:1
 if ($LASTEXITCODE) { throw '빌드 실패' }
-.\src\Studio.Host\bin\Release\net10.0\GroundMotionDesk.exe check
+.\src\Studio.Host\bin\Release\net10.0\SatSonar.Engine.exe check
 ~~~
 
 - `.\Build.ps1`은 독립 실행 ZIP을 만들고 다시 풀어 파일 지문과 API 규격을 대조한 뒤 해제본에서 같은 `check`를 한 번 실행합니다. 성공해야 최종 ZIP이 만들어집니다.

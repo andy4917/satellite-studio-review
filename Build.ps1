@@ -20,8 +20,8 @@ for ($p = $root; $p; $p = [IO.Path]::GetDirectoryName($p)) {
 }
 $stage = [IO.Directory]::CreateDirectory((Join-Path $root 'staging')).FullName
 $work = Join-Path $root 'build'
-$install = Join-Path $root 'GroundMotionDesk'
-$archive = Join-Path $root 'GroundMotionDesk-win-x64.zip'
+$install = Join-Path $root 'SatSonar.Engine'
+$archive = Join-Path $root 'SatSonar-win-x64.zip'
 Push-Location -LiteralPath $PSScriptRoot
 try {
     $publish = @('publish','src/Studio.Host/Studio.Host.csproj','-c','Release','-r','win-x64',
@@ -30,7 +30,7 @@ try {
     & dotnet @publish
     if ($LASTEXITCODE) { throw "빌드 실패 ($LASTEXITCODE)" }
 
-    $runtime = (Get-Content -LiteralPath "$stage\GroundMotionDesk.runtimeconfig.json" -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks |
+    $runtime = (Get-Content -LiteralPath "$stage\SatSonar.Engine.runtimeconfig.json" -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks |
         Where-Object name -eq 'Microsoft.NETCore.App'
     $assets = Get-Content -LiteralPath "$work\obj\Studio.Host\project.assets.json" -Raw | ConvertFrom-Json -AsHashtable -Depth 100
     $framework = $assets.packageFolders.Keys | ForEach-Object {
@@ -67,7 +67,7 @@ try {
         $copy = Join-Path $install ([IO.Path]::GetRelativePath($stage, $file.FullName))
         if ((Get-FileHash -LiteralPath $copy).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) { throw "파일 변형 $copy" }
     }
-    $exe = Join-Path $install 'GroundMotionDesk.exe'
+    $exe = Join-Path $install 'SatSonar.Engine.exe'
     $schema = (& $exe --schema) -join [char]10
     if ($LASTEXITCODE -or ($schema + [char]10) -cne [IO.File]::ReadAllText("$install\contracts\studio-v1.schema.json").ReplaceLineEndings([string][char]10)) {
         throw '호출 규격 불일치'

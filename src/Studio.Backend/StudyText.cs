@@ -19,7 +19,7 @@ public static class StudyText
             Measure.Velocity => "연간 속도",
             _ => throw new InvalidDataException("Unsupported measure.")
         };
-        Line($"Ground Motion Desk  |  {measure} ({plan.Unit})");
+        Line($"SatSonar  |  {measure} ({plan.Unit})");
         Line($"{Direction(plan.Component)}");
         Line($"{plan.IncludedDates[0]:yyyy-MM-dd} ~ {plan.IncludedDates[^1]:yyyy-MM-dd} · 계산에 선택한 관측일 {plan.IncludedDates.Length}개");
         Line($"좌표계 EPSG {plan.Grid.Epsg} · 유효 {plan.Valid}칸 · 판단할 수 없는 곳 {plan.Invalid}칸");
@@ -62,7 +62,7 @@ public static class StudyText
     {
         var text = new StringBuilder();
         void Line(FormattableString line) => text.AppendLine(line.ToString(CultureInfo.InvariantCulture));
-        Line($"Ground Motion Desk  |  제공된 속도 지도 ({result.SourceUnit} → {result.Unit})");
+        Line($"SatSonar  |  제공된 속도 지도 ({result.SourceUnit} → {result.Unit})");
         text.AppendLine(Direction(result.Component));
         if (result.Start is DateOnly start && result.End is DateOnly end)
             Line($"{start:yyyy-MM-dd} ~ {end:yyyy-MM-dd}");

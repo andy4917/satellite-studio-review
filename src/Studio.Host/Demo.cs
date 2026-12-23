@@ -16,7 +16,7 @@ internal static class Demo
 
     internal static string DefaultFolder() => DeskOptions.PathOf(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "GroundMotionDesk", "Examples", Guid.NewGuid().ToString("N")));
+        "SatSonar", "Examples", Guid.NewGuid().ToString("N")));
 
     internal static async Task RunAsync(string directory, CancellationToken token, TextWriter log)
     {

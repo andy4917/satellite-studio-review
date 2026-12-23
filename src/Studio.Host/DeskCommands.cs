@@ -42,7 +42,7 @@ internal static class DeskCommands
             var plan = Prepare(options, token);
             output.Write(StudyText.Describe(plan));
             if (!plan.CanRun) return 1;
-            output.WriteLine($"실행하려면 GroundMotionDesk run \"{options.Directory}\"");
+            output.WriteLine($"실행하려면 SatSonar.Engine run \"{options.Directory}\"");
             return 0;
         }
         if (args is not ([_, _] or [_, _, "--retry"]) ||
@@ -74,7 +74,7 @@ internal static class DeskCommands
             var completed = session.Jobs.Get(item.Draft.ProjectId, item.RunId);
             output.Write(StudyText.Describe(review.Plan));
             output.WriteLine($"저장한 지도  {session.Jobs.OutputPath(completed, "map.tif")}");
-            output.WriteLine($"공유 파일을 만들려면 GroundMotionDesk export \"{root}\"");
+            output.WriteLine($"공유 파일을 만들려면 SatSonar.Engine export \"{root}\"");
         }
         return 0;
     }

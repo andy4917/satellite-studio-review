@@ -29,8 +29,8 @@ Sara Mirzaee의 [Bristol Dry Lake Sentinel-1 dataset processed with MiaplPy and 
 
 ~~~powershell
 $geo = 'D:\검증\BristolDryLakeSenDT173\miaplpy\single_reference\geo'
-.\GroundMotionDesk.exe inspect-velocity "$geo\geo_velocity.h5" --point 180,21
-.\GroundMotionDesk.exe inspect-velocity "$geo\geo_velocity.h5" --point 180,21 --coherence "$geo\geo_temporalCoherence.h5" --threshold 0.7
+.\SatSonar.Engine.exe inspect-velocity "$geo\geo_velocity.h5" --point 180,21
+.\SatSonar.Engine.exe inspect-velocity "$geo\geo_velocity.h5" --point 180,21 --coherence "$geo\geo_temporalCoherence.h5" --threshold 0.7
 ~~~
 
 ## Mississippi River Delta의 시계열
@@ -47,10 +47,10 @@ Rahul Biswas, Rakesh Salunke, Sadik Khan의 [Mississippi River Delta 연구 자�
 
 ~~~powershell
 $delta = 'D:\검증\Mississippi'
-.\GroundMotionDesk.exe plan "$delta\timeseries.h5" .\삼각주 velocity --point 746,1213 --mask "$delta\maskTempCoh.h5"
-.\GroundMotionDesk.exe run .\삼각주
-.\GroundMotionDesk.exe review .\삼각주
-.\GroundMotionDesk.exe export .\삼각주
+.\SatSonar.Engine.exe plan "$delta\timeseries.h5" .\삼각주 velocity --point 746,1213 --mask "$delta\maskTempCoh.h5"
+.\SatSonar.Engine.exe run .\삼각주
+.\SatSonar.Engine.exe review .\삼각주
+.\SatSonar.Engine.exe export .\삼각주
 ~~~
 
 - 2020-01-07부터 2024-12-23까지 131개 관측일, 1,471행 × 2,457열, 80 m 격자, EPSG 32616이다. 3,614,247칸 중 유효 9,208칸과 미판정 3,605,039칸을 구별한다. 공급자가 제공한 마스크를 명시적으로 골랐다.
@@ -85,7 +85,7 @@ MintPy 1.6.4는 날짜를 해당 연도와 연초부터의 일수로 나타내�
 | 계산 | 기준일 이후의 일수로 표현한 시간축 | 결과 (mm/년) | 같은 축으로 독립 계산 (mm/년) |
 |---|---|---:|---:|
 | MintPy가 기록한 속도 | 0, 12, 24, 48.25 | −33.685975 | −33.685961 |
-| Ground Motion Desk의 재계산 | 0, 12, 24, 48 | −33.866707 | −33.866707 |
+| SatSonar의 재계산 | 0, 12, 24, 48 | −33.866707 | −33.866707 |
 
 여기서 두 결과의 약 0.18 mm/년 차이는 기준 연도의 길이를 표현하는 방식으로 설명된다. 다른 자료에서도 같은 원인이라고 가정하지 않는다. 결과를 전달할 때 어느 쪽 값을 사용했는지 함께 기록한다.
 

@@ -9,28 +9,28 @@ namespace Studio.Host;
 internal static class Program
 {
     private const string Help = """
-        Ground Motion Desk  |  지표 변화 검토
-        GroundMotionDesk check
-        GroundMotionDesk demo [새 작업 폴더]
-        GroundMotionDesk inspect-velocity <속도.h5> [--point 행,열] [--mask 파일] [--coherence 파일 --threshold 값]
-        GroundMotionDesk plan <자료.h5> <새 작업 폴더> <change|velocity|epoch> [설정]
+        SatSonar  |  지표 변화 검토
+        SatSonar.Engine check
+        SatSonar.Engine demo [새 작업 폴더]
+        SatSonar.Engine inspect-velocity <속도.h5> [--point 행,열] [--mask 파일] [--coherence 파일 --threshold 값]
+        SatSonar.Engine plan <자료.h5> <새 작업 폴더> <change|velocity|epoch> [설정]
           --point 행,열   --start YYYY-MM-DD   --end YYYY-MM-DD   --dataset timeseries
           --window 행,열,높이,너비   --reference 행,열   --reference-date YYYY-MM-DD
           --minimum 개수   --exclude 날짜,날짜   --mask 파일   --coherence 파일 --threshold 값
-        GroundMotionDesk run <작업 폴더> [--retry]
-        GroundMotionDesk review <작업 폴더>
-        GroundMotionDesk compare <작업 폴더> <계측.csv|xlsx|xls> --positive down|up
+        SatSonar.Engine run <작업 폴더> [--retry]
+        SatSonar.Engine review <작업 폴더>
+        SatSonar.Engine compare <작업 폴더> <계측.csv|xlsx|xls> --positive down|up
           [--coordinates 파일.csv] [--incidence 각도 --assume-zero-horizontal] [--same-reference] [--minimum 개수]
-        GroundMotionDesk export <작업 폴더> [--retry]
-        GroundMotionDesk verify <공유.zip>
+        SatSonar.Engine export <작업 폴더> [--retry]
+        SatSonar.Engine verify <공유.zip>
 
         명령은 로컬에서 실행합니다. 행·열은 등록한 영역에서 0부터 셉니다.
         시선 방향 변위만으로 수직 침하를 판단할 수 없습니다.
         계측 대조에서 --same-reference는 변경한 기준점과 같은 기준임을 직접 확인했을 때만 사용하세요.
 
         Local processing host (protocol 1)
-        GroundMotionDesk --workspace <directory> [--engine <python.exe> [--engine-timeout-seconds N]] [--offline] [--batch]
-        GroundMotionDesk --schema
+        SatSonar.Engine --workspace <directory> [--engine <python.exe> [--engine-timeout-seconds N]] [--offline] [--batch]
+        SatSonar.Engine --schema
 
         Use UTF-8 JSON Lines on stdin and stdout. --batch runs requests in order.
         --offline disables remote ASF metadata queries. An engine is optional for native analysis.

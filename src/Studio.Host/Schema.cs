@@ -37,7 +37,7 @@ internal static class Schema
         var root = new JsonObject
         {
             ["$schema"] = "https://json-schema.org/draft/2020-12/schema",
-            ["title"] = $"Ground Motion Desk local API v{Operations.Version}",
+            ["title"] = $"SatSonar local API v{Operations.Version}",
             ["$defs"] = types,
             ["oneOf"] = envelopes
         };

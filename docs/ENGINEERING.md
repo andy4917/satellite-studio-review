@@ -21,7 +21,7 @@
 
 ## 모듈 경계
 
-`GroundMotionDesk.slnx`는 제품 프로젝트 10개로 구성된다. 일반 점검은 설치된 호스트의 명령으로 제공한다. 코드는 로컬 Windows 프로세스로 실행한다. 브라우저 서버, 원격 데이터베이스, 관리자 권한은 필요하지 않다.
+`SatSonar.slnx`는 제품 프로젝트 10개로 구성된다. 일반 점검은 설치된 호스트의 명령으로 제공한다. 코드는 로컬 Windows 프로세스로 실행한다. 브라우저 서버, 원격 데이터베이스, 관리자 권한은 필요하지 않다.
 
 | 프로젝트 | 책임 | 경계 |
 |---|---|---|
@@ -52,7 +52,7 @@
 
 ## 검증 방법
 
-**설치한 폴더에서 `.\GroundMotionDesk.exe check` 한 줄을 실행한다.** 사용자의 작업을 열지 않고 임시 디렉터리 안에서만 원본 변경, 실패와 복구를 재현한다. 인터넷과 Python은 필요 없다. 한 단계라도 실패하면 원인과 함께 0이 아닌 종료 코드를 반환한다.
+**설치한 폴더에서 `.\SatSonar.Engine.exe check` 한 줄을 실행한다.** 사용자의 작업을 열지 않고 임시 디렉터리 안에서만 원본 변경, 실패와 복구를 재현한다. 인터넷과 Python은 필요 없다. 한 단계라도 실패하면 원인과 함께 0이 아닌 종료 코드를 반환한다.
 
 | 확인할 동작 | 실패를 식별하는 근거 |
 |---|---|
@@ -66,7 +66,7 @@
 
 - Windows 패키지를 만들 때는 `.\Build.ps1`을 실행한다. 패키지 안에 들어갈 문서와 예제는 명시적으로 선택한다. 압축 해제한 파일 전부와 API 규격을 대조하고 해제본에서 같은 로컬 점검을 실행한다.
 - 별도 엔진을 연결할 때는 [호출 규격](FRONTEND_INTENT.md)을 따라 오프라인 호스트에서 `engine.probe`로 버전을 확인한다. 실제 처리 완료 여부는 해당 작업의 상태와 결과로 확인한다.
-- 수치 규칙을 수정할 때만 아래 명령으로 [Lean 모델](https://github.com/andy4917/satellite-studio-review/blob/product/ground-motion-desk/assurance/Model.lean)과 C# 제품의 판정을 대조한다. 소스 폴더에서 .NET과 Lean 4.26.0의 lake가 필요하다.
+- 수치 규칙을 수정할 때만 아래 명령으로 [Lean 모델](https://github.com/andy4917/satellite-studio-review/blob/product/satsonar/assurance/Model.lean)과 C# 제품의 판정을 대조한다. 소스 폴더에서 .NET과 Lean 4.26.0의 lake가 필요하다.
 
 ~~~powershell
 dotnet restore assurance/Assurance.csproj --locked-mode -m:1
