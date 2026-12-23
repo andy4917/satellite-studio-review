@@ -97,8 +97,12 @@ static async Task Compare()
                 var state = Completion.Decide(stop, fault == "none" ? null : new Failure(fault, "", false), outputs);
                 Match("finish", stop, fault, outputs, state, state == JobStatus.Successful);
             }
-    var reasons = from visible in flags from gate in Enum.GetValues<QualityExclusion>() from link in networks
-                  from raw in flags from samples in flags select (visible, gate, link, raw, samples);
+    var reasons = from visible in flags
+                  from gate in Enum.GetValues<QualityExclusion>()
+                  from link in networks
+                  from raw in flags
+                  from samples in flags
+                  select (visible, gate, link, raw, samples);
     foreach (var (visible, gate, link, raw, samples) in reasons)
         Match("reason", visible, gate, link, raw, samples, Studies.DescribeCell(visible, gate, link, raw, samples));
 
