@@ -5,7 +5,7 @@ namespace Studio.Raster;
 /// <summary>Reads geocoded MintPy displacements without writing to a source or opening a Python runtime.</summary>
 public static class MintPyReader
 {
-    private delegate RasterSeries ReadBlock(RasterWindow window, out bool observed);
+    private delegate RasterSeries ReadBlock(RasterWindow window);
 
     public static RasterInfo Inspect(string path, string dataset = "timeseries",
         CancellationToken cancellationToken = default, Func<int, string>? coordinateUnit = null)
@@ -20,7 +20,7 @@ public static class MintPyReader
     public static RasterSeries Read(string path, RasterReadOptions? options = null,
         CancellationToken cancellationToken = default)
     {
-        return Open(path, options ?? new(), cancellationToken, (_, window, _, read) => read(window, out _));
+        return Open(path, options ?? new(), cancellationToken, (_, window, _, read) => read(window));
     }
 
     /// <summary>
@@ -36,17 +36,15 @@ public static class MintPyReader
         return Open(path, options, cancellationToken, (info, window, chunk, read) =>
         {
             int capacity = new ReadBudget(options.MaxBytes).ScanCapacity(info.Dates.Length);
-            bool observed = false;
             SourceFingerprint[]? sources = null;
             foreach (var tile in ReadBudget.Tiles(window, capacity, chunk?.Rows ?? 1, chunk?.Columns ?? 1))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var part = read(tile, out bool present);
-                observed |= present;
+                var part = read(tile);
                 sources ??= [.. part.Sources];
                 visit?.Invoke(part);
             }
-            return new RasterScan(info, Crop(info.Grid, window), window, sources!, observed);
+            return new RasterScan(info, Crop(info.Grid, window), window, sources!);
         }, scan: true);
     }
 
@@ -68,7 +66,7 @@ public static class MintPyReader
                     request.Row > area.Height - request.Height || request.Column > area.Width - request.Width)
                     throw new ArgumentOutOfRangeException(nameof(requests), "Window outside the attached grid.");
                 var block = request with { Row = area.Row + request.Row, Column = area.Column + request.Column };
-                visit(i, read(block, out _));
+                visit(i, read(block));
             }
             return requests.Count;
         });
@@ -100,7 +98,7 @@ public static class MintPyReader
             double[]? previous = null;
             return process(info, window, chunk, Read);
 
-            RasterSeries Read(RasterWindow block, out bool observed)
+            RasterSeries Read(RasterWindow block)
             {
                 int depth = info.Dates.Length;
                 long cells = (long)block.Height * block.Width;
@@ -134,7 +132,7 @@ public static class MintPyReader
                 // Only the synchronous scan leases its buffer. Read and ReadWindows return independent data.
                 int length = checked((int)(cells * depth));
                 var values = previous?.Length == length ? previous : GC.AllocateUninitializedArray<double>(length);
-                ReadValues(data, info, block, eligible, missing, workspace, chunk, values, cancellationToken, out observed);
+                ReadValues(data, info, block, eligible, missing, workspace, chunk, values, cancellationToken);
                 if (scan) previous = values;
                 return new RasterSeries(Crop(native, block), [.. info.Dates], values, info.Component, info.SourceUnit,
                     network, files.Snapshot(), block, info.Reference)
@@ -228,9 +226,8 @@ public static class MintPyReader
 
     private static void ReadValues(IH5Dataset data, RasterInfo info, RasterWindow window,
         bool[] eligible, HashSet<double> missing, ReadBudget workspace, Hdf.SeriesChunk? chunk,
-        double[] values, CancellationToken token, out bool observed)
+        double[] values, CancellationToken token)
     {
-        observed = false;
         double scale = info.SourceUnit switch { "mm" => .001, "cm" => .01, _ => 1.0 };
         int depth = info.Dates.Length;
         int capacity = Math.Min(workspace.Capacity(16), values.Length);
@@ -277,7 +274,6 @@ public static class MintPyReader
                             double raw = samples[source++];
                             bool keep = eligible[cell + x] && double.IsFinite(raw) && !missing.Contains(raw);
                             values[target + x] = keep ? raw * scale : double.NaN;
-                            observed |= keep;
                         }
                     }
                 first += days;

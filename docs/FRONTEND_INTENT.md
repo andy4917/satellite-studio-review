@@ -22,7 +22,7 @@
 [전체 계약](../contracts/studio-v1.schema.json)은 JSON Schema 2020-12 문서다. 버전은 정수 1이며, 54개 요청, 대응하는 54개 성공 응답, 공통 오류 응답을 포함한다. 기존 v1의 44개 요청과 59개 자료형을 유지한다. 배포 ZIP의 SHA-256은 같은 이름의 `.sha256` 파일에 기록한다. 호스트의 `--schema` 출력과 검증 단계에서 대조한다. 각 메서드의 실제 등록은 `src/Studio.Host/Operations.cs`, 입출력 규칙은 `Protocol.cs`, 검증 가능한 오류 코드는 `src/Studio.Backend/Contracts.cs`에 있다.
 
 ~~~powershell
-.\SatSonar.Engine.exe --workspace "C:\SatSonar\QA" --offline
+.\engine\SatSonar.Engine.exe --workspace "C:\SatSonar\QA" --offline
 ~~~
 
 - 개발 빌드의 실행 파일은 `src/Studio.Host/bin/Release/net10.0/SatSonar.Engine.exe`다. 클라이언트는 표준 입력·출력·오류를 비동기로 연결하고, 표준 출력을 계속 비운다. 셸 해석이나 별도 공개 포트가 필요 없다.
@@ -68,7 +68,7 @@
 ~~~jsonl
 {"version":1,"id":"q1","method":"system.describe","params":{}}
 {"version":1,"id":"q2","method":"project.create","params":{"projectId":"2ca73115-a98b-4015-823d-4d9f2226fef2","name":"현장 A"}}
-{"version":1,"id":"q3","method":"dataset.attach","params":{"projectId":"2ca73115-a98b-4015-823d-4d9f2226fef2","expectedRevision":1,"datasetId":"cd51e4f6-01d6-4f70-a58e-38c98d44fb38","input":{"path":"C:\\SatSonar.Engine\\examples\\network\\timeseries.h5"}}}
+{"version":1,"id":"q3","method":"dataset.attach","params":{"projectId":"2ca73115-a98b-4015-823d-4d9f2226fef2","expectedRevision":1,"datasetId":"cd51e4f6-01d6-4f70-a58e-38c98d44fb38","input":{"path":"C:\\SatSonar\\examples\\network\\timeseries.h5"}}}
 {"version":1,"id":"q4","method":"analysis.map","params":{"projectId":"2ca73115-a98b-4015-823d-4d9f2226fef2","datasetId":"cd51e4f6-01d6-4f70-a58e-38c98d44fb38","jobId":"2a7a2b93-537c-4212-9b52-8e944db61adc","period":{"measure":"velocity"}}}
 {"version":1,"id":"q5","method":"job.wait","params":{"projectId":"2ca73115-a98b-4015-823d-4d9f2226fef2","jobId":"2a7a2b93-537c-4212-9b52-8e944db61adc"}}
 {"version":1,"id":"q6","method":"job.results","params":{"projectId":"2ca73115-a98b-4015-823d-4d9f2226fef2","jobId":"2a7a2b93-537c-4212-9b52-8e944db61adc"}}
@@ -92,6 +92,8 @@
 표의 슬래시 표기는 같은 접두사를 갖는 여러 메서드를 줄여 쓴 것이다. 예를 들어 `job.list/status`는 `job.list`와 `job.status`다. 실제 문자열은 `system.describe.methods`를 따른다.
 
 ## 미리보기와 실행의 조건 일치
+
+열 수 있는 자료와 계산할 수 있는 자료를 구별한다. `dataset.attach`는 형식과 격자, 자료형, 단위, 관측망과 원본 지문을 검사한다. 관측이 전혀 없거나 모든 칸이 품질 조건에서 제외된 영역도 열어서 `analysis.preview`로 원인을 확인할 수 있다. 이 경우 `study.plan`은 `status=noObservations`, `valid=0`, `summary=null`, `canRun=false`를 반환한다. 원인이 해소되기 전에는 실행·내보내기가 불가능하다. 0으로 관측된 값은 유효한 숫자다.
 
 프로토콜 v1의 `analysis.preview`에 선택 입력 `relativeTo`가 추가됐다. `study.plan`과 같은 기간, 제외일, 최소 관측 수, 기준점·기준일을 전달해야 같은 값이 나온다. 생략하면 원본 기준이다. `relativeTo.point`는 등록 영역 안의 위치이며 미리보기 창 밖에 있어도 유효하다. 원본 셀의 시계열과 기준을 재설정한 시계열은 구분한다.
 

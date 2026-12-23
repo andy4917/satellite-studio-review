@@ -4,8 +4,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using PureHDF;
+using Studio.Backend;
 using Studio.Gis;
 using Studio.MintPy;
+using Studio.Science;
 
 namespace Studio.Host;
 
@@ -46,6 +48,15 @@ internal static class LocalCheck
             }
 
             stage = "등록과 기존 파일 보호";
+            await using (var empty = new Session(Path.Combine(root, "빈 영역"), null, offline: true))
+            {
+                var project = empty.Workspace.Create(Guid.NewGuid(), "관측 공백");
+                var id = Guid.NewGuid();
+                var masked = new DatasetInput(input, new(1, 1, 1, 1), Path.Combine(root, "mask.h5"));
+                empty.Datasets.Attach(new(project.Id, project.Revision, id, masked), limit.Token);
+                var blocked = empty.Studies.Plan(new(project.Id, id, new(Measure.Velocity)), limit.Token);
+                Check(blocked is { Valid: 0, Summary: null, CanRun: false, Status: StudyStatus.NoObservations });
+            }
             await Call("", "plan", input, folder, "velocity", "--point", "0,1", "--mask", Path.Combine(root, "mask.h5"),
                 "--reference", "0,0", "--reference-date", "2024-01-06", "--exclude", "2024-01-21");
             string first = Id();

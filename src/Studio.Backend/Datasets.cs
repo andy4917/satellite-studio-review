@@ -26,10 +26,10 @@ public sealed class Datasets(Workspace store)
     private static Dataset Inspect(Guid datasetId, DatasetInput selection, CancellationToken token)
     {
         var input = Normalise(selection);
+        // Inspect the complete selection before committing it. A readable footprint with
+        // no usable samples can be explored, but StudyPolicy still blocks publication.
         var scan = MintPyReader.Scan(input.Path, Options(input), cancellationToken: token);
         var series = scan.Native;
-        if (!scan.HasObservations)
-            throw new InvalidDataException("No finite observation survives the selected quality settings.");
         token.ThrowIfCancellationRequested();
         return new Dataset(datasetId, DateTimeOffset.UtcNow, input, scan.Grid, series.Dates,
             series.Component, series.PositiveDirection, series.SourceUnit, series.Reference, scan.Sources);

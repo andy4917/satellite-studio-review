@@ -42,7 +42,7 @@ public static class RasterLimits
 }
 
 public sealed record RasterScan(RasterInfo Native, RasterGrid Grid, RasterWindow Window,
-    SourceFingerprint[] Sources, bool HasObservations);
+    SourceFingerprint[] Sources);
 
 /// <summary>Only declared reference metadata. Row and column always use native source coordinates.</summary>
 public sealed record RasterReference(DateOnly? Date, int? Row, int? Column, string? OrbitDirection);
