@@ -185,6 +185,15 @@ internal static class LocalCheck
             window
         };
         await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, id = "view", method = "analysis.preview", @params = preview }));
+        var batch = new
+        {
+            preview.projectId,
+            preview.datasetId,
+            preview.period,
+            preview.relativeTo,
+            windows = new[] { window with { row = 1, height = 1 }, window }
+        };
+        await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, id = "tiles", method = "analysis.previewBatch", @params = batch }));
         child.StandardInput.Close();
         var output = child.StandardOutput.ReadToEndAsync();
         var errors = child.StandardError.ReadToEndAsync();
@@ -192,7 +201,7 @@ internal static class LocalCheck
         catch { if (!child.HasExited) child.Kill(true); throw; }
         Check(child.ExitCode == 0 && (await errors).Length == 0);
         var replies = (await output).Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        Check(replies.Length == 2);
+        Check(replies.Length == 3);
         var reply = JsonSerializer.Deserialize<JsonElement>(replies[0]);
         var result = reply.GetProperty("result");
         Check(reply.GetProperty("ok").GetBoolean() && reply.GetProperty("id").GetString() == "reopen" &&
@@ -202,6 +211,9 @@ internal static class LocalCheck
             tile.GetProperty("support").Deserialize<string[]>() is ["observed", "maskExcluded"] &&
             tile.GetProperty("values")[1].ValueKind == JsonValueKind.Null);
         Near(tile.GetProperty("values")[0].GetDouble(), -73.05);
+        var tiles = JsonSerializer.Deserialize<JsonElement>(replies[2]).GetProperty("result");
+        Check(tiles.GetArrayLength() == 2 && tiles[0].GetProperty("summary").ValueKind == JsonValueKind.Null &&
+            tiles[0].GetProperty("support")[0].GetString() == "maskExcluded" && JsonElement.DeepEquals(tiles[1], tile));
     }
 
     private static void Check(bool ok)

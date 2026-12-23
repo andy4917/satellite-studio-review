@@ -11,14 +11,14 @@ namespace Studio.Host;
 internal sealed record ResourceLimits(
     int EngineTimeoutSeconds, int MaximumEngineTimeoutSeconds,
     int RequestCharacters, int PendingRequests, int QueuedJobs,
-    long RasterArrayBytes, long TargetBlockBytes, int PreviewCells, int GeoTiffWindowCells,
+    long RasterArrayBytes, long TargetBlockBytes, int PreviewCells, int PreviewWindows, int GeoTiffWindowCells,
     int ProfilePoints, int ProfileSamples,
     int VelocityMapCells, int DisplacementMapCells, int SlopeCells, int SlopeSamples, int SlopeDates)
 {
     internal static ResourceLimits Read(Session session) => new(
         session.EngineTimeoutSeconds, MintPyEngine.MaxTimeoutSeconds,
         Protocol.MaxLineLength, Protocol.MaxPending, Jobs.MaxQueued,
-        RasterLimits.DefaultBytes, RasterLimits.BlockBytes, Studies.MaxPreviewCells, GeoRaster.MaxWindowPixels,
+        RasterLimits.DefaultBytes, RasterLimits.BlockBytes, Studies.MaxPreviewCells, Studies.MaxPreviewWindows, GeoRaster.MaxWindowPixels,
         Datasets.MaximumProfilePoints, Datasets.MaximumProfileSamples,
         MapBuilder.MaxCells(Measure.Velocity), MapBuilder.MaxCells(Measure.Change),
         SlopeAnalysis.MaxSelectedCells, SlopeAnalysis.MaxSamples, SlopeAnalysis.MaxDates);

@@ -19,7 +19,7 @@
 
 ## 연결 규격
 
-[전체 계약](../contracts/studio-v1.schema.json)은 JSON Schema 2020-12 문서다. 버전은 정수 1이며, 54개 요청, 대응하는 54개 성공 응답, 공통 오류 응답을 포함한다. 기존 v1의 44개 요청과 59개 자료형을 유지한다. 배포 ZIP의 SHA-256은 같은 이름의 `.sha256` 파일에 기록한다. 호스트의 `--schema` 출력과 검증 단계에서 대조한다. 각 메서드의 실제 등록은 `src/Studio.Host/Operations.cs`, 입출력 규칙은 `Protocol.cs`, 검증 가능한 오류 코드는 `src/Studio.Backend/Contracts.cs`에 있다.
+[전체 계약](../contracts/studio-v1.schema.json)은 JSON Schema 2020-12 문서다. 버전은 정수 1이며, 55개 요청, 대응하는 55개 성공 응답, 공통 오류 응답을 포함한다. 기존 v1의 44개 요청과 59개 자료형을 유지한다. 배포 ZIP의 SHA-256은 같은 이름의 `.sha256` 파일에 기록한다. 호스트의 `--schema` 출력과 검증 단계에서 대조한다. 각 메서드의 실제 등록은 `src/Studio.Host/Operations.cs`, 입출력 규칙은 `Protocol.cs`, 검증 가능한 오류 코드는 `src/Studio.Backend/Contracts.cs`에 있다.
 
 ~~~powershell
 .\engine\SatSonar.Engine.exe --workspace "C:\SatSonar\QA" --offline
@@ -92,6 +92,8 @@
 표의 슬래시 표기는 같은 접두사를 갖는 여러 메서드를 줄여 쓴 것이다. 예를 들어 `job.list/status`는 `job.list`와 `job.status`다. 실제 문자열은 `system.describe.methods`를 따른다.
 
 ## 미리보기와 실행의 조건 일치
+
+`analysis.previewBatch`는 창마다 같은 원본을 다시 여는 비용을 줄인다. `analysis.preview`의 `window` 대신 `windows`에 직사각형을 담고 같은 `projectId`, `datasetId`, `period`, 선택한 `relativeTo`를 보낸다. 한 번에 1~8개 창, 창마다 65,536칸까지 허용한다. 현재 한도는 `system.limits.previewWindows`와 `previewCells`에 있다. 성공하면 요청 순서대로 개별 미리보기와 동일한 응답 객체의 배열을 받는다. 창이 겹치거나 중복되어도 순서와 개수를 유지한다. 유효 관측이 없는 창도 원인이 있는 응답이다. 잘못된 범위가 섞였거나 처리 중 취소·원본 변경을 감지하면 묶음 전체가 실패하며 일부만 성공으로 반환하지 않는다. 요청 사이에 원본을 신뢰하는 캐시나 잠금을 남기지 않는다.
 
 열 수 있는 자료와 계산할 수 있는 자료를 구별한다. `dataset.attach`는 형식과 격자, 자료형, 단위, 관측망과 원본 지문을 검사한다. 관측이 전혀 없거나 모든 칸이 품질 조건에서 제외된 영역도 열어서 `analysis.preview`로 원인을 확인할 수 있다. 이 경우 `study.plan`은 `status=noObservations`, `valid=0`, `summary=null`, `canRun=false`를 반환한다. 원인이 해소되기 전에는 실행·내보내기가 불가능하다. 0으로 관측된 값은 유효한 숫자다.
 

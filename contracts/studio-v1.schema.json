@@ -1009,6 +1009,410 @@
       ],
       "additionalProperties": false
     },
+    "PreviewBatchRequest": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "datasetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "period": {
+          "type": "object",
+          "properties": {
+            "measure": {
+              "enum": [
+                "epoch",
+                "change",
+                "velocity"
+              ]
+            },
+            "start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            },
+            "end": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            },
+            "minimumSamples": {
+              "type": "integer",
+              "default": 3
+            },
+            "exclude": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "format": "date"
+              },
+              "default": null
+            }
+          },
+          "required": [
+            "measure"
+          ],
+          "additionalProperties": false
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "row": {
+                "type": "integer"
+              },
+              "column": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "width": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "row",
+              "column",
+              "height",
+              "width"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "relativeTo": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "point": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "row": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "row",
+                "column"
+              ],
+              "additionalProperties": false,
+              "default": null
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            }
+          },
+          "additionalProperties": false,
+          "default": null
+        }
+      },
+      "required": [
+        "projectId",
+        "datasetId",
+        "period",
+        "windows"
+      ],
+      "additionalProperties": false
+    },
+    "MapPreviewList": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "grid": {
+                "type": "object",
+                "properties": {
+                  "height": {
+                    "type": "integer"
+                  },
+                  "width": {
+                    "type": "integer"
+                  },
+                  "epsg": {
+                    "type": "integer"
+                  },
+                  "xFirst": {
+                    "type": "number"
+                  },
+                  "yFirst": {
+                    "type": "number"
+                  },
+                  "xStep": {
+                    "type": "number"
+                  },
+                  "yStep": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "height",
+                  "width",
+                  "epsg",
+                  "xFirst",
+                  "yFirst",
+                  "xStep",
+                  "yStep"
+                ],
+                "additionalProperties": false
+              },
+              "component": {
+                "type": "string"
+              },
+              "positiveDirection": {
+                "type": "string"
+              },
+              "measure": {
+                "enum": [
+                  "epoch",
+                  "change",
+                  "velocity"
+                ]
+              },
+              "unit": {
+                "type": "string"
+              },
+              "start": {
+                "type": "string",
+                "format": "date"
+              },
+              "end": {
+                "type": "string",
+                "format": "date"
+              },
+              "dates": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "valid": {
+                "type": "integer"
+              },
+              "invalid": {
+                "type": "integer"
+              },
+              "minimum": {
+                "type": "number"
+              },
+              "maximum": {
+                "type": "number"
+              },
+              "mean": {
+                "type": "number"
+              },
+              "network": {
+                "type": "object",
+                "properties": {
+                  "connected": {
+                    "type": "integer"
+                  },
+                  "unknown": {
+                    "type": "integer"
+                  },
+                  "missing": {
+                    "type": "integer"
+                  },
+                  "disconnected": {
+                    "type": "integer"
+                  },
+                  "notApplicable": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "connected",
+                  "unknown",
+                  "missing",
+                  "disconnected",
+                  "notApplicable"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "grid",
+              "component",
+              "positiveDirection",
+              "measure",
+              "unit",
+              "start",
+              "end",
+              "dates",
+              "valid",
+              "invalid",
+              "minimum",
+              "maximum",
+              "mean",
+              "network"
+            ],
+            "additionalProperties": false
+          },
+          "grid": {
+            "type": "object",
+            "properties": {
+              "height": {
+                "type": "integer"
+              },
+              "width": {
+                "type": "integer"
+              },
+              "epsg": {
+                "type": "integer"
+              },
+              "xFirst": {
+                "type": "number"
+              },
+              "yFirst": {
+                "type": "number"
+              },
+              "xStep": {
+                "type": "number"
+              },
+              "yStep": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "height",
+              "width",
+              "epsg",
+              "xFirst",
+              "yFirst",
+              "xStep",
+              "yStep"
+            ],
+            "additionalProperties": false
+          },
+          "window": {
+            "type": "object",
+            "properties": {
+              "row": {
+                "type": "integer"
+              },
+              "column": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "width": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "row",
+              "column",
+              "height",
+              "width"
+            ],
+            "additionalProperties": false
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "samples": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "fitRmseMm": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "unknown",
+                "connected",
+                "missing",
+                "disconnected",
+                "notApplicable"
+              ]
+            }
+          },
+          "support": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "observed",
+                "maskExcluded",
+                "coherenceExcluded",
+                "networkMissing",
+                "networkDisconnected",
+                "referenceUnavailable",
+                "noObservation",
+                "insufficientObservations"
+              ]
+            }
+          },
+          "isExample": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "summary",
+          "grid",
+          "window",
+          "values",
+          "samples",
+          "fitRmseMm",
+          "network",
+          "support",
+          "isExample"
+        ],
+        "additionalProperties": false
+      }
+    },
     "RegionRequest": {
       "type": "object",
       "properties": {
@@ -10031,6 +10435,9 @@
         "previewCells": {
           "type": "integer"
         },
+        "previewWindows": {
+          "type": "integer"
+        },
         "geoTiffWindowCells": {
           "type": "integer"
         },
@@ -10065,6 +10472,7 @@
         "rasterArrayBytes",
         "targetBlockBytes",
         "previewCells",
+        "previewWindows",
         "geoTiffWindowCells",
         "profilePoints",
         "profileSamples",
@@ -10392,6 +10800,64 @@
         },
         "result": {
           "$ref": "#/$defs/MapPreview"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "analysis.previewBatch"
+        },
+        "params": {
+          "$ref": "#/$defs/PreviewBatchRequest"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "analysis.previewBatch"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/MapPreviewList"
         }
       }
     },
