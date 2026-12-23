@@ -89,7 +89,8 @@ public sealed partial class Studies
             if (matches[i] is null) excluded.Add(new(gauges[i].Id, "insufficient_common_observations"));
         var results = matches.OfType<Comparison>().ToArray();
         if (results.Length == 0)
-            throw new InvalidDataException("No station has a mapped cell and enough common observed dates. Check coordinates, observation flags and dates.");
+            throw new InvalidDataException(
+                $"공통 실측일이 충분한 측점이 없습니다. 좌표와 관측일, 실측 표시를 확인하세요. 보간 {interpolated}건, 실측 미확인 {unlabelled}건을 제외했습니다.");
         var trace = new SurveyTrace(source.SourcePath, source.SourceSha256, source.InputUnit, source.InputPositive,
             command.Survey.CoordinatesPath, inspected.CoordinatesSha256, command.TreatUnlabelledAsObserved,
             interpolated, unlabelled);
@@ -107,7 +108,7 @@ public sealed partial class Studies
         {
             if (agreed is { } other && other.Cell != cell)
                 throw new SurveyInputException("coordinate_conflict",
-                    $"{station.Id}의 {other.Source}와 {source}가 서로 다른 위치를 가리킵니다. " +
+                    $"측점 {station.Id}에서 위치가 일치하지 않습니다({other.Source}, {source}). " +
                     "원본 격자의 행·열과 좌표계를 확인한 뒤 다시 불러오세요.");
             agreed = (source, cell);
         }

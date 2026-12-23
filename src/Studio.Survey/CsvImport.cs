@@ -31,9 +31,17 @@ internal sealed class CsvImport
         csv.Require("date", "ground_mm");
         csv.RequirePair("lon", "lat");
         csv.RequirePair("row", "col");
+        var units = csv._headers.Keys.Where(key => key.ToLowerInvariant() is "unit" or "ground_unit" or "단위").ToArray();
         var survey = new SurveyBuilder(source);
         while (csv.Next(source.Token))
         {
+            foreach (var name in units)
+            {
+                var unit = csv[name];
+                if (!unit.Empty && unit.Text.ToLowerInvariant() is not
+                    ("mm" or "millimeter" or "millimeters" or "millimetre" or "millimetres" or "㎜" or "밀리미터"))
+                    throw unit.Error("unit_conflict", $"ground_mm은 밀리미터 단위입니다. {name} 열의 단위와 값을 확인하세요.");
+            }
             var station = survey.AddStation(csv["gauge_id"], repeated: true);
             if (!csv["input_positive"].Empty) survey.DeclareSign(csv["input_positive"]);
             station.SetMetadata(csv["name"], csv["site"], csv["lon"], csv["lat"], csv["installed"], csv["plate_note"]);
