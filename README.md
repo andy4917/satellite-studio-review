@@ -84,7 +84,7 @@ MintPy의 2차원 `velocity.h5`가 있다면 `plan`을 거치지 않고 읽습�
 .\GroundMotionDesk.exe inspect-velocity .\geo_velocity.h5 --point 180,21
 ~~~
 
-단위는 mm/년으로 맞춥니다. `velocityStd`가 있으면 원본 표준편차를 함께 기록합니다. 좌표계 코드가 없으면 원본 격자 안의 위치만 다룹니다. 필터는 `--mask` 또는 `--coherence`와 `--threshold`로 직접 선택합니다. 격자가 다르면 원본에 임의로 맞추지 않습니다. [공개 자료로 검증한 절차](docs/REAL_DATA.md)를 참고하세요.
+단위는 mm/년으로 맞춥니다. `velocityStd`가 있으면 원본 표준편차를 함께 기록합니다. 좌표계 코드가 없으면 원본 격자 안의 위치만 다룹니다. 필터는 `--mask` 또는 `--coherence`와 `--threshold`로 직접 선택합니다. 격자가 다르면 원본에 임의로 맞추지 않습니다. 파일에 저장된 속도와 시계열에서 다시 구한 속도는 연도가 바뀌는 구간 등에서 시간축의 정의에 따라 달라질 수 있습니다. [공개 자료 검증과 속도 차이의 예](docs/REAL_DATA.md)를 참고하세요.
 
 ### 현장 계측 대조
 
