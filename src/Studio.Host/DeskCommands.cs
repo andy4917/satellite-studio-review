@@ -42,7 +42,8 @@ internal static class DeskCommands
             var plan = Prepare(options, token);
             output.Write(StudyText.Describe(plan));
             if (!plan.CanRun) return 1;
-            output.WriteLine($"실행하려면 SatSonar.Engine run \"{options.Directory}\"");
+            output.WriteLine("계산을 시작하려면 PowerShell에서 다음 명령을 실행하세요.");
+            output.WriteLine(NextCommand("run", options.Directory));
             return 0;
         }
         if (args is not ([_, _] or [_, _, "--retry"]) ||
@@ -74,9 +75,22 @@ internal static class DeskCommands
             var completed = session.Jobs.Get(item.Draft.ProjectId, item.RunId);
             output.Write(StudyText.Describe(review.Plan));
             output.WriteLine($"저장한 지도  {session.Jobs.OutputPath(completed, "map.tif")}");
-            output.WriteLine($"공유 파일을 만들려면 SatSonar.Engine export \"{root}\"");
+            output.WriteLine("공유 파일을 만들려면 PowerShell에서 다음 명령을 실행하세요.");
+            output.WriteLine(NextCommand("export", root));
         }
         return 0;
+    }
+
+    private static string NextCommand(string verb, string directory)
+    {
+        // A portable install is not on PATH. Quote literal PowerShell arguments even for
+        // project names containing spaces, dollar signs or apostrophes.
+        static string Literal(string value) =>
+            "'" + System.Text.RegularExpressions.Regex.Replace(value, @"['\u2018-\u201B]", "$&$&") + "'";
+        var assembly = typeof(DeskCommands).Assembly;
+        var app = Path.Combine(AppContext.BaseDirectory, assembly.GetName().Name + ".exe");
+        var launch = File.Exists(app) ? "& " + Literal(app) : "dotnet " + Literal(assembly.Location);
+        return $"{launch} {verb} {Literal(directory)}";
     }
 
     internal static void RequireNewFolder(string path)
