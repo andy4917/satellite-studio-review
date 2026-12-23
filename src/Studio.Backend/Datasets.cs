@@ -54,23 +54,11 @@ public sealed class Datasets(Workspace store)
     public static RasterSeries Read(Dataset snapshot, CancellationToken token)
         => Read(snapshot, new(0, 0, snapshot.Grid.Height, snapshot.Grid.Width), token);
 
-    internal static RasterSeries Read(Dataset snapshot, RasterWindow relative, CancellationToken token,
-        bool captureExclusions = false)
+    internal static RasterSeries Read(Dataset snapshot, RasterWindow relative, CancellationToken token)
     {
-        var grid = snapshot.Grid;
-        if (relative.Row < 0 || relative.Column < 0 || relative.Height <= 0 || relative.Width <= 0 ||
-            relative.Row > grid.Height - relative.Height || relative.Column > grid.Width - relative.Width)
-            throw new ArgumentOutOfRangeException(nameof(relative), "Select a window inside the attached grid.");
-        var input = Normalise(snapshot.Input);
-        var window = relative with
-        {
-            Row = checked((input.Window?.Row ?? 0) + relative.Row),
-            Column = checked((input.Window?.Column ?? 0) + relative.Column)
-        };
-        bool whole = relative.Width == grid.Width && relative.Height == grid.Height;
-        var series = Load(whole ? input : input with { Window = window }, token, captureExclusions);
-        CheckWindow(snapshot, relative, series);
-        return series;
+        RasterSeries? result = null;
+        VisitWindows(snapshot, [relative], (_, series) => result = series, token);
+        return result ?? throw new InvalidDataException("요청한 영역을 읽지 못했습니다.");
     }
 
     private static void CheckWindow(Dataset snapshot, RasterWindow relative, RasterSeries series)
@@ -99,22 +87,27 @@ public sealed class Datasets(Workspace store)
             points.LongLength * snapshot.Dates.Length > MaximumProfileSamples)
             throw new ArgumentException($"Choose 1–{MaximumProfilePoints} cells and at most {MaximumProfileSamples} samples.");
         var result = new PixelSeries[points.Length];
-        VisitCells(snapshot, points, (i, cell) =>
+        VisitWindows(snapshot, points.Select(p => new RasterWindow(p.Row, p.Column, 1, 1)).ToArray(), (i, cell) =>
         {
             result[i] = Displacement.Sample(cell, 0, 0) with { Row = points[i].Row, Column = points[i].Column };
         }, token);
         return result;
     }
 
-    internal static void VisitCells(Dataset snapshot, IReadOnlyList<StudyPoint> points,
-        Action<int, RasterSeries> consume, CancellationToken token)
+    internal static void VisitWindows(Dataset snapshot, IReadOnlyList<RasterWindow> windows,
+        Action<int, RasterSeries> consume, CancellationToken token, bool captureExclusions = false)
     {
+        var grid = snapshot.Grid;
+        foreach (var w in windows)
+            if (w.Row < 0 || w.Column < 0 || w.Height <= 0 || w.Width <= 0 ||
+                w.Row > grid.Height - w.Height || w.Column > grid.Width - w.Width)
+                throw new ArgumentOutOfRangeException(nameof(windows), "등록한 격자 안의 영역을 선택하세요.");
         var input = Normalise(snapshot.Input);
-        var windows = points.Select(p => new RasterWindow(p.Row, p.Column, 1, 1)).ToArray();
-        MintPyReader.VisitWindows(input.Path, Options(input), windows, (i, cell) =>
+        var options = Options(input) with { CaptureExclusions = captureExclusions };
+        MintPyReader.VisitWindows(input.Path, options, windows, (i, block) =>
         {
-            CheckWindow(snapshot, windows[i], cell);
-            consume(i, cell);
+            CheckWindow(snapshot, windows[i], block);
+            consume(i, block);
         }, token);
     }
 
@@ -143,8 +136,8 @@ public sealed class Datasets(Workspace store)
         new(input.Dataset, input.Window, input.MaskPath, input.CoherencePath, input.CoherenceThreshold)
         { CoordinateUnit = Gis.GeoRaster.CoordinateUnit };
 
-    private static RasterSeries Load(DatasetInput input, CancellationToken token, bool captureExclusions = false) =>
-        MintPyReader.Read(input.Path, Options(input) with { CaptureExclusions = captureExclusions }, token);
+    private static RasterSeries Load(DatasetInput input, CancellationToken token) =>
+        MintPyReader.Read(input.Path, Options(input), token);
 
     internal static void Scan(Dataset snapshot, Action<RasterSeries> consume, CancellationToken token)
     {

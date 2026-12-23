@@ -68,6 +68,28 @@ public sealed partial class Studies
         return new RelativeSeries(input.Dates, input.Component, pixel, basis?.Date);
     }
 
+    // The reference and the requested windows must see the same files. Read them in order
+    // under one lease, including the final source check, even when the anchor is off screen.
+    private static void VisitWithReference(Dataset input, StudyReference? basis, RasterWindow[] windows,
+        Action<int, RasterSeries, RelativeSeries> consume, CancellationToken token, bool captureExclusions = false)
+    {
+        if (basis?.Point is not { } point)
+        {
+            var original = ReferenceFor(input, basis, token);
+            Datasets.VisitWindows(input, windows, (i, block) => consume(i, block, original), token, captureExclusions);
+            return;
+        }
+
+        RelativeSeries? transform = null;
+        Datasets.VisitWindows(input, [new(point.Row, point.Column, 1, 1), .. windows], (i, block) =>
+        {
+            if (i == 0)
+                transform = new RelativeSeries(input.Dates, input.Component, block, basis.Date);
+            else
+                consume(i - 1, block, transform ?? throw new InvalidDataException("기준점이 먼저 읽히지 않았습니다."));
+        }, token, captureExclusions);
+    }
+
     private static RasterWindow SourceWindow(Dataset input) =>
         input.Input.Window ?? new RasterWindow(0, 0, input.Grid.Height, input.Grid.Width);
 }

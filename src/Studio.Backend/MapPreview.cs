@@ -24,12 +24,19 @@ public sealed partial class Studies
             window.Row > grid.Height - window.Height || window.Column > grid.Width - window.Width ||
             (long)window.Width * window.Height > MaxPreviewCells)
             throw new ArgumentException($"등록한 격자 안에서 최대 {MaxPreviewCells}칸을 선택하세요.");
-        var basis = ReferenceFor(dataset, relativeTo, token);
-        var input = Datasets.Read(dataset, window, token, captureExclusions: true);
+        MapPreview? result = null;
+        VisitWithReference(dataset, relativeTo, [window], (_, input, basis) =>
+            result = BuildPreview(dataset, period, input, window, basis, token), token, captureExclusions: true);
+        return result ?? throw new InvalidDataException("요청한 영역을 읽지 못했습니다.");
+    }
+
+    private static MapPreview BuildPreview(Dataset dataset, Period period, RasterSeries input,
+        RasterWindow window, RelativeSeries basis, CancellationToken token)
+    {
         var data = basis.Apply(input, token);
         var map = Displacement.Observe(data, period, token);
         // A missing reference is causal only if the unadjusted fit actually had a value.
-        var before = relativeTo is not null && map.Values.Any(double.IsNaN)
+        var before = !ReferenceEquals(input, data) && map.Values.Any(double.IsNaN)
             ? Displacement.Observe(input, period, token).Values : null;
         var support = new CellSupport[map.Values.Length];
         for (int i = 0; i < support.Length; i++)

@@ -1,3 +1,4 @@
+using Studio.Raster;
 using Studio.Science;
 
 namespace Studio.Backend;
@@ -12,14 +13,13 @@ public sealed partial class Studies
         if (gauges.Count == 0) return results;
         var token = context.Token;
         token.ThrowIfCancellationRequested();
-        var reference = basis?.Point is { } p ? Datasets.Read(input, new(p.Row, p.Column, 1, 1), token) : null;
-        var transform = new RelativeSeries(input.Dates, input.Component, reference, basis?.Date);
         // Read each distinct pixel once. Multiple gauges can share a pixel, and
         // the output must retain the survey order even if those rows interleave.
         var groups = Enumerable.Range(0, gauges.Count)
             .GroupBy(i => new StudyPoint(gauges[i].Row, gauges[i].Column)).ToArray();
         context.Progress(new("match", "Reading selected survey cells and matching actual dates.", 45));
-        Datasets.VisitCells(input, groups.Select(group => group.Key).ToArray(), (location, cell) =>
+        var windows = groups.Select(g => new RasterWindow(g.Key.Row, g.Key.Column, 1, 1)).ToArray();
+        VisitWithReference(input, basis, windows, (location, cell, transform) =>
         {
             var observation = transform.Apply(cell, token);
             foreach (var index in groups[location])
