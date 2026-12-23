@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Studio.Raster/Studio.Raster.csproj" />
+    <PackageReference Include="MaxRev.Gdal.Core" Version="3.13.4.708" />
+    <PackageReference Include="MaxRev.Gdal.WindowsRuntime.Minimal" Version="3.13.4.708" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "ExcelDataReader": {
+        "type": "Transitive",
+        "resolved": "3.9.0",
+        "contentHash": "3lEkUzG67UWPYj/xlX5Hua3MeQQktnK0B7WGzDjLpdJpBtct7szX0E4WB3Kl6C/8bNnbkyT2eO0FSPV+9CCemw=="
+      },
+      "MaxRev.Gdal.Core": {
+        "type": "Transitive",
+        "resolved": "3.13.4.708",
+        "contentHash": "8vfRMXHJtZLWHnEHHHb9EYzlLnR+ypToq0lWmFiidQIfiYzsm0mbZDc/u8DUCO1P/I53NvRS/YPLLIWf5qckcg=="
+      },
+      "MaxRev.Gdal.WindowsRuntime.Minimal": {
+        "type": "Transitive",
+        "resolved": "3.13.4.708",
+        "contentHash": "etBCeGOQfI2hcX6oFuHhZi7qH8t84hJVIHvPzFwXCo7m6jFjEz0CYiGP9jSWEg0Xg/bKLOOdCd4kOK38UC39rg=="
+      },
+      "NetTopologySuite": {
+        "type": "Transitive",
+        "resolved": "2.6.0",
+        "contentHash": "1B1OTacTd4QtFyBeuIOcThwSSLUdRZU3bSFIwM8vk36XiZlBMi3K36u74e4OqwwHRHUuJC1PhbDx4hyI266X1Q=="
+      },
+      "PureHDF": {
+        "type": "Transitive",
+        "resolved": "2.2.0",
+        "contentHash": "hevzHJfMNquPaUThPvr5tbBJruhQRgdyqh4V4QjochIGkqLnJGWpX/Va7/pvaUMRQMZOH+VIAv/9ENdo6TkpNQ=="
+      },
+      "studio.catalog": {
+        "type": "Project",
+        "dependencies": {
+          "NetTopologySuite": "[2.6.0, )"
+        }
+      },
+      "studio.gis": {
+        "type": "Project",
+        "dependencies": {
+          "MaxRev.Gdal.Core": "[3.13.4.708, )",
+          "MaxRev.Gdal.WindowsRuntime.Minimal": "[3.13.4.708, )",
+          "Studio.Raster": "[1.0.0, )"
+        }
+      },
+      "studio.mintpy": {
+        "type": "Project"
+      },
+      "studio.raster": {
+        "type": "Project",
+        "dependencies": {
+          "PureHDF": "[2.2.0, )"
+        }
+      },
+      "studio.regions": {
+        "type": "Project",
+        "dependencies": {
+          "Studio.Raster": "[1.0.0, )"
+        }
+      },
+      "studio.science": {
+        "type": "Project",
+        "dependencies": {
+          "Studio.Raster": "[1.0.0, )"
+        }
+      },
+      "studio.slope": {
+        "type": "Project",
+        "dependencies": {
+          "Studio.Gis": "[1.0.0, )"
+        }
+      },
+      "studio.survey": {
+        "type": "Project",
+        "dependencies": {
+          "ExcelDataReader": "[3.9.0, )"
+        }
+      }
+    },
+    "net10.0/win-x64": {
+      "MaxRev.Gdal.Core": {
+        "type": "Transitive",
+        "resolved": "3.13.4.708",
+        "contentHash": "8vfRMXHJtZLWHnEHHHb9EYzlLnR+ypToq0lWmFiidQIfiYzsm0mbZDc/u8DUCO1P/I53NvRS/YPLLIWf5qckcg=="
+      },
+      "MaxRev.Gdal.WindowsRuntime.Minimal": {
+        "type": "Transitive",
+        "resolved": "3.13.4.708",
+        "contentHash": "etBCeGOQfI2hcX6oFuHhZi7qH8t84hJVIHvPzFwXCo7m6jFjEz0CYiGP9jSWEg0Xg/bKLOOdCd4kOK38UC39rg=="
+      }
+    }
+  }
+}

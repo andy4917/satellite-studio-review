@@ -1,0 +1,124 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using Studio.Backend;
+using Studio.Raster;
+using Studio.Science;
+
+// Optional developer check. Not compiled into the product or needed for local diagnostics.
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+try
+{
+    await Compare();
+    return 0;
+}
+catch (Exception error)
+{
+    Console.Error.WriteLine($"FAIL · {(error is OperationCanceledException ? "Lean 시간 초과" : error.Message)}");
+    return 1;
+}
+
+static async Task Compare()
+{
+    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+    var command = new ProcessStartInfo("lake")
+    {
+        WorkingDirectory = ModelDirectory(),
+        UseShellExecute = false,
+        CreateNoWindow = true,
+        WindowStyle = ProcessWindowStyle.Hidden,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        ArgumentList = { "env", "lean", "--run", "Model.lean" }
+    };
+    using var process = Process.Start(command) ?? throw new IOException("Lean could not start.");
+    var stdout = process.StandardOutput.ReadToEndAsync();
+    var stderr = process.StandardError.ReadToEndAsync();
+    try { await process.WaitForExitAsync(deadline.Token); }
+    catch { if (!process.HasExited) process.Kill(true); throw; }
+    var audit = await stderr;
+    if (process.ExitCode != 0) throw new InvalidDataException(audit + await stdout);
+    string[] requirements =
+    [
+        "Desk.support proves Desk.Domain using [Desk.cell, Desk.read, Desk.adjust, Desk.offset, Desk.Available] with axioms #[propext, Quot.sound]",
+        "Desk.subtraction proves Desk.Amount using [Desk.read, Desk.adjust, Desk.offset] with axioms #[propext, Quot.sound]",
+        "Desk.admission proves Desk.Approval using [Desk.review, Desk.accepts] with axioms #[]",
+        "Desk.release proves Desk.Publication using [Desk.finish, Desk.publishes] with axioms #[]",
+        "Desk.advance proves Desk.Progress using [Desk.extent] with axioms #[Classical.choice, propext, Quot.sound]"
+    ];
+    var checks = audit.ReplaceLineEndings("\n").TrimEnd().Split('\n');
+    if (!checks.SequenceEqual(requirements, StringComparer.Ordinal))
+        throw new InvalidDataException($"Kernel review did not match the required declarations. {audit}");
+
+    using var model = new StringReader(await stdout);
+    int seen = 0;
+    void Match(params object[] fields)
+    {
+        var actual = string.Join('\t', fields.Select(f => f is bool flag ? (flag ? "1" : "0") : f.ToString()));
+        var specification = model.ReadLine();
+        if (actual != specification) throw new InvalidDataException($"Mismatch at {seen + 1}\n{actual}\n{specification}");
+        seen++;
+    }
+
+    DateOnly[] dates = [new(2024, 1, 1), new(2024, 2, 1)];
+    RasterSeries Sample(NetworkStatus link, double first, double last) =>
+        new(new(1, 1, 32652, 0, 0, 20, -20), dates, [first, last], "los", "m", [link], [], new(0, 0, 1, 1));
+    static string Value(double value) => double.IsNaN(value) ? "NA" : value.ToString(CultureInfo.InvariantCulture);
+    bool[] flags = [false, true];
+    double[] values = [double.NaN, -1, 0, 2];
+    var pairs = (from a in values from b in values select (a, b)).ToArray();
+    var networks = Enum.GetValues<NetworkStatus>();
+    var cells = from source in networks
+                from anchor in networks
+                from point in flags
+                from date in flags
+                from left in pairs
+                from right in pairs
+                select (source, anchor, point, date, left, right);
+    foreach (var (source, anchor, point, date, (x, p), (y, r)) in cells)
+    {
+        var reference = new RelativeSeries(dates, "los", point ? Sample(anchor, r, p) : null, date ? dates[0] : null);
+        var actual = Displacement.Sample(reference.Apply(Sample(source, y, x)), 0, 0).Millimetres[1];
+        Match("cell", source, anchor, point, date, Value(x), Value(p), Value(y), Value(r), actual is double mm ? Value(mm / 1000) : "NA");
+    }
+    foreach (var observed in flags)
+        foreach (var caution in flags)
+            foreach (var source in Enum.GetValues<SourceState>())
+                foreach (var same in flags)
+                {
+                    var state = StudyPolicy.Decide(observed, caution, source, same);
+                    Match("study", observed, caution, source, same, state, StudyPolicy.Usable(state));
+                }
+    foreach (var stop in flags)
+        foreach (var fault in new[] { "none", "cancelled", "error" })
+            foreach (var outputs in flags)
+            {
+                var state = Completion.Decide(stop, fault == "none" ? null : new Failure(fault, "", false), outputs);
+                Match("finish", stop, fault, outputs, state, state == JobStatus.Successful);
+            }
+    void Walk(int start, int size, int limit, int edge)
+    {
+        long seed = 1219827;
+        int end = checked(start + size);
+        for (int pos = start; pos < end;)
+        {
+            seed = seed * 48271 % int.MaxValue;
+            int cap = limit == 0 ? (int)(seed % 31) + 1 : limit;
+            int align = edge == 0 ? (int)(seed / 31 % 37) + 1 : edge;
+            int n = ReadBudget.Extent(pos, end - pos, cap, align);
+            int next = checked(pos + n);
+            Match("tile", pos, end - pos, cap, align, n, next, end - next);
+            pos = next;
+        }
+    }
+    for (int size = 1; size <= 6; size++)
+        foreach (int start in new[] { 0, 3, int.MaxValue - size })
+            for (int cap = 1; cap <= 4; cap++)
+                for (int align = 1; align <= 4; align++)
+                    Walk(start, size, cap, align);
+    Walk(int.MaxValue - 65536, 65536, 0, 0);
+    if (model.ReadLine() != null) throw new InvalidDataException("Unexpected model output.");
+    Console.WriteLine($"PASS · {requirements.Length} kernel checks · {seen} decisions agreed with the product.");
+}
+
+static string ModelDirectory([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

@@ -1,0 +1,96 @@
+namespace Studio.Raster;
+
+/// <summary>Zero-based source window. Both dimensions count cells.</summary>
+public sealed record RasterWindow(int Row, int Column, int Height, int Width);
+
+/// <summary>XFirst and YFirst locate the outer corner of the first pixel.</summary>
+public sealed record RasterGrid(
+    int Height, int Width, int Epsg, double XFirst, double YFirst, double XStep, double YStep)
+{
+    // Account for both native and nested window translations. In a window
+    // starting near zero, rounding in the large native offset still matters.
+    public static bool SameOrigin(double first, double step, int nativeOffset, int relativeOffset, double actual)
+    {
+        double shift = relativeOffset * step;
+        double expected = first + shift;
+        if (!double.IsFinite(actual) || !double.IsFinite(expected)) return false;
+        if (expected == actual) return true;
+        double scale = Math.Max(Math.Abs(first), Math.Max(Math.Abs(nativeOffset * step), Math.Abs(shift)));
+        double tolerance = Math.Min(Math.ScaleB(scale, -49), Math.Abs(step) / 4);
+        return Math.Abs(expected - actual) <= tolerance;
+    }
+}
+
+/// <summary>Threshold is mandatory if a temporal coherence file is selected.</summary>
+public sealed record RasterReadOptions(
+    string Dataset = "timeseries",
+    RasterWindow? Window = null,
+    string? MaskPath = null,
+    string? CoherencePath = null,
+    double? CoherenceThreshold = null,
+    long MaxBytes = RasterLimits.DefaultBytes);
+
+public static class RasterLimits
+{
+    public const long DefaultBytes = 512L * 1024 * 1024;
+    public const long BlockBytes = 32L * 1024 * 1024;
+}
+
+public sealed record RasterScan(RasterInfo Native, RasterGrid Grid, RasterWindow Window,
+    SourceFingerprint[] Sources, bool HasObservations);
+
+/// <summary>Only declared reference metadata. Row and column always use native source coordinates.</summary>
+public sealed record RasterReference(DateOnly? Date, int? Row, int? Column, string? OrbitDirection);
+
+/// <summary>The native grid and units before windowing and conversion to metres.</summary>
+public sealed record RasterInfo(
+    RasterGrid Grid, DateOnly[] Dates, string Dataset, string[] Datasets,
+    string Component, string SourceUnit, RasterReference? Reference = null)
+{
+    // Only used when matching native companion grids. The exported CRS remains the declared EPSG.
+    internal NativeGeometry? Native { get; init; }
+    public string PositiveDirection => Components.PositiveDirection(Component);
+}
+
+/// <summary>Unknown connectivity does not erase an observation. Missing and disconnected cells are excluded.</summary>
+public enum NetworkStatus : byte
+{
+    Unknown,
+    Connected,
+    Missing,
+    Disconnected,
+    NotApplicable
+}
+
+/// <summary>Null size and digest preserve the absence of a companion at read time.</summary>
+public sealed record SourceFingerprint(string Path, long? Size, string? Sha256);
+
+/// <summary>
+/// ValuesMeters uses (date * Grid.Height + row) * Grid.Width + column.
+/// NaN marks a missing observation. Network has one status per spatial cell.
+/// Grid is the returned footprint and Window is expressed in source coordinates.
+/// </summary>
+public sealed record RasterSeries(
+    RasterGrid Grid, DateOnly[] Dates, double[] ValuesMeters,
+    string Component, string SourceUnit, NetworkStatus[] Network,
+    SourceFingerprint[] Sources, RasterWindow Window, RasterReference? Reference = null)
+{
+    public string PositiveDirection => Components.PositiveDirection(Component);
+}
+
+public sealed class SourceChangedException(string path)
+    : IOException($"Raster input changed. Reopen the data before analysis: {path}")
+{
+    public string Path { get; } = path;
+}
+
+internal static class Components
+{
+    internal static string PositiveDirection(string component) => component switch
+    {
+        "los" => "toward-satellite",
+        "east" => "east",
+        "up" => "up",
+        _ => throw new InvalidDataException($"Unsupported displacement component: {component}")
+    };
+}

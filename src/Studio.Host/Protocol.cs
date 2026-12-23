@@ -1,0 +1,162 @@
+using System.Text.Json;
+using Studio.Backend;
+
+namespace Studio.Host;
+
+internal sealed record Request(int Version, string Id, string Method, JsonElement Params);
+
+internal sealed class Protocol(Session session, TextWriter output)
+{
+    internal const int MaxLineLength = 8 * 1024 * 1024;
+    internal const int MaxPending = 16;
+    private readonly Lock _outputLock = new();
+    private readonly HashSet<(Guid Project, Guid Job)> _submitted = [];
+    private int _errors;
+
+    public async Task<int> Serve(TextReader input, bool batch, CancellationToken shutdown)
+    {
+        List<Task> active = [];
+        using var registration = shutdown.Register(session.Jobs.CancelAll);
+        using var lines = Lines(input).GetEnumerator();
+        while (await ReadNext(lines, shutdown).ConfigureAwait(false))
+        {
+            string? line = lines.Current;
+            if (shutdown.IsCancellationRequested) break;
+            Request? request = null;
+            try
+            {
+                if (line is null) throw new DomainException("too_large", "Reduce the request to 8 Mi characters.");
+                request = JsonSerializer.Deserialize<Request>(line, StudioJson.Options) ?? throw new JsonException();
+                if (request.Version != Operations.Version)
+                    throw new DomainException("unsupported_version", "Use protocol version 1.");
+                if (request.Id.Length is 0 or > 96 || request.Id.Any(c => char.IsWhiteSpace(c) || char.IsControl(c)) ||
+                    request.Params.ValueKind != JsonValueKind.Object)
+                    throw new DomainException("invalid_request", "Supply a short unique ID and one parameter object.");
+                if (request.Method == "request.cancel" &&
+                    request.Params.Deserialize<CancelRequest>(StudioJson.ReadOptions)?.RequestId == request.Id)
+                    throw new DomainException("invalid_request", "A cancellation must target another request.");
+            }
+            catch (Exception ex) when (ex is JsonException or DomainException)
+            {
+                Error(request, Failure.From(ex));
+                continue;
+            }
+
+            if (!Operations.Methods.TryGetValue(request.Method, out var definition))
+            {
+                Error(request, new("unknown_method", "No such method. See system.describe.", false));
+                continue;
+            }
+            // One inline control path stays available even if all 16 request
+            // slots are waiting for the job that the caller needs to stop.
+            bool control = request.Method is "request.cancel" or "job.dismiss";
+            if (!control && session.Pending.Count >= MaxPending)
+            {
+                Error(request, new("busy", "Too many outstanding requests.", true));
+                continue;
+            }
+            var source = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
+            if (!session.Pending.TryAdd(request.Id, source))
+            {
+                source.Dispose();
+                Error(request, new("duplicate_request", "Request ID still active.", false));
+                continue;
+            }
+            if (batch || control)
+                await Execute(request, definition, source, batch).ConfigureAwait(false);
+            else
+            {
+                active.RemoveAll(t => t.IsCompletedSuccessfully);
+                active.Add(Task.Run(() => Execute(request, definition, source, batch: false)));
+            }
+        }
+
+        await Task.WhenAll(active).ConfigureAwait(false);
+        if (shutdown.IsCancellationRequested) return 130;
+        if (batch)
+        {
+            foreach (var (projectId, jobId) in _submitted)
+            {
+                if ((await session.Jobs.WaitAsync(projectId, jobId, shutdown)).Status != JobStatus.Successful)
+                    return 1;
+                await session.Jobs.ResultsAsync(projectId, jobId, shutdown);
+            }
+        }
+        return batch && _errors > 0 ? 1 : 0;
+    }
+
+    // Console.In can block synchronously on an idle Windows pipe even for ReadAsync.
+    private static async Task<bool> ReadNext(IEnumerator<string?> lines, CancellationToken shutdown)
+    {
+        try { return await Task.Run(lines.MoveNext, shutdown).WaitAsync(shutdown).ConfigureAwait(false); }
+        catch (OperationCanceledException) when (shutdown.IsCancellationRequested) { return false; }
+    }
+
+    private async Task Execute(Request request, Operation operation, CancellationTokenSource source, bool batch)
+    {
+        bool acquired = false;
+        try
+        {
+            if (operation.ReadsRaster)
+            {
+                await session.Reader.WaitAsync(source.Token).ConfigureAwait(false);
+                acquired = true;
+            }
+            source.Token.ThrowIfCancellationRequested();
+            object result = await operation.Handle(session, request.Params, source.Token).ConfigureAwait(false);
+            if (batch && result is JobRecord job && job.Process == request.Method)
+                _submitted.Add((job.ProjectId, job.Id));
+            if (result is JobRecord { Status: JobStatus.Failed or JobStatus.Dismissed })
+                Interlocked.Increment(ref _errors);
+            Write(new { version = Operations.Version, request.Id, request.Method, ok = true, result });
+        }
+        catch (Exception ex)
+        {
+            var failure = Failure.From(ex);
+            if (failure.Code == "internal_error")
+                Console.Error.WriteLine($"[{request.Id}] {request.Method}: {ex.GetType().Name}");
+            Error(request, failure);
+        }
+        finally
+        {
+            if (acquired) session.Reader.Release();
+            session.Pending.TryRemove(request.Id, out _);
+            source.Dispose();
+        }
+    }
+
+    private void Error(Request? request, Failure error)
+    {
+        Interlocked.Increment(ref _errors);
+        Write(new { version = Operations.Version, id = request?.Id, method = request?.Method, ok = false, error });
+    }
+
+    private void Write<T>(T message)
+    {
+        string json = JsonSerializer.Serialize(message, StudioJson.Options);
+        lock (_outputLock)
+        {
+            output.WriteLine(json);
+            output.Flush();
+        }
+    }
+
+    // Discard an oversized record through the next LF, then accept the next complete request.
+    private static IEnumerable<string?> Lines(TextReader input)
+    {
+        var buffer = new System.Text.StringBuilder();
+        int ch;
+        while ((ch = input.Read()) >= 0)
+        {
+            if (ch == '\n')
+            {
+                if (buffer.Length != 0 && buffer[^1] == '\r') buffer.Length--;
+                yield return buffer.Length > MaxLineLength ? null : buffer.ToString();
+                buffer.Clear();
+            }
+            // Keep a possible CRLF terminator plus one character to detect overflow.
+            else if (buffer.Length < MaxLineLength + 2) buffer.Append((char)ch);
+        }
+        if (buffer.Length != 0) yield return buffer.Length > MaxLineLength ? null : buffer.ToString();
+    }
+}

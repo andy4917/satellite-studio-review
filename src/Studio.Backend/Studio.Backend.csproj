@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Studio.Science/Studio.Science.csproj" />
+    <ProjectReference Include="../Studio.MintPy/Studio.MintPy.csproj" />
+    <ProjectReference Include="../Studio.Catalog/Studio.Catalog.csproj" />
+    <ProjectReference Include="../Studio.Gis/Studio.Gis.csproj" />
+    <ProjectReference Include="../Studio.Survey/Studio.Survey.csproj" />
+    <ProjectReference Include="../Studio.Regions/Studio.Regions.csproj" />
+    <ProjectReference Include="../Studio.Slope/Studio.Slope.csproj" />
+  </ItemGroup>
+</Project>

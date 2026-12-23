@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Studio.Gis/Studio.Gis.csproj" />
+  </ItemGroup>
+</Project>

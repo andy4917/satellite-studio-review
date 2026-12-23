@@ -1,0 +1,166 @@
+import Lean
+
+/- Post-filter integer metres. NA covers values already excluded by a raster mask.
+   Connectivity also applies at the public sample boundary, even without an offset. -/
+namespace Desk
+
+inductive Link where
+  | Unknown | Connected | Missing | Disconnected | NotApplicable
+  deriving Repr, DecidableEq
+
+def read (link : Link) (v : Option Int) :=
+  match link with | .Missing | .Disconnected => none | _ => v
+def offset (on : Bool) (a b : Option Int) :=
+  if on then a.bind fun x => b.map (x - ·) else a
+def adjust (point date : Bool) (x p y r : Option Int) :=
+  offset date (offset point x p) (offset point y r)
+def cell (s t : Link) (point date : Bool) (x p y r : Option Int) :=
+  adjust point date (read s x) (read t p) (read s y) (read t r)
+
+def Available (n : Link) (v : Option Int) := n ≠ .Missing ∧ n ≠ .Disconnected ∧ v.isSome = true
+def Domain : Prop := ∀ s t b d x p y r,
+  (cell s t b d x p y r).isSome = true ↔
+    (Available s x ∧ (b = true → Available t p)) ∧ (d = true → Available s y ∧ (b = true → Available t r))
+theorem support : Domain := by
+  have present (n v) : (read n v).isSome = true ↔ Available n v := by cases n <;> simp [Available, read]
+  have use (b u v) : (offset b u v).isSome = true ↔ u.isSome = true ∧ (b = true → v.isSome = true) := by
+    cases b <;> cases u <;> cases v <;> simp [offset]
+  simp only [Domain, cell, adjust, use, present, iff_self, implies_true]
+
+-- A successful adjustment uses no default for a required observation (Domain).
+def Amount : Prop :=
+  (∀ n x, n ≠ .Missing → n ≠ .Disconnected → read n x = x) ∧
+  ∀ b d x p y r z, adjust b d x p y r = some z →
+  z = x.getD 0 - (if b then p.getD 0 else 0) - (if d then y.getD 0 - (if b then r.getD 0 else 0) else 0)
+theorem subtraction : Amount := by
+  constructor
+  · intro n x; cases n <;> simp [read]
+  intro b d x p y r z
+  cases b <;> cases d <;> cases x <;> cases p <;> cases y <;> cases r <;> simp [adjust, offset, eq_comm]
+
+inductive Source where | Current | Changed | Unavailable deriving Repr, DecidableEq
+inductive Review where
+  | Ready | NeedsReview | NoObservations | EarlierSettings | SourceChanged | SourceUnavailable
+  deriving Repr, DecidableEq
+
+def review (observed caution : Bool) (source : Source) (same : Bool) : Review :=
+  match source, same, observed, caution with
+  | .Unavailable, _, _, _ => .SourceUnavailable
+  | .Changed, _, _, _ => .SourceChanged
+  | _, false, _, _ => .EarlierSettings
+  | _, _, false, _ => .NoObservations
+  | _, _, _, true => .NeedsReview
+  | _, _, _, _ => .Ready
+def accepts (a : Review) := a == .Ready || a == .NeedsReview
+
+def Approval : Prop := ∀ o w s m, let a := review o w s m
+  (accepts a = true ↔ s = .Current ∧ m ∧ o) ∧
+  (accepts a = true → a = if w then .NeedsReview else .Ready) ∧
+  (a = .NoObservations ↔ s = .Current ∧ m ∧ ¬o) ∧ (a = .EarlierSettings ↔ s = .Current ∧ ¬m) ∧
+  (a = .SourceChanged ↔ s = .Changed) ∧ (a = .SourceUnavailable ↔ s = .Unavailable)
+theorem admission : Approval := by
+  intro o w s m
+  cases s <;> cases m <;> cases o <;> cases w <;> decide
+
+inductive Fault where | none | cancelled | error deriving Repr, DecidableEq
+inductive EndState where | Successful | Dismissed | Failed deriving Repr, DecidableEq
+
+def finish (stop : Bool) (fault : Fault) (outputs : Bool) : EndState :=
+  match fault, stop, outputs with
+  | .error, _, _ => .Failed
+  | _, true, _ => .Dismissed
+  | .none, _, true => .Successful
+  | _, _, _ => .Failed
+def publishes (a : EndState) := a == .Successful
+
+def Publication : Prop := ∀ c f h, let a := finish c f h
+  (publishes a = true ↔ a = .Successful) ∧ (a = .Successful ↔ ¬c ∧ f = .none ∧ h) ∧
+  (a = .Dismissed ↔ c ∧ f ≠ .error) ∧ (f = .error → a = .Failed)
+theorem release : Publication := by
+  intro c f h
+  cases c <;> cases f <;> cases h <;> decide
+
+-- The end of a block is a cut in a half-open interval of addressable cells.
+def extent (a left cap align : Nat) : Nat :=
+  if left ≤ cap then left else
+  let cut := a + cap - (a + cap) % align
+  if a < cut then cut - a else cap
+
+def Progress : Prop := ∀ a left cap align : Nat,
+  0 < left → 0 < cap → 0 < align → a + left ≤ 2147483647 →
+  let n := extent a left cap align
+  0 < n ∧ n ≤ cap ∧ n ≤ left ∧ (n = left ↔ left ≤ cap) ∧
+  a + n ≤ 2147483647 ∧ left - n < left ∧ a + n + (left - n) = a + left
+theorem advance : Progress := by
+  intro a left cap align h c _ bounded
+  dsimp only [extent]
+  split <;> first | omega | split <;> omega
+
+end Desk
+
+-- Compare the kernel declaration against the named proposition. Inspect every local
+-- dependency in its type and proof, and the axioms of the full transitive closure.
+open Lean Desk in
+elab "reviewLaws" : term => do
+  let env ← getEnv
+  let mut findings := #[]
+  let required := [
+    (``support, ``Domain, [``cell, ``Desk.read, ``adjust, ``offset, ``Available]),
+    (``subtraction, ``Amount, [``Desk.read, ``adjust, ``offset]),
+    (``admission, ``Approval, [``review, ``accepts]),
+    (``release, ``Publication, [``finish, ``publishes]),
+    (``advance, ``Progress, [``extent])]
+  for (proof, law, core) in required do
+    let some (.thmInfo info) := env.checked.get.find? proof | throwError "missing proof {proof}"
+    unless info.type == mkConst law do throwError "expected {proof} to prove {law}"
+    let audit := (((CollectAxioms.collect proof).run env).run {}).2
+    unless core.all audit.visited.contains do throwError "incomplete dependencies for {proof}"
+    for n in audit.visited.toList.filter (fun n => (env.getModuleIdxFor? n).isNone) do
+      let some decl := env.checked.get.find? n | throwError "missing declaration {n}"
+      if decl.isUnsafe || (Compiler.getImplementedBy? env n).isSome || isExtern env n then
+        throwError "non-kernel replacement for {n}"
+    unless audit.axioms.all #[``Quot.sound, ``Classical.choice, ``propext].contains do
+      throwError "unapproved assumptions for {proof}: {audit.axioms}"
+    findings := findings.push s!"{proof} proves {law} using {core} with axioms {audit.axioms}"
+  return mkStrLit (String.intercalate "\n" findings.toList)
+
+open Desk
+private def tag [Repr α] (value : α) := ((reprStr value).splitOn ".").getLast!
+private def digit (b : Bool) := if b then "1" else "0"
+private def number (x : Option Int) := (x.map toString).getD "NA"
+private def emit (fields : List String) := IO.println (String.intercalate "\t" fields)
+
+private def walk (start size limit edge : Nat) : IO Unit := do
+  let mut a := start
+  let mut seed := 1219827
+  for _ in [:size] do
+    if a == start + size then break
+    seed := (seed * 48271) % 2147483647
+    let cap := if limit == 0 then seed % 31 + 1 else limit
+    let align := if edge == 0 then seed / 31 % 37 + 1 else edge
+    let left := start + size - a
+    let n := extent a left cap align
+    emit ("tile" :: [a, left, cap, align, n, a + n, left - n].map toString)
+    a := a + n
+
+def main : IO Unit := do
+  IO.eprintln reviewLaws
+  let flags := [false, true]
+  let links : List Link := [.Unknown, .Connected, .Missing, .Disconnected, .NotApplicable]
+  let values : List (Option Int) := [none, some (-1), some 0, some 2]
+  let pairs := values.flatMap fun x => values.map fun p => (x, p)
+  for s in links do for t in links do
+    for b in flags do for d in flags do
+      let head := ["cell", tag s, tag t, digit b, digit d]
+      for (x, p) in pairs do for (y, r) in pairs do
+        emit (head ++ [x, p, y, r, cell s t b d x p y r].map number)
+  for o in flags do for w in flags do
+    for s in [Source.Current, .Changed, .Unavailable] do for m in flags do
+      let a := review o w s m
+      emit ["study", digit o, digit w, tag s, digit m, tag a, digit (accepts a)]
+  for c in flags do for f in [Fault.none, .cancelled, .error] do for h in flags do
+    let a := finish c f h
+    emit ["finish", digit c, tag f, digit h, tag a, digit (publishes a)]
+  for size in [1:7] do for start in [0, 3, 2147483647 - size] do
+    for cap in [1:5] do for align in [1:5] do walk start size cap align
+  walk (2147483647 - 65536) 65536 0 0

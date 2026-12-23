@@ -1,104 +1,133 @@
-# Satellite Studio
+# Ground Motion Desk
 
-Windows용 위성 지반변위 분석 도구입니다. ASF에서 관측 자료를 찾고, MintPy로 시계열을 계산하고, 현장 침하판과 위성 격자의 변화를 대조합니다.
+Windows x64에서 위성 레이더로 관측한 지표 변화를 확인하고 현장 계측과 대조하는 로컬 분석 도구입니다. **한 지점의 움직임을 어떤 방향과 기준으로 계산했는지, 몇 건의 관측으로 설명할 수 있는지** 함께 기록합니다.
 
-**2026.12.12 · 개발 보존본 11.0.0**  
-[전체 버전 기록](CHANGELOG.md) · [V11 소스](SatelliteStudioV11/) · [실행 및 빌드 안내](SatelliteStudioV11/README.md) · [검증 결과와 한계](docs/releases/SatelliteStudio-v11-QA.md) · [원본 ZIP](resources/SatelliteStudio-v11.0.0-Full-Resources.zip)
+[처음 사용하기](#처음-사용하기) · [실제 자료 분석](#실제-자료-분석) · [사용 절차를 정한 근거](docs/WORKFLOWS.md) · [API](docs/FRONTEND_INTENT.md) · [구조와 검증](docs/ENGINEERING.md)
 
-## V11의 주요 변경
+이번 버전은 명령줄, 계산 엔진, 프로젝트 저장소와 화면 연결 규격을 제공합니다. 그래픽 화면은 아직 없습니다. 기존 Satellite Studio의 실행 파일이나 설치 경로를 사용하지 않습니다.
 
-- 관측망이 끊겨 값을 구할 수 없는 칸과 실제 변위가 0인 칸을 구분합니다.
-- 현장·위성 자료를 함께 회귀 분석할 때 두 자료가 공유하는 관측일만 사용합니다.
-- 입력 검사와 설정을 나란히 표시하고 기울기 분석, 저장 후 종료, 폴더 선택과 한국어·영어·일본어 전환을 보완했습니다.
+## 처음 사용하기
 
-12월 12일 설치본 시험에서 15회 실행에 걸쳐 반복 포함 180개 항목을 확인했습니다. 실측과 위성 자료 805쌍은 기존 입력의 대응을 다시 확인한 수치입니다. NISAR 실자료 전 과정은 검증이 남아 있습니다.
+Windows 배포 ZIP을 로컬 폴더에 모두 풀고 `GroundMotionDesk.exe`가 있는 폴더에서 PowerShell을 엽니다. 소스만 있다면 [빌드 절차](#소스에서-빌드하기)를 먼저 진행하세요.
 
-## 소스와 버전 구분
+**설치가 정상인지 확인할 때는 이 한 줄만 실행하세요.**
 
-`SatelliteStudioV11/launcher.py`가 V11의 시작점입니다. 내부의 `satellite_studio_v4` 모듈 이름은 호환성을 위해 유지했습니다. 루트의 `SatelliteStudioV4/`는 앞서 보관한 별도 버전입니다. V9의 일반인 모드 실험과 채팅 연동 버전은 서로 다른 개발 경로입니다.
+~~~powershell
+.\GroundMotionDesk.exe check
+~~~
 
-원본 ZIP의 SHA-256은 `f6f12ccc75bc67c72d89556446b5bdb9aee2cd87d8350b7ce6bacee449c8c1ad`입니다. 설치 프로그램과 분석 현장의 원시 관측 파일은 이번 커밋에 포함하지 않았습니다. 외부 배포 전 제3자 라이선스와 이미지의 사용 조건을 확인하세요.
+새 임시 자료로 계산과 파일 보호를 검사합니다. 완료하면 임시 자료를 정리하며 사용자 작업 폴더는 건드리지 않습니다. `PASS`와 종료 코드 0이면 다섯 단계가 통과한 것입니다. 실패하면 단계와 원인이 표시됩니다. 네트워크, Python, 별도 시험 도구는 필요하지 않습니다.
 
----
+**결과를 직접 살펴보려면** 다음 명령으로 예제를 만드세요.
 
-## 보존 문서 · 2026년 10월
+~~~powershell
+.\GroundMotionDesk.exe demo .\첫검토
+~~~
 
-### Satellite Studio V4
+이 한 줄로 합성 자료를 등록하고 지도를 만듭니다. 세션을 닫고 저장된 프로젝트를 다시 열어 현장 대조 결과와 지도 ZIP까지 확인합니다. Python, 로그인, 인터넷 연결이 필요하지 않습니다. 폴더를 생략하면 사용자별 로컬 예제 폴더를 새로 만들고 경로를 출력합니다.
 
-**위성 자료 검색부터 InSAR 해석, 공간분석, 결과 탐색까지 하나의 연구 작업 공간에서.**
-
-![V4](https://img.shields.io/badge/Release-V4-16324F) ![Internal version](https://img.shields.io/badge/Source-4.0.6-007F86) ![Platform](https://img.shields.io/badge/Platform-Windows_x64-4567A9) ![Python](https://img.shields.io/badge/App-Python_3.12-3776AB)
-
-[English](docs/README.en.md) · [日本語](docs/README.ja.md) · [빠른 시작](docs/QUICKSTART.md) · [V4 업데이트](docs/RELEASE-v4.md) · [리소스 다운로드](resources/SatelliteStudio-v4.0-Full-Resources.zip)
-
-> **2026-10-12 · V4 리소스 코드 업데이트**  
-> OneDrive 바탕화면의 V4 리소스 패키지를 비공개 저장소에 반영했습니다. 배포 파일명은 `v4.0`, 포함된 시작 화면과 설치 설정의 내부 버전은 `4.0.6`입니다. 이 저장소에는 편집 가능한 코드·리소스·빌드 설정·문서를 제공합니다.
-
-## V4에서 달라진 작업 흐름
-
-```text
-자료검색 → 데이터 인풋 → 검사 · MintPy 검증 → 해석
-                                            ↓
-최근 작업물 ← 저장된 해석 결과 ← 결과보기 · 2D / 3D / 시계열
-                                            ↓
-                     공간분석 · 구역 팔레트 / SKATER / 침하판 / Moran
-```
-
-| 작업 | V4에 포함된 기능 |
+| 확인할 것 | 예제에서 나오는 값 |
 |---|---|
-| 자료와 입력 | ASF·ASTER 자료검색, 통합 InSAR 입력, NISAR 입력·검사 관련 코드 |
-| 분석과 지형 | 별도 MintPy 엔진 연결·검수, ASC/DESC 정렬과 East/Up 결합, ASTER 지형 통합 |
-| 공간분석 | 구역 팔레트, SKATER 군집, 가변 반경 침하판 배치·피복, Moran 공간통계 |
-| 결과 탐색 | 2D 지도, DEM 기반 3D 지형, 지점·그룹 시계열, 영역 통계, 집중 보기 |
-| 내보내기 | PNG·CSV·GeoTIFF, Google Earth용 범위 KML/KMZ, 침하판 시계열 비교 |
-| 사용성 | 한국어·영어 전환, 결과 도구창, 최근 작업물과 프로젝트 관리, 종료·취소 처리 |
+| 관측 범위 | 총 8칸 중 유효 4칸, 판단할 수 없는 곳 4칸 |
+| 0행 3열의 시선 방향 변위 | 36일간 −30 mm, 위성에서 멀어지는 방향 |
+| 같은 지점의 선형 추세 | 연간 환산 −304.375 mm/년 |
+| 침하판 대조 | 공통 실측일 3개, RMSE 약 1.291 mm |
 
-## 소스를 지도처럼 살펴보기
+**이 값은 합성 자료의 기대값입니다.** 단일 방향 관측만으로 실제 수직 침하를 판단할 수 없습니다. 예제의 현장 비교에만 입사각 60°와 수평 이동 0을 가정했습니다.
 
-![V4 Source Atlas](SatelliteStudioV4/docs/visual-source-atlas-overview.png)
+- `첫검토\결과 안내.txt`에서 계산 기준과 한계를 확인합니다. `example-receipt.json`에는 작업 번호와 ZIP 지문이 있습니다.
+- `review`는 저장한 지도를 다시 열고 원본까지 대조합니다. `verify`는 받은 ZIP 안의 파일 목록, 크기, 내용을 압축 해제 없이 검사합니다.
 
-![소스 탐색 상세](SatelliteStudioV4/docs/visual-source-atlas-code.png)
+~~~powershell
+.\GroundMotionDesk.exe review .\첫검토
+$r = Get-Content -LiteralPath .\첫검토\example-receipt.json -Raw -Encoding utf8 | ConvertFrom-Json
+.\GroundMotionDesk.exe verify (Join-Path .\첫검토 $r.archive)
+~~~
 
-리소스 패키지에 포함된 소스 탐색 화면입니다. `build_visual.py`로 독립 HTML 소스 탐색기를 만들 수 있습니다. 정적 코드 연결을 탐색하는 화면이며 실행형 노드 파이프라인이나 전체 런타임 추적을 의미하지 않습니다.
+[예제 안내](examples/README.md)에서 조건을 바꿨을 때 해석이 어떻게 달라지는지 확인할 수 있습니다.
 
-## 편집 가능한 리소스 코드
+## 실제 자료 분석
 
-```text
-SatelliteStudioV4/
-├── launcher.py            앱 시작점
-├── satellite_studio_v4/   앱 · 입력 · 해석 · 공간분석 · 결과보기
-├── engine_bridge/         외부 엔진 연결
-├── assets/                화면 리소스와 출처 정보
-├── docs/                  가이드 · 릴리스 기록 · 검토 자료
-├── requirements-build.txt 빌드 환경 패키지 목록
-└── Source-Manifest.json   원본 파일별 SHA-256
-resources/
-└── SatelliteStudio-v4.0-Full-Resources.zip
-```
+분석할 자료는 좌표계, 격자 간격, 변위 단위, 관측일을 가진 지오코딩된 시계열 HDF5입니다. 원본을 수정하지 않습니다. 고유한 새 작업 폴더를 사용하세요. 아래 입력은 방금 만든 예제의 복사본이므로 그대로 연습할 수 있습니다.
 
-원본 패키지의 **응용 Python 코드 177개 / 전체 Python 파일 184개**를 보존했습니다. 앱 보호용 `.pyd` 파일은 포함되지 않으며, 외부 라이브러리의 네이티브 확장은 별도입니다. EXE 및 설치 프로그램은 이번 코드 업로드에 포함하지 않았습니다.
+~~~powershell
+.\GroundMotionDesk.exe plan .\첫검토\자료\timeseries.h5 .\현장검토 velocity --point 0,3
+~~~
 
-## 시작하기
+출력의 기간, 기준일, 기준점, 양수 방향, 사용 가능한 관측을 확인합니다. 계속하려면 같은 폴더를 지정합니다.
 
-Windows에서 앱은 **Python 3.12**, MintPy 엔진은 별도 **Python 3.11** 환경을 사용합니다.
+~~~powershell
+.\GroundMotionDesk.exe run .\현장검토
+.\GroundMotionDesk.exe review .\현장검토
+.\GroundMotionDesk.exe export .\현장검토
+~~~
 
-```powershell
-cd SatelliteStudioV4
-python -m pip install -r requirements-build.txt
-python launcher.py
-```
+`plan`은 계산 가능 여부를 실제 자료로 확인합니다. `run`은 그 조건과 원본이 여전히 같은지 대조하고 결과를 저장합니다. 새 기준이나 다른 기간을 적용하려면 별도 작업 폴더에 새 계획을 만드세요. 처리 중에는 Ctrl+C로 중지할 수 있습니다. 취소나 실패 원인을 해결한 뒤 아래 방법으로 재시도할 수 있습니다.
 
-환경별 GIS/Qt 의존성이 필요합니다. 엔진 및 도움말에서 외부 MintPy 환경을 연결하고 검수한 뒤 해석하세요. [빠른 시작](docs/QUICKSTART.md)과 [원본 가이드](SatelliteStudioV4/Guide-v4.html)를 함께 참고할 수 있습니다. 원본 가이드의 6개 목차 설명은 이전 기록이며, 후속 릴리스 문서는 7개 목차를 기준으로 합니다.
+- 지도 파일이 손상되거나 사라졌을 때는 `run <폴더> --retry`, 공유 ZIP을 옮겼거나 손상됐을 때는 `export <폴더> --retry`를 사용합니다. 이전 기록과 남아 있는 파일은 그대로 보존합니다.
+- 정상 결과에는 같은 명령을 `--retry` 없이 사용합니다. 파일이 잠겼다면 사용 중인 프로그램에서 닫고 다시 시도합니다. 원본이 변경된 경우에는 먼저 새 조건을 검토해야 합니다.
 
-## 결과를 읽을 때
+| 선택 | 의미 |
+|---|---|
+| `change`, `velocity`, `epoch` | 두 관측일의 차이, 선형 회귀 속도, 한 관측일의 상대 변위 중 하나 |
+| `--start YYYY-MM-DD`, `--end YYYY-MM-DD` | 실제 관측일을 지정합니다. 생략하면 전체 기간을 사용하며 `epoch`는 마지막 날짜를 씁니다. |
+| `--point 행,열`, `--reference 행,열`, `--reference-date 날짜` | 살펴볼 지점, 상대 변위의 공간 기준점, 다시 0으로 맞출 기준일입니다. 기준점의 이동은 상대 속도에 영향을 줍니다. |
+| `--window 행,열,높이,너비` | 원본에서 일부 격자를 등록합니다. 행과 열은 0부터 셉니다. 지점과 변경한 기준점은 이 영역 안의 위치입니다. |
+| `--minimum 개수`, `--exclude 날짜,날짜` | 속도 계산용 최소 관측 수와 제외 날짜입니다. 두 점만 사용한 추세의 잔차는 신뢰성 지표가 될 수 없습니다. |
+| `--dataset 이름`, `--mask 파일`, `--coherence 파일 --threshold 값` | HDF5 자료 이름, 추가 사용 여부 마스크, 시간적 일관성과 0~1 사이의 기준값입니다. 일관성 파일과 기준값은 함께 지정합니다. |
 
-- 단일 궤도 LOS는 시선 방향 변위입니다. 수직 추정은 수평변위 0, ASC+DESC의 East/Up 결합은 N=0 가정을 사용합니다.
-- 지형 높이, 변위, 표시 배율은 서로 다른 값입니다. 재표본화한 격자 간격은 센서 해상도를 높이지 않습니다.
-- 해석 결과 파일은 보존되지만 팔레트·SKATER·침하판·Moran의 현재 편집 상태는 세션 메모리에 유지됩니다. 필요한 결과를 직접 내보내세요.
-- 포함된 과거 검증 문서는 당시 입력·범위·조건에 대한 기록입니다. 이번 업로드를 새로운 실측 정확도 검증으로 제시하지 않습니다.
+### 이미 계산된 속도 지도 확인
 
-## 업데이트 기록과 출처
+MintPy의 2차원 `velocity.h5`가 있다면 `plan`을 거치지 않고 읽습니다. 아래의 파일 경로와 선택 지점은 실제 자료에 맞춰 바꾸세요.
 
-[V4 업데이트](docs/RELEASE-v4.md) · [배포 및 무결성](docs/DISTRIBUTION.md) · [이전 Prototype 0.5.2 기록](docs/RELEASE-v0.5.2.md) · [초기 README](docs/archive/README-0.1.0.md)
+~~~powershell
+.\GroundMotionDesk.exe inspect-velocity .\geo_velocity.h5 --point 180,21
+~~~
 
-소스·리소스는 제공된 V4 ZIP에서 가져왔습니다. 원본 릴리스 문서와 타사 라이선스·출처 표기는 그대로 보존했습니다. 저장소의 비공개 설정은 코드 사용권을 새로 부여하는 라이선스가 아닙니다.
+단위는 mm/년으로 맞춥니다. `velocityStd`가 있으면 원본 표준편차를 함께 기록합니다. 좌표계 코드가 없으면 원본 격자 안의 위치만 다룹니다. 필터는 `--mask` 또는 `--coherence`와 `--threshold`로 직접 선택합니다. 격자가 다르면 원본에 임의로 맞추지 않습니다. [공개 자료로 검증한 절차](docs/REAL_DATA.md)를 참고하세요.
+
+### 현장 계측 대조
+
+아래 명령은 **합성 예제 전용**입니다. 현장 파일에서는 부호, 관측각과 수평 이동 가정을 먼저 확인하세요. CSV와 지원하는 XLSX·XLS 양식을 읽습니다. 보간값과 실측 여부가 불명확한 값은 기본적으로 제외합니다.
+
+~~~powershell
+.\GroundMotionDesk.exe compare .\현장검토 .\첫검토\자료\field.csv --positive down --incidence 60 --assume-zero-horizontal
+~~~
+
+- 계측의 양수가 하강이면 `--positive down`, 상승이면 `--positive up`입니다. 입력 부호가 파일과 충돌하면 중지합니다. 공통 실측일 수는 `--minimum`으로 설정합니다.
+- 단일 LOS에는 입사각과 수평 이동이 없다는 명시적 가정이 필요합니다. 근거가 없다면 수직량으로 환산하지 마세요. 이미 수직 성분인 자료에는 두 옵션을 사용하지 않습니다. 동서 성분은 침하 자료로 대조할 수 없습니다.
+- 변경한 공간 기준점과 같은 기준으로 정리한 현장 자료에만 `--same-reference`를 사용합니다. 측점별 첫 공통 관측일을 0으로 맞추고 해당 분석에서 제외한 날짜를 그대로 뺍니다.
+- `--coordinates 좌표.csv`로 측점 위치를 제공할 수 있습니다. 현장 대장의 행·열은 **원본 격자** 기준입니다. 위치가 다른 칸을 가리키면 중단합니다. [예제 CSV](examples/field.csv)를 참고하세요.
+
+### 산출물과 공유
+
+| 파일 | 의미 |
+|---|---|
+| `map.tif`, `map.csv` | 선택한 변위나 속도, 격자 좌표와 단위. 결측은 래스터에서 NaN, 표에서 빈 칸입니다. 유효한 0은 보존합니다. |
+| `map-samples.tif`, `map-fit-rmse.tif` | 칸별 사용 관측 수, 속도 계산의 직선 적합 잔차(mm). 후자는 속도 지도에만 있습니다. |
+| `study.json`, `README.ko.txt` | 검토한 조건, 기준, 관측 범위, 자료 지문과 해석상 주의점입니다. |
+| `comparison.csv`, `comparison.json`, `basis.json` | 현장 대조 명령의 시점별 차이, 측점 통계, 검토한 기준입니다. 지도 ZIP과 별도로 보관합니다. |
+
+공유할 때는 `export`가 알려준 ZIP을 사용하세요. 좌표와 관측값이 들어 있으니 공유 대상과 범위를 확인해야 합니다. 전체 작업 폴더에는 로컬 경로와 현장 기록이 남습니다. SHA-256 대조는 파일의 일치 여부만 확인합니다. 발행자 신원, 현장 정확도, 안전 등급은 판정하지 않습니다.
+
+## 소스에서 빌드하기
+
+[소스 저장소](https://github.com/andy4917/satellite-studio-review/tree/product/ground-motion-desk)의 `GroundMotionDesk.slnx`가 있는 폴더에서 실행합니다. Windows x64, PowerShell 7.2 이상, `global.json`에서 허용한 .NET 10 SDK가 필요합니다. 첫 복원에는 NuGet 패키지 접근이 필요합니다.
+
+~~~powershell
+dotnet restore GroundMotionDesk.slnx --locked-mode -m:1
+if ($LASTEXITCODE) { throw '패키지 복원 실패' }
+dotnet build GroundMotionDesk.slnx -c Release --no-restore -m:1
+if ($LASTEXITCODE) { throw '빌드 실패' }
+.\src\Studio.Host\bin\Release\net10.0\GroundMotionDesk.exe check
+~~~
+
+- `.\Build.ps1`은 독립 실행 ZIP을 만들고 다시 풀어 파일 지문과 API 규격을 대조한 뒤 해제본에서 같은 `check`를 한 번 실행합니다. 성공해야 최종 ZIP이 만들어집니다.
+- 별도 엔진과 수학 모델이 필요한 개발자 확인 절차는 [검증 방법](docs/ENGINEERING.md#검증-방법)에 있습니다.
+- [원본과의 비교 기준, 모듈 구성 및 검증 범위](docs/ENGINEERING.md)와 [구성 요소 고지](notices/README.md)를 확인하세요.
+
+## 화면과 다른 도구의 연결
+
+`--schema`는 [JSON Schema 2020-12](contracts/studio-v1.schema.json)를 출력합니다. `--workspace <폴더> --offline`으로 실행하면 로컬 프로세스의 표준 입출력에서 한 줄에 한 요청씩 처리합니다. `--batch`는 순서대로 처리한 뒤 제출한 작업까지 확인합니다. [호출과 오류 처리](docs/FRONTEND_INTENT.md)를 참고하세요. 신뢰하는 로컬 호출자를 전제로 하므로 공개 네트워크로 직접 전달하지 마세요.
+
+ASF 검색은 별도 선택입니다. 조회 영역과 기간이 ASF에 전달됩니다. 인증이 필요한 원자료를 다운로드하거나 유료 작업을 주문하지 않습니다. HyP3와 NISAR 처리는 선택한 로컬 엔진에서만 실행됩니다. `--engine <python.exe>`를 지정하고 `engine.probe`로 버전을 확인하세요. 작업 제한 시간은 `--engine-timeout-seconds`로 변경할 수 있습니다. Python은 창이 없는 백그라운드 프로세스로만 시작합니다. ZIP에는 Python이나 MintPy 실행 환경이 들어 있지 않습니다.

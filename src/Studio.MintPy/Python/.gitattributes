@@ -1,0 +1,3 @@
+# Preserve the imported helpers' original byte sequences, including mixed source line endings.
+*.py -text whitespace=cr-at-eol
+worker.py text eol=lf

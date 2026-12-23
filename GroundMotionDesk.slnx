@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Studio.Backend/Studio.Backend.csproj" />
+    <Project Path="src/Studio.Catalog/Studio.Catalog.csproj" />
+    <Project Path="src/Studio.Gis/Studio.Gis.csproj" />
+    <Project Path="src/Studio.Host/Studio.Host.csproj" />
+    <Project Path="src/Studio.MintPy/Studio.MintPy.csproj" />
+    <Project Path="src/Studio.Raster/Studio.Raster.csproj" />
+    <Project Path="src/Studio.Regions/Studio.Regions.csproj" />
+    <Project Path="src/Studio.Science/Studio.Science.csproj" />
+    <Project Path="src/Studio.Slope/Studio.Slope.csproj" />
+    <Project Path="src/Studio.Survey/Studio.Survey.csproj" />
+  </Folder>
+</Solution>

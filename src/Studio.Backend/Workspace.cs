@@ -1,0 +1,169 @@
+using Studio.Raster;
+
+namespace Studio.Backend;
+
+public sealed record DatasetInput(
+    string Path, RasterWindow? Window = null, string? MaskPath = null,
+    string? CoherencePath = null, double? CoherenceThreshold = null, string Dataset = "timeseries");
+
+public sealed record Dataset(
+    Guid Id, DateTimeOffset AddedUtc, DatasetInput Input, RasterGrid Grid, DateOnly[] Dates,
+    string Component, string PositiveDirection, string SourceUnit, RasterReference? Reference,
+    SourceFingerprint[] Sources);
+
+public sealed record Project(
+    int Schema, Guid Id, string Name, DateTimeOffset CreatedUtc, long Revision, Dataset[] Datasets);
+
+public sealed record ProjectSummary(Guid Id, string Name, DateTimeOffset CreatedUtc, long Revision, int DatasetCount);
+public sealed record ProjectIndex(ProjectSummary[] Projects, Guid[] Unreadable);
+
+/// <summary>One local host owns a workspace. Raw source files are never part of the writable store.</summary>
+public sealed class Workspace : IDisposable
+{
+    private readonly FileStream _lease;
+    private readonly Lock _writer = new();
+    private readonly string _projects;
+
+    public Workspace(string directory)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        string root = Path.GetFullPath(directory);
+        EnsureDirectory(root);
+        try
+        {
+            _lease = new FileStream(Path.Combine(root, ".studio.lock"), FileMode.OpenOrCreate,
+                FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException ex) when ((ex.HResult & 0xffff) is 32 or 33 or 11)
+        {
+            throw new DomainException("workspace_busy", "Another host owns this workspace.", true);
+        }
+        _projects = Path.Combine(root, "projects");
+        try { EnsureDirectory(_projects); }
+        catch { _lease.Dispose(); throw; }
+    }
+
+    public void Dispose() => _lease.Dispose();
+
+    public Project Create(Guid id, string name)
+    {
+        RequireId(id);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (name.Trim() != name || name.Length > 100 || name.Any(char.IsControl))
+            throw new ArgumentException("Use a project name of 1–100 characters without control or surrounding whitespace.");
+        lock (_writer)
+        {
+            string folder = ProjectDirectory(id);
+            if (File.Exists(Path.Combine(folder, "project.json")))
+            {
+                var existing = Open(id);
+                if (existing.Name == name) return existing;
+                throw new DomainException("id_conflict", "The project identifier already refers to a different project.");
+            }
+            if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any())
+                throw new DomainException("id_conflict", "The project directory is not empty.");
+            EnsureDirectory(folder);
+            var project = new Project(1, id, name, DateTimeOffset.UtcNow, 1, []);
+            StudioJson.Save(Path.Combine(folder, "project.json"), project, replace: false);
+            return project;
+        }
+    }
+
+    public Project Open(Guid id)
+    {
+        lock (_writer)
+        {
+            var project = StudioJson.Read<Project>(Path.Combine(ProjectDirectory(id), "project.json"));
+            if (project.Schema != 1 || project.Id != id || project.Revision < 1 ||
+                project.Datasets.Any(d => d is null || d.Id == Guid.Empty || d.Sources.Length == 0) ||
+                project.Datasets.Select(d => d.Id).Distinct().Count() != project.Datasets.Length)
+                throw new InvalidDataException("Unexpected project schema or identity.");
+            return project;
+        }
+    }
+
+    public ProjectIndex List()
+    {
+        List<ProjectSummary> summaries = [];
+        List<Guid> unreadable = [];
+        foreach (string dir in Directory.EnumerateDirectories(_projects))
+        {
+            if (!Guid.TryParseExact(Path.GetFileName(dir), "N", out var id) || id == Guid.Empty) continue;
+            try
+            {
+                var p = Open(id);
+                summaries.Add(new(id, p.Name, p.CreatedUtc, p.Revision, p.Datasets.Length));
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                unreadable.Add(id);
+            }
+        }
+        return new(summaries.OrderByDescending(p => p.CreatedUtc).ToArray(), unreadable.ToArray());
+    }
+
+    public Dataset Find(Guid projectId, Guid datasetId) =>
+        Open(projectId).Datasets.SingleOrDefault(d => d.Id == datasetId)
+        ?? throw new DomainException("not_found", "No such dataset in this project.");
+
+    public Project Register(Guid projectId, long expectedRevision, Dataset item)
+    {
+        RequireId(item.Id);
+        lock (_writer)
+        {
+            var project = Open(projectId);
+            var existing = project.Datasets.SingleOrDefault(d => d.Id == item.Id);
+            if (existing is not null)
+            {
+                if (existing.Input == item.Input && existing.Sources.SequenceEqual(item.Sources)) return project;
+                throw new DomainException("id_conflict", "Choose a new identifier for a different dataset or source version.");
+            }
+            if (project.Revision != expectedRevision)
+                throw new DomainException("revision_conflict", "Reopen the project before applying this change.", true);
+            var updated = project with { Revision = checked(project.Revision + 1), Datasets = [.. project.Datasets, item] };
+            StudioJson.Save(Path.Combine(ProjectDirectory(projectId), "project.json"), updated);
+            return updated;
+        }
+    }
+
+    internal string JobsDirectory(Guid projectId)
+    {
+        var root = Path.Combine(ProjectDirectory(projectId), "jobs");
+        CheckRedirect(root);
+        return root;
+    }
+
+    private string ProjectDirectory(Guid id)
+    {
+        RequireId(id);
+        CheckRedirect(_projects);
+        var folder = Path.Combine(_projects, id.ToString("N"));
+        CheckRedirect(folder);
+        return folder;
+    }
+
+    internal static void RequireId(Guid id)
+    {
+        if (id == Guid.Empty) throw new ArgumentException("A non-empty UUID is required.");
+    }
+
+    internal static void CheckRedirect(string path)
+    {
+        if ((Directory.Exists(path) || File.Exists(path)) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            throw new InvalidDataException("Workspace records cannot be redirected.");
+    }
+
+    internal static void RequireRegularFile(string path)
+    {
+        // File.Exists also returns false on access errors. Recovery must distinguish those from a missing file.
+        var attributes = File.GetAttributes(path);
+        if ((attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+            throw new InvalidDataException("Expected a regular workspace file.");
+    }
+
+    internal static void EnsureDirectory(string path)
+    {
+        Directory.CreateDirectory(path);
+        CheckRedirect(path);
+    }
+}

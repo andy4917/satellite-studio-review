@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="Python/Origins.props" />
+  <ItemGroup>
+    <Content Include="Python/worker.py;@(ImportedHelper)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="CheckImportedHelpers" BeforeTargets="PrepareForBuild">
+    <Error Condition="'@(ImportedHelper->Count())' != '12'" Text="Expected 12 imported science helpers." />
+    <GetFileHash Files="@(ImportedHelper)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_CheckedHelper" />
+    </GetFileHash>
+    <Error Condition="'%(_CheckedHelper.FileHash)' != '%(_CheckedHelper.Sha256)'"
+           Text="Science helper differs from its reviewed digest: %(_CheckedHelper.Identity)" />
+  </Target>
+</Project>

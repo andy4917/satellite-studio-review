@@ -1,0 +1,150 @@
+using System.Text.Json;
+using Studio.Backend;
+using Studio.Catalog;
+using Studio.Gis;
+using Studio.MintPy;
+using Studio.Raster;
+using Studio.Science;
+
+namespace Studio.Host;
+
+internal sealed record Empty;
+internal sealed record Capabilities(int Version, bool EngineConfigured, bool Offline, string[] Methods);
+internal sealed record CreateProject(Guid ProjectId, string Name);
+internal sealed record ProjectKey(Guid ProjectId);
+internal sealed record ProjectDetail(Project Project, JobRecord[] Jobs, UnreadableJob[] UnreadableJobs);
+internal sealed record FileInput(string Path);
+internal sealed record InspectRaster(string Path, string Dataset = "timeseries");
+internal sealed record RasterRead(string Path, RasterWindow Window);
+internal sealed record LocatePoint(Guid ProjectId, Guid DatasetId, double Longitude, double Latitude);
+internal sealed record Location(RasterCell? Cell);
+internal sealed record Pixel(Guid ProjectId, Guid DatasetId, int Row, int Column);
+internal sealed record WindowRequest(Guid ProjectId, Guid DatasetId, Period Period, RasterWindow Window);
+internal sealed record JobKey(Guid ProjectId, Guid JobId);
+internal sealed record Product(Artifact Artifact, string Path);
+internal sealed record Results(JobRecord Job, Product[] Products);
+internal sealed record StackInput(CatalogQuery Query, CatalogScene Reference);
+internal sealed record PlanInput(CatalogScene[] Scenes, PairCriteria Criteria);
+internal sealed record InspectNisar(string[] Files);
+internal sealed record CancelRequest(string RequestId);
+internal sealed record Cancellation(bool Requested);
+internal sealed record Operation(
+    Type Input, Type Output, bool ReadsRaster, Func<Session, JsonElement, CancellationToken, Task<object>> Handle);
+
+/// <summary>The host and the exported UI contract both enumerate these typed bindings.</summary>
+internal static class Operations
+{
+    public const int Version = 1;
+    public static readonly IReadOnlyDictionary<string, Operation> Methods = Register();
+
+    private static Dictionary<string, Operation> Register()
+    {
+        var methods = new Dictionary<string, Operation>(StringComparer.Ordinal);
+        void Async<T, U>(string name, Func<Session, T, CancellationToken, Task<U>> handler, bool reads = false)
+            where T : class where U : notnull
+        {
+            methods.Add(name, new(typeof(T), typeof(U), reads, async (session, parameters, token) =>
+            {
+                var value = parameters.Deserialize<T>(StudioJson.ReadOptions)
+                    ?? throw new JsonException("An object is required.");
+                return await handler(session, value, token).ConfigureAwait(false);
+            }));
+        }
+        void Sync<T, U>(string name, Func<Session, T, CancellationToken, U> handler, bool reads = false)
+            where T : class where U : notnull =>
+            Async<T, U>(name, (s, p, t) => Task.FromResult(handler(s, p, t)), reads);
+
+        Sync<Empty, Capabilities>("system.describe", (s, _, _) =>
+            new(Version, s.EngineConfigured, s.Offline, methods.Keys.Order(StringComparer.Ordinal).ToArray()));
+        Sync<Empty, ResourceLimits>("system.limits", (s, _, _) => ResourceLimits.Read(s));
+        Async<CancelRequest, Cancellation>("request.cancel", async (s, p, _) =>
+        {
+            if (!s.Pending.TryGetValue(p.RequestId, out var active)) return new(false);
+            try { await active.CancelAsync().ConfigureAwait(false); return new(true); }
+            catch (ObjectDisposedException) { return new(false); }
+        });
+        Sync<CreateProject, Project>("project.create", (s, p, _) => s.Workspace.Create(p.ProjectId, p.Name));
+        Sync<Empty, ProjectIndex>("project.list", (s, _, _) => s.Workspace.List());
+        Sync<ProjectKey, ProjectDetail>("project.open", (s, p, _) =>
+        {
+            var index = s.Jobs.List(p.ProjectId);
+            return new(s.Workspace.Open(p.ProjectId), index.Jobs, index.UnreadableJobs);
+        });
+        Sync<FileInput, LegacyInventory>("legacy.inspect", (_, p, _) => Datasets.InspectLegacy(p.Path));
+        Sync<InspectRaster, RasterInfo>("raster.inspect", (_, p, t) =>
+            MintPyReader.Inspect(LocalPaths.Absolute(p.Path), p.Dataset, t), reads: true);
+        Sync<VelocityInput, VelocityReport>("raster.velocity", (_, p, t) =>
+            VelocityReader.Read(p with
+            {
+                Path = LocalPaths.Absolute(p.Path),
+                MaskPath = p.MaskPath is null ? null : LocalPaths.Absolute(p.MaskPath),
+                CoherencePath = p.CoherencePath is null ? null : LocalPaths.Absolute(p.CoherencePath)
+            }, t), reads: true);
+        Sync<FileInput, GeoRasterInfo>("geotiff.inspect", (_, p, t) =>
+            GeoRaster.Inspect(LocalPaths.Absolute(p.Path), t), reads: true);
+        Sync<RasterRead, GeoRasterTile>("geotiff.window", (_, p, t) =>
+            GeoRaster.ReadWindow(LocalPaths.Absolute(p.Path), p.Window, t), reads: true);
+        Sync<LocatePoint, Location>("dataset.locate", (s, p, _) =>
+            new(GeoRaster.Locate(s.Workspace.Find(p.ProjectId, p.DatasetId).Grid, p.Longitude, p.Latitude)));
+        Sync<DatasetKey, Studio.Gis.GeoBounds>("dataset.bounds", (s, p, _) =>
+            GeoRaster.Bounds(s.Workspace.Find(p.ProjectId, p.DatasetId).Grid));
+        Sync<AttachDataset, Project>("dataset.attach", (s, p, t) => s.Datasets.Attach(p, t), reads: true);
+        Sync<DatasetKey, Dataset>("dataset.verify", (s, p, t) => s.Datasets.Verify(p, t), reads: true);
+        Sync<Pixel, PixelSeries>("dataset.sample", (s, p, t) =>
+            s.Datasets.Sample(new(p.ProjectId, p.DatasetId), p.Row, p.Column, t), reads: true);
+        Sync<ProfileRequest, PixelSeries[]>("dataset.profiles", (s, p, t) =>
+            s.Datasets.Profiles(p, t), reads: true);
+        Sync<StudyDraft, StudyPlan>("study.plan", (s, p, t) => s.Studies.Plan(p, t), reads: true);
+        Async<StudyRun, JobRecord>("study.run", (s, p, _) => s.Studies.StartAsync(p));
+        Async<StudyLookup, StudyReview>("study.review", (s, p, t) => s.Studies.ReviewAsync(p, t), reads: true);
+        Async<StudyExport, JobRecord>("study.export", (s, p, _) => s.Studies.StartAsync(p));
+        Async<StudyComparison, JobRecord>("study.compare", (s, p, _) => s.Studies.StartAsync(p));
+        Async<FileInput, Artifact[]>("study.verify", (_, p, t) =>
+            StudyArchive.VerifyAsync(LocalPaths.Absolute(p.Path), t), reads: true);
+        Sync<WindowRequest, MapPreview>("analysis.preview", (s, p, t) =>
+            s.Studies.Preview(new(p.ProjectId, p.DatasetId), p.Period, p.Window, t), reads: true);
+        Async<MapRequest, JobRecord>("analysis.map", (s, p, _) => s.Studies.StartAsync(p));
+        Async<RegionRequest, JobRecord>("analysis.regions", (s, p, _) => s.Studies.StartAsync(p));
+        Async<PlateRequest, JobRecord>("analysis.plates", (s, p, _) => s.Studies.StartAsync(p));
+        Async<SlopeRequest, JobRecord>("analysis.slope", (s, p, _) => s.Studies.StartAsync(p));
+        Async<CompareRequest, JobRecord>("analysis.compare", (s, p, _) => s.Studies.StartAsync(p));
+        Async<DecomposeRequest, JobRecord>("analysis.decompose", (s, p, _) => s.Studies.StartAsync(p));
+        Sync<SurveyFile, SurveyInspection>("survey.inspect", (_, p, t) => Studies.InspectSurvey(p, t), reads: true);
+        Async<SurveyComparison, JobRecord>("survey.compare", (s, p, _) => s.Studies.StartAsync(p));
+
+        Async<CatalogQuery, CatalogResult>("catalog.search", (s, p, t) => s.Catalog().SearchAsync(p, t));
+        Async<StackInput, CatalogResult>("catalog.stack", (s, p, t) => s.Catalog().StackAsync(p.Query, p.Reference, t));
+        Sync<PlanInput, PairPlan>("catalog.plan", (_, p, t) => PairPlanner.Plan(p.Scenes, p.Criteria, t));
+        Async<Empty, EngineInfo>("engine.probe", (s, _, t) => s.Engines.RequireEngine().ProbeAsync(cancellationToken: t), reads: true);
+        Async<FileInput, HyP3Inspection>("engine.hyp3.inspect", (s, p, t) =>
+            s.Engines.RequireEngine().InspectHyP3Async(p.Path, cancellationToken: t), reads: true);
+        Async<InspectNisar, NisarInspection>("engine.nisar.inspect", (s, p, t) =>
+            s.Engines.RequireEngine().InspectNisarAsync(p.Files, cancellationToken: t), reads: true);
+        Async<FileInput, DemInspection>("engine.dem.inspect", (_, p, t) =>
+            EngineRuns.InspectDemAsync(p.Path, t), reads: true);
+        Async<HyP3Run, JobRecord>("engine.hyp3.run", (s, p, _) => s.Engines.StartAsync(p));
+        Async<GunwRun, JobRecord>("engine.gunw.run", (s, p, _) => s.Engines.StartAsync(p));
+        Async<Sme2Run, JobRecord>("engine.sme2.run", (s, p, _) => s.Engines.StartAsync(p));
+
+        Sync<ProjectKey, JobIndex>("job.list", (s, p, _) => s.Jobs.List(p.ProjectId));
+        Sync<JobKey, JobRecord>("job.status", (s, p, _) => s.Jobs.Get(p.ProjectId, p.JobId));
+        Sync<JobKey, JobRecord>("job.dismiss", (s, p, _) => s.Jobs.Dismiss(p.ProjectId, p.JobId));
+        Async<JobKey, JobRecord>("job.wait", (s, p, t) => s.Jobs.WaitAsync(p.ProjectId, p.JobId, t));
+        Async<JobKey, Results>("job.results", async (s, p, t) =>
+        {
+            var record = await s.Jobs.ResultsAsync(p.ProjectId, p.JobId, t);
+            return new(record, record.Outputs.Select(o => new Product(o, s.Jobs.OutputPath(record, o.Name))).ToArray());
+        });
+        void Report<T>(string method, string name) where T : class =>
+            Async<JobKey, T>(method, (s, p, t) =>
+                s.Jobs.ReadReportAsync<T>(p.ProjectId, p.JobId, name, t));
+        Report<AnalysisReport>("result.analysis", "summary.json");
+        Report<FieldReport>("result.comparison", "comparison.json");
+        Report<ComparisonBasis>("study.basis", "basis.json");
+        Report<RegionReport>("result.regions", "regions.json");
+        Report<PlateReport>("result.plates", "plates.json");
+        Report<SlopeReport>("result.slope", "slope.json");
+        Report<EngineReport>("result.engine", "engine.json");
+        return methods;
+    }
+}

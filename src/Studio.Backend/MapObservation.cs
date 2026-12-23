@@ -1,0 +1,68 @@
+using Studio.Raster;
+using Studio.Science;
+
+namespace Studio.Backend;
+
+public sealed partial class Studies
+{
+    private sealed record Observation(MapSummary? Summary, double[] Values, int[] Samples, double[]? FitRmseMm,
+        NetworkStatus[] Network, PointReading? Focus, DateOnly[] Dates, DateOnly[] Gaps)
+    {
+        public MapLayer RequireMap() => new(Summary ?? throw new InvalidDataException(
+            "No cell has enough usable observations for the requested period."), Values, Samples, FitRmseMm);
+    }
+
+    private static Observation ObserveMap(Dataset input, Period period, StudyReference? basis, StudyPoint? focus,
+        CancellationToken token, Action<ProgressInfo>? progress = null)
+    {
+        token.ThrowIfCancellationRequested();
+        var grid = input.Grid;
+        var window = SourceWindow(input);
+        int? target = focus is null ? null : Index(focus);
+        if (basis is { Point: null, Date: null })
+            throw new ArgumentException("Specify a reference cell or date, or use the input reference.");
+        var dates = Displacement.IncludedDates(input.Dates, period);
+        if (basis?.Point is { } selected) Index(selected);
+        MapBuilder.CheckCapacity(grid, period.Measure);
+        progress?.Invoke(new("read", "Checking sources, reference and observation network.", 5));
+        var reference = basis?.Point is { } p ? Datasets.Read(input, new(p.Row, p.Column, 1, 1), token) : null;
+        var transform = new RelativeSeries(input.Dates, input.Component, reference, basis?.Date);
+        var gaps = transform.Gaps(basis?.Date is DateOnly date ? dates.Append(date).Distinct().Order().ToArray() : dates);
+        var fit = new MapBuilder(grid, window, input.Dates, period);
+        var network = new NetworkStatus[checked(grid.Height * grid.Width)];
+        int offset = 0;
+        PixelSeries? sample = null;
+        Datasets.Scan(input, raw =>
+        {
+            var block = transform.Apply(raw, token);
+            fit.Append(block, token);
+            block.Network.CopyTo(network, offset);
+            if (focus is not null && target is int index && index >= offset && index - offset < block.Network.Length)
+            {
+                int local = index - offset;
+                sample = Displacement.Sample(block, local / block.Grid.Width, local % block.Grid.Width)
+                    with
+                { Row = focus.Row, Column = focus.Column };
+            }
+            offset += block.Network.Length;
+            progress?.Invoke(new("fit", "Processing observation blocks.", 5 + (int)(65L * offset / network.Length)));
+        }, token);
+        var result = fit.Finish();
+        PointReading? reading = target is int i
+            ? new(sample ?? throw new InvalidDataException("Selected cell is missing from the scan."),
+                Finite(result.Values[i]), result.Samples[i], Finite(result.FitRmseMm?[i]))
+            : null;
+        return new(result.Summary, result.Values, result.Samples, result.FitRmseMm, network, reading, dates, gaps);
+
+        int Index(StudyPoint cell)
+        {
+            if ((uint)cell.Row >= grid.Height || (uint)cell.Column >= grid.Width)
+                throw new ArgumentOutOfRangeException(nameof(cell), "Choose a cell inside the attached grid.");
+            return checked(cell.Row * grid.Width + cell.Column);
+        }
+        static double? Finite(double? value) => value.HasValue && double.IsFinite(value.Value) ? value : null;
+    }
+
+    private static RasterWindow SourceWindow(Dataset input) =>
+        input.Input.Window ?? new RasterWindow(0, 0, input.Grid.Height, input.Grid.Width);
+}

@@ -1,0 +1,117 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using Studio.Backend;
+using Studio.MintPy;
+
+namespace Studio.Host;
+
+internal static class Program
+{
+    private const string Help = """
+        Ground Motion Desk  |  지표 변화 검토
+        GroundMotionDesk check
+        GroundMotionDesk demo [새 작업 폴더]
+        GroundMotionDesk inspect-velocity <속도.h5> [--point 행,열] [--mask 파일] [--coherence 파일 --threshold 값]
+        GroundMotionDesk plan <자료.h5> <새 작업 폴더> <change|velocity|epoch> [설정]
+          --point 행,열   --start YYYY-MM-DD   --end YYYY-MM-DD   --dataset timeseries
+          --window 행,열,높이,너비   --reference 행,열   --reference-date YYYY-MM-DD
+          --minimum 개수   --exclude 날짜,날짜   --mask 파일   --coherence 파일 --threshold 값
+        GroundMotionDesk run <작업 폴더> [--retry]
+        GroundMotionDesk review <작업 폴더>
+        GroundMotionDesk compare <작업 폴더> <계측.csv|xlsx|xls> --positive down|up
+          [--coordinates 파일.csv] [--incidence 각도 --assume-zero-horizontal] [--same-reference] [--minimum 개수]
+        GroundMotionDesk export <작업 폴더> [--retry]
+        GroundMotionDesk verify <공유.zip>
+
+        명령은 로컬에서 실행합니다. 행·열은 등록한 영역에서 0부터 셉니다.
+        시선 방향 변위만으로 수직 침하를 판단할 수 없습니다.
+        계측 대조에서 --same-reference는 변경한 기준점과 같은 기준임을 직접 확인했을 때만 사용하세요.
+
+        Local processing host (protocol 1)
+        GroundMotionDesk --workspace <directory> [--engine <python.exe> [--engine-timeout-seconds N]] [--offline] [--batch]
+        GroundMotionDesk --schema
+
+        Use UTF-8 JSON Lines on stdin and stdout. --batch runs requests in order.
+        --offline disables remote ASF metadata queries. An engine is optional for native analysis.
+        """;
+
+    public static async Task<int> Main(string[] args)
+    {
+        // A raw control character is invalid anywhere in JSON. Reject only the
+        // damaged line, even if the decoder already buffered the next request.
+        var input = (Encoding)new UTF8Encoding(false).Clone();
+        input.DecoderFallback = new DecoderReplacementFallback("\u0001");
+        Console.InputEncoding = input;
+        Console.OutputEncoding = new UTF8Encoding(false);
+        if (args is ["--schema"])
+        {
+            Console.WriteLine(Schema.Export());
+            return 0;
+        }
+        if (args is ["--help"] or ["-h"])
+        {
+            Console.WriteLine(Help);
+            return 0;
+        }
+        using var shutdown = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, e) => { e.Cancel = true; shutdown.Cancel(); };
+        if (args.Length != 0 && !args[0].StartsWith('-'))
+            return await RunLocal(args, shutdown.Token, Console.Out, Console.Error);
+        string? directory = null, python = null;
+        int? timeout = null;
+        bool batch = false, offline = false;
+        for (int i = 0; i < args.Length; i++)
+        {
+            bool hasValue = i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1]) && !args[i + 1].StartsWith('-');
+            switch (args[i])
+            {
+                case "--workspace" when hasValue && directory is null: directory = args[++i]; break;
+                case "--engine" when hasValue && python is null: python = args[++i]; break;
+                case "--engine-timeout-seconds" when hasValue && timeout is null:
+                    if (!int.TryParse(args[++i], NumberStyles.None, CultureInfo.InvariantCulture, out int seconds) ||
+                        seconds is < 1 or > MintPyEngine.MaxTimeoutSeconds)
+                    {
+                        Console.Error.WriteLine($"Use 1 through {MintPyEngine.MaxTimeoutSeconds} seconds.");
+                        return 2;
+                    }
+                    timeout = seconds;
+                    break;
+                case "--offline": offline = true; break;
+                case "--batch": batch = true; break;
+                default: Console.Error.WriteLine(Help); return 2;
+            }
+        }
+        if (string.IsNullOrWhiteSpace(directory) || (timeout.HasValue && python is null))
+        {
+            Console.Error.WriteLine(Help);
+            return 2;
+        }
+        try
+        {
+            await using var session = new Session(DeskOptions.PathOf(directory), python, offline, timeout);
+            var protocol = new Protocol(session, Console.Out);
+            return await protocol.Serve(Console.In, batch, shutdown.Token);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(JsonSerializer.Serialize(Failure.From(ex), StudioJson.Options));
+            return 1;
+        }
+    }
+
+    internal static async Task<int> RunLocal(string[] args, CancellationToken token, TextWriter output, TextWriter error)
+    {
+        try
+        {
+            return args is ["check"] ? await LocalCheck.Run(token) : await DeskCommands.Execute(args, token, output);
+        }
+        catch (OperationCanceledException) { error.WriteLine("작업을 취소했습니다."); return 130; }
+        catch (Exception ex)
+        {
+            var failure = Failure.From(ex);
+            error.WriteLine($"[{failure.Code}] {failure.Message}");
+            return ex is ArgumentException or FormatException ? 2 : 1;
+        }
+    }
+}

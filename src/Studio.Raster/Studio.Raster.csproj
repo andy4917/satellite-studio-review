@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="PureHDF" Version="2.2.0" />
+    <InternalsVisibleTo Include="Assurance" />
+  </ItemGroup>
+</Project>

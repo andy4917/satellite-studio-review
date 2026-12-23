@@ -1,0 +1,5 @@
+gauge_id,date,ground_mm,row,col,input_positive,is_actual
+P01,20240101,30,0,3,down,1
+P01,20240113,52,0,3,down,1
+P01,20240125,70,0,3,down,0
+P01,20240206,89,0,3,down,1

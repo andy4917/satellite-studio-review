@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "MaxRev.Gdal.Core": {
+        "type": "Direct",
+        "requested": "[3.13.4.708, )",
+        "resolved": "3.13.4.708",
+        "contentHash": "8vfRMXHJtZLWHnEHHHb9EYzlLnR+ypToq0lWmFiidQIfiYzsm0mbZDc/u8DUCO1P/I53NvRS/YPLLIWf5qckcg=="
+      },
+      "MaxRev.Gdal.WindowsRuntime.Minimal": {
+        "type": "Direct",
+        "requested": "[3.13.4.708, )",
+        "resolved": "3.13.4.708",
+        "contentHash": "etBCeGOQfI2hcX6oFuHhZi7qH8t84hJVIHvPzFwXCo7m6jFjEz0CYiGP9jSWEg0Xg/bKLOOdCd4kOK38UC39rg=="
+      },
+      "PureHDF": {
+        "type": "Transitive",
+        "resolved": "2.2.0",
+        "contentHash": "hevzHJfMNquPaUThPvr5tbBJruhQRgdyqh4V4QjochIGkqLnJGWpX/Va7/pvaUMRQMZOH+VIAv/9ENdo6TkpNQ=="
+      },
+      "studio.raster": {
+        "type": "Project",
+        "dependencies": {
+          "PureHDF": "[2.2.0, )"
+        }
+      }
+    },
+    "net10.0/win-x64": {
+      "MaxRev.Gdal.Core": {
+        "type": "Direct",
+        "requested": "[3.13.4.708, )",
+        "resolved": "3.13.4.708",
+        "contentHash": "8vfRMXHJtZLWHnEHHHb9EYzlLnR+ypToq0lWmFiidQIfiYzsm0mbZDc/u8DUCO1P/I53NvRS/YPLLIWf5qckcg=="
+      },
+      "MaxRev.Gdal.WindowsRuntime.Minimal": {
+        "type": "Direct",
+        "requested": "[3.13.4.708, )",
+        "resolved": "3.13.4.708",
+        "contentHash": "etBCeGOQfI2hcX6oFuHhZi7qH8t84hJVIHvPzFwXCo7m6jFjEz0CYiGP9jSWEg0Xg/bKLOOdCd4kOK38UC39rg=="
+      }
+    }
+  }
+}

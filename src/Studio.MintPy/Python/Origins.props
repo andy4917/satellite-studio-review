@@ -1,0 +1,33 @@
+<Project>
+  <!-- Origin paths are relative to SatelliteStudioV11/ in the original source tree.
+       These 12 files were copied byte for byte into the layout used by worker.py.
+       worker.py is the local adapter. It has its own revision history.
+       prep_nisar.py retains its MintPy attribution and the existing V11 modifications.
+       docs/MintPy-LICENSE.txt is preserved in notices/MintPy-LICENSE.txt. -->
+  <ItemGroup>
+    <ImportedHelper Include="Python/hyp3_compat.py" Origin="engine_bridge/hyp3_compat.py"
+                    Sha256="644A32D353184987C7D976D78D8A4870B5DFB6A88534C2AFF8FDDBFEAE9B1679" />
+    <ImportedHelper Include="Python/nisar_engine.py" Origin="docs/nisar_engine.py"
+                    Sha256="F3E5A85F018FB1AA7D0B2D3C9F6A45A070E9F9BF2B5D1E0894BF54BA18D277C8" />
+    <ImportedHelper Include="Python/prep_nisar.py" Origin="docs/prep_nisar.py"
+                    Sha256="987CDC9843C46E1EE826F0DF04D75AE882E5E89FDC377CBAE55E228CF4641B50" />
+    <ImportedHelper Include="Python/nisar_corrections.py" Origin="docs/nisar_corrections.py"
+                    Sha256="A9684CFE4AA74C8046E6EF3330475B3A170DAA61B171482EEF0CA23BD6B22296" />
+    <ImportedHelper Include="Python/studio_nisar/products.py" Origin="satellite_studio_v4/input/products.py"
+                    Sha256="60A28BF277EF9C8FA1CC7B6A7BD26299914133440D9954EFF08A964180CC892D" />
+    <ImportedHelper Include="Python/studio_nisar/analysis.py" Origin="satellite_studio_v4/input/analysis.py"
+                    Sha256="25823FB2FF10E6EFABE055A83F810A668182E48AE3407B9D2BD275177E3CFAC4" />
+    <ImportedHelper Include="Python/studio_check/__init__.py" Origin="satellite_studio_v4/core/input_check/__init__.py"
+                    Sha256="E1446AB29C818354C7662C86F5779FA9B4802CF6BB82D8F8698690CA1DE09897" />
+    <ImportedHelper Include="Python/studio_check/grids.py" Origin="satellite_studio_v4/core/input_check/grids.py"
+                    Sha256="C3C494F3A98EE2319CE8C9134ECECFFCCDAA5DA5E552CD1232DBDF259FAF029C" />
+    <ImportedHelper Include="Python/studio_check/identify.py" Origin="satellite_studio_v4/core/input_check/identify.py"
+                    Sha256="35805DC355C6052125F083EDA5B6470B1E297D4865EA654ED6E87591D06EBDF6" />
+    <ImportedHelper Include="Python/studio_check/models.py" Origin="satellite_studio_v4/core/input_check/models.py"
+                    Sha256="D415698B1AC45E4E12F67B765D1B1F77FFD13C48EEBBC720E0477C6D77A30177" />
+    <ImportedHelper Include="Python/studio_check/network.py" Origin="satellite_studio_v4/core/input_check/network.py"
+                    Sha256="D6E484FEB34726A72321DB6214807A2729488593B2A13483B3E45EC52EE6C3A1" />
+    <ImportedHelper Include="Python/studio_check/scanner.py" Origin="satellite_studio_v4/core/input_check/scanner.py"
+                    Sha256="FAA2F94CDFE0C7F9D6C4EBD7E942241D9A5120BE7B6A1A6C7910ED0DFD48D675" />
+  </ItemGroup>
+</Project>

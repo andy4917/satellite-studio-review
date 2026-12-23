@@ -1,0 +1,42 @@
+using Studio.Raster;
+using Studio.Science;
+
+namespace Studio.Backend;
+
+public sealed partial class Studies
+{
+    public const string ArchiveName = "ground-motion.zip";
+
+    public Task<JobRecord> StartAsync(StudyExport command)
+    {
+        RequirePlanId(command.PlanId);
+        Workspace.RequireId(command.SourceJobId);
+        if (command.JobId == command.SourceJobId)
+            throw new ArgumentException("An export needs a different job ID.");
+        return jobs.SubmitAsync(command.ProjectId, command.JobId, "study.export", command, async context =>
+        {
+            var token = context.Token;
+            context.Progress(new("verify", "Checking the selected result and current source.", 5));
+            var source = await jobs.ResultsAsync(command.ProjectId, command.SourceJobId, token);
+            var review = await ReviewAsync(source, command.PlanId, token);
+            review.RequireCurrent();
+            string path = Path.Combine(context.Directory, ArchiveName);
+            context.Progress(new("export", "Writing the reviewed data and checking every archive member.", 30));
+            await StudyArchive.WriteAsync(jobs, source, path, StudyText.Describe(review.Plan),
+                review.Plan.Period.Measure == Measure.Velocity, token);
+            var job = jobs.Get(command.ProjectId, command.SourceJobId);
+            if (!source.Outputs.SequenceEqual(job.Outputs) || job.Status != JobStatus.Successful)
+                throw new DomainException("output_changed", "원래 작업 결과가 바뀌었습니다.");
+            var saved = await jobs.OpenVerifiedOutputAsync(source, "summary.json", token);
+            await using (saved)
+            {
+                var report = StudioJson.Read<AnalysisReport>(saved);
+                var input = report.Inputs.Single();
+                if (review.Plan.Evidence != Evidence(input))
+                    throw new InvalidDataException("The source report and the exported study do not match.");
+                MintPyReader.VerifySources(input.Sources, token);
+            }
+            return [path];
+        });
+    }
+}

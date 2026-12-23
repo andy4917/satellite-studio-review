@@ -1,2 +1,5 @@
-SatelliteStudioV4/** -text
-resources/** -text
+* text=auto eol=lf
+*.h5 -text
+*.tif -text
+*.xls -text
+*.xlsx -text

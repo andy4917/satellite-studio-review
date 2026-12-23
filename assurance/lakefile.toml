@@ -1,0 +1,5 @@
+name = "desk_assurance"
+defaultTargets = ["Model"]
+
+[[lean_lib]]
+name = "Model"

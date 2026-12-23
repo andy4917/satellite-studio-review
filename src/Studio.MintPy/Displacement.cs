@@ -1,0 +1,30 @@
+namespace Studio.MintPy;
+
+public sealed partial class MintPyEngine
+{
+    private sealed record Displacement(string EngineVersion, int Width, int Height, string[] Dates,
+        bool HasVelocity, bool HasTimeSeries, int? RefRow, int? RefColumn, string? RefDate);
+
+    private string OutputRoot(string path, string? inputDirectory = null)
+    {
+        var output = LocalPaths.Absolute(path);
+        if (LocalPaths.Within(output, Path.GetDirectoryName(_python)!))
+            throw new ArgumentException("The output root cannot be inside the engine installation.");
+        if (inputDirectory is not null && LocalPaths.Within(output, inputDirectory))
+            throw new ArgumentException("Choose an output root outside the input directory.");
+        return output;
+    }
+
+    private static EngineResult DisplacementResult(RunFiles run, Displacement data,
+        IReadOnlyList<string> dates, int? width = null, int? height = null)
+    {
+        if (!data.HasVelocity || !data.HasTimeSeries || data.Width <= 0 || data.Height <= 0 ||
+            (width.HasValue && width.Value != data.Width) || (height.HasValue && height.Value != data.Height) ||
+            !dates.Select(day => day.Replace("-", "")).SequenceEqual(data.Dates))
+            throw new MintPyException("invalid_output",
+                "MintPy did not return finite displacement on the requested acquisition dates and grid.", 0, run.LogPath);
+        return run.Result(data.EngineVersion, ["timeseries.h5", "velocity.h5"],
+            "temporalCoherence.h5", "maskTempCoh.h5", "numInvIfgram.h5",
+            "corrections.json", "correction_velocity_change.tif");
+    }
+}
