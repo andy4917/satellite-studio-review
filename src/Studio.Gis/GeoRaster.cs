@@ -29,7 +29,7 @@ public static partial class GeoRaster
         {
             var (row, column, height, width) = window;
             var grid = info.Grid;
-            if (row > grid.Height - height || column > grid.Width - width)
+            if (!window.Fits(grid.Height, grid.Width))
                 throw new ArgumentOutOfRangeException(nameof(window), "Window extends outside the source grid.");
 
             var raw = new double[height * width];

@@ -62,8 +62,7 @@ public static class MintPyReader
             {
                 token.ThrowIfCancellationRequested();
                 var request = requests[i];
-                if (request.Row < 0 || request.Column < 0 || request.Height < 1 || request.Width < 1 ||
-                    request.Row > area.Height - request.Height || request.Column > area.Width - request.Width)
+                if (!request.Fits(area.Height, area.Width))
                     throw new ArgumentOutOfRangeException(nameof(requests), "Window outside the attached grid.");
                 var block = request with { Row = area.Row + request.Row, Column = area.Column + request.Column };
                 visit(i, read(block));
@@ -87,7 +86,7 @@ public static class MintPyReader
             var info = RasterMetadata.Inspect(file, dataset, budget, cancellationToken, options.CoordinateUnit);
             var native = info.Grid;
             var window = options.Window ?? new RasterWindow(0, 0, native.Height, native.Width);
-            if (window.Height > native.Height - window.Row || window.Width > native.Width - window.Column)
+            if (!window.Fits(native.Height, native.Width))
                 throw new ArgumentOutOfRangeException(nameof(options), "Read window exceeds the native grid.");
             var data = Hdf.Required(file, dataset);
             var metadata = new RasterMetadata(file, data);

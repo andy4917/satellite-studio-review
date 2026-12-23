@@ -112,6 +112,21 @@ theorem reasons : Attribution := by
   intro v g n r s
   cases v <;> cases g <;> cases n <;> cases r <;> cases s <;> decide
 
+-- A window includes its first cell and excludes its end. The machine subtraction
+-- is reached only when the length is positive and at most the dimension.
+def within (start length limit : Int) : Bool :=
+  decide (0 ≤ start ∧ 0 < length ∧ length ≤ limit ∧ start ≤ limit - length)
+
+def Containment : Prop := ∀ start length limit : Int, limit ≤ 2147483647 →
+  (within start length limit = true ↔ 0 ≤ start ∧ 0 < length ∧ start + length ≤ limit) ∧
+  (0 < length → length ≤ limit → 0 ≤ limit - length ∧ limit - length ≤ 2147483647) ∧
+  (within start length limit = true → 0 < start + length ∧ start + length ≤ 2147483647)
+
+theorem bounds : Containment := by
+  intro start length limit h
+  simp only [within, decide_eq_true_eq]
+  omega
+
 -- The end of a block is a cut in a half-open interval of addressable cells.
 def extent (a left cap align : Nat) : Nat :=
   if left ≤ cap then left else
@@ -142,6 +157,7 @@ elab "reviewLaws" : term => do
     (``admission, ``Approval, [``review, ``accepts]),
     (``release, ``Publication, [``finish, ``publishes]),
     (``reasons, ``Attribution, [``explain]),
+    (``bounds, ``Containment, [``within]),
     (``advance, ``Progress, [``extent])]
   for (proof, law, core) in required do
     let some (.thmInfo info) := env.checked.get.find? proof | throwError "missing proof {proof}"
@@ -197,6 +213,9 @@ def main : IO Unit := do
   for v in flags do for g in [Gate.None, .Mask, .Coherence] do for n in links do
     for r in flags do for s in flags do
       emit ["reason", digit v, tag g, tag n, digit r, digit s, tag (explain v g n r s)]
+  let positions : List Int := [-2147483648, -1, 0, 1, 2, 3, 4, 5, 2147483646, 2147483647]
+  for start in positions do for length in positions do for limit in positions do
+    emit ["axis", toString start, toString length, toString limit, digit (within start length limit)]
   for size in [1:7] do for start in [0, 3, 2147483647 - size] do
     for cap in [1:5] do for align in [1:5] do walk start size cap align
   walk (2147483647 - 65536) 65536 0 0

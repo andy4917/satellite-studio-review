@@ -1,7 +1,15 @@
 namespace Studio.Raster;
 
 /// <summary>Zero-based source window. Both dimensions count cells.</summary>
-public sealed record RasterWindow(int Row, int Column, int Height, int Width);
+public sealed record RasterWindow(int Row, int Column, int Height, int Width)
+{
+    public bool Fits(int height, int width) =>
+        FitsAxis(Row, Height, height) && FitsAxis(Column, Width, width);
+
+    // Do not add untrusted signed coordinates before testing containment.
+    internal static bool FitsAxis(int start, int length, int limit) =>
+        start >= 0 && length > 0 && length <= limit && start <= limit - length;
+}
 
 /// <summary>XFirst and YFirst locate the outer corner of the first pixel.</summary>
 public sealed record RasterGrid(

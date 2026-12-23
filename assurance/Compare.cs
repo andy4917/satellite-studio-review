@@ -45,6 +45,7 @@ static async Task Compare()
         "Desk.admission proves Desk.Approval using [Desk.review, Desk.accepts] with axioms #[]",
         "Desk.release proves Desk.Publication using [Desk.finish, Desk.publishes] with axioms #[]",
         "Desk.reasons proves Desk.Attribution using [Desk.explain] with axioms #[]",
+        "Desk.bounds proves Desk.Containment using [Desk.within] with axioms #[propext, Classical.choice, Quot.sound]",
         "Desk.advance proves Desk.Progress using [Desk.extent] with axioms #[Classical.choice, propext, Quot.sound]"
     ];
     var checks = audit.ReplaceLineEndings("\n").TrimEnd().Split('\n');
@@ -105,6 +106,12 @@ static async Task Compare()
                   select (visible, gate, link, raw, samples);
     foreach (var (visible, gate, link, raw, samples) in reasons)
         Match("reason", visible, gate, link, raw, samples, Studies.DescribeCell(visible, gate, link, raw, samples));
+
+    int[] positions = [int.MinValue, -1, 0, 1, 2, 3, 4, 5, int.MaxValue - 1, int.MaxValue];
+    foreach (var start in positions)
+        foreach (var length in positions)
+            foreach (var limit in positions)
+                Match("axis", start, length, limit, RasterWindow.FitsAxis(start, length, limit));
 
     void Walk(int start, int size, int limit, int edge)
     {

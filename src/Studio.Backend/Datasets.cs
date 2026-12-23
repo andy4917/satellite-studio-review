@@ -42,8 +42,7 @@ public sealed class Datasets(Workspace store)
         var input = Normalise(selection);
         var native = MintPyReader.Inspect(input.Path, input.Dataset, token, Gis.GeoRaster.CoordinateUnit).Grid;
         var area = input.Window ?? new RasterWindow(0, 0, native.Height, native.Width);
-        if (area.Row < 0 || area.Column < 0 || area.Height <= 0 || area.Width <= 0 ||
-            area.Row > native.Height - area.Height || area.Column > native.Width - area.Width)
+        if (!area.Fits(native.Height, native.Width))
             throw new ArgumentOutOfRangeException(nameof(selection), "원본 격자 안의 영역을 선택하세요.");
         var cell = Load(input with { Window = area with { Height = 1, Width = 1 } }, token);
         var grid = cell.Grid with { Height = area.Height, Width = area.Width };
@@ -99,8 +98,7 @@ public sealed class Datasets(Workspace store)
     {
         var grid = snapshot.Grid;
         foreach (var w in windows)
-            if (w.Row < 0 || w.Column < 0 || w.Height <= 0 || w.Width <= 0 ||
-                w.Row > grid.Height - w.Height || w.Column > grid.Width - w.Width)
+            if (!w.Fits(grid.Height, grid.Width))
                 throw new ArgumentOutOfRangeException(nameof(windows), "등록한 격자 안의 영역을 선택하세요.");
         var input = Normalise(snapshot.Input);
         var options = Options(input) with { CaptureExclusions = captureExclusions };
