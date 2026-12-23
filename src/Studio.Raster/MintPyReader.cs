@@ -110,14 +110,20 @@ public static class MintPyReader
                     .Reserve(cells * depth, sizeof(double), "displacement samples")
                     .Reserve(cells, sizeof(byte) + sizeof(bool), "network status and quality mask");
                 workspace.CheckChunk(data);
+                QualityExclusion[]? exclusions = null;
+                if (options.CaptureExclusions && (options.MaskPath is not null || options.CoherencePath is not null))
+                {
+                    workspace = workspace.Reserve(cells, sizeof(byte), "quality exclusions");
+                    exclusions = new QualityExclusion[(int)cells];
+                }
                 var eligible = new bool[(int)cells];
                 Array.Fill(eligible, true);
                 if (options.MaskPath is { } maskPath)
-                    ApplyQuality(files.Required(maskPath), "mask", null, info, block, eligible,
+                    ApplyQuality(files.Required(maskPath), "mask", null, info, block, eligible, exclusions,
                         workspace, cancellationToken);
                 if (options.CoherencePath is { } qualityPath)
                     ApplyQuality(files.Required(qualityPath), "temporalCoherence", options.CoherenceThreshold,
-                        info, block, eligible, workspace, cancellationToken);
+                        info, block, eligible, exclusions, workspace, cancellationToken);
 
                 var network = ObservationNetwork.Read(Path.GetDirectoryName(path)!, files, info,
                     metadata, block, workspace, cancellationToken);
@@ -131,7 +137,8 @@ public static class MintPyReader
                 ReadValues(data, info, block, eligible, missing, workspace, chunk, values, cancellationToken, out observed);
                 if (scan) previous = values;
                 return new RasterSeries(Crop(native, block), [.. info.Dates], values, info.Component, info.SourceUnit,
-                    network, files.Snapshot(), block, info.Reference);
+                    network, files.Snapshot(), block, info.Reference)
+                { Exclusions = exclusions };
             }
         });
         VerifySources(files.Snapshot(), cancellationToken);
@@ -190,7 +197,7 @@ public static class MintPyReader
     }
 
     private static void ApplyQuality(string path, string name, double? threshold, RasterInfo info,
-        RasterWindow window, bool[] eligible, ReadBudget workspace, CancellationToken token)
+        RasterWindow window, bool[] eligible, QualityExclusion[]? exclusions, ReadBudget workspace, CancellationToken token)
     {
         Hdf.WithFile(path, file =>
         {
@@ -209,7 +216,10 @@ public static class MintPyReader
                     bool valid = double.IsFinite(value) && !missing.Contains(value);
                     if (valid && (threshold.HasValue ? value is < 0 or > 1 : value is not (0 or 1)))
                         throw new InvalidDataException($"Invalid {name} value: {value}.");
-                    eligible[offset++] &= valid && value >= (threshold ?? 1);
+                    bool keep = valid && value >= (threshold ?? 1);
+                    if (!keep && eligible[offset] && exclusions is not null)
+                        exclusions[offset] = threshold.HasValue ? QualityExclusion.Coherence : QualityExclusion.Mask;
+                    eligible[offset++] &= keep;
                 }
             }
             return offset;

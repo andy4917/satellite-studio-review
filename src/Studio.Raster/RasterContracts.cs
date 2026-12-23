@@ -32,6 +32,7 @@ public sealed record RasterReadOptions(
 {
     // The host supplies its offline CRS catalogue. The HDF reader has no native GIS dependency.
     public Func<int, string>? CoordinateUnit { get; init; }
+    public bool CaptureExclusions { get; init; }
 }
 
 public static class RasterLimits
@@ -66,6 +67,9 @@ public enum NetworkStatus : byte
     NotApplicable
 }
 
+/// <summary>The first quality gate that excluded a pixel, before testing the observation graph.</summary>
+public enum QualityExclusion : byte { None, Mask, Coherence }
+
 /// <summary>Null size and digest preserve the absence of a companion at read time.</summary>
 public sealed record SourceFingerprint(string Path, long? Size, string? Sha256);
 
@@ -79,6 +83,7 @@ public sealed record RasterSeries(
     string Component, string SourceUnit, NetworkStatus[] Network,
     SourceFingerprint[] Sources, RasterWindow Window, RasterReference? Reference = null)
 {
+    public QualityExclusion[]? Exclusions { get; init; }
     public string PositiveDirection => Components.PositiveDirection(Component);
 }
 

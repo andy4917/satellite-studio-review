@@ -54,7 +54,8 @@ public sealed class Datasets(Workspace store)
     public static RasterSeries Read(Dataset snapshot, CancellationToken token)
         => Read(snapshot, new(0, 0, snapshot.Grid.Height, snapshot.Grid.Width), token);
 
-    internal static RasterSeries Read(Dataset snapshot, RasterWindow relative, CancellationToken token)
+    internal static RasterSeries Read(Dataset snapshot, RasterWindow relative, CancellationToken token,
+        bool captureExclusions = false)
     {
         var grid = snapshot.Grid;
         if (relative.Row < 0 || relative.Column < 0 || relative.Height <= 0 || relative.Width <= 0 ||
@@ -67,7 +68,7 @@ public sealed class Datasets(Workspace store)
             Column = checked((input.Window?.Column ?? 0) + relative.Column)
         };
         bool whole = relative.Width == grid.Width && relative.Height == grid.Height;
-        var series = Load(whole ? input : input with { Window = window }, token);
+        var series = Load(whole ? input : input with { Window = window }, token, captureExclusions);
         CheckWindow(snapshot, relative, series);
         return series;
     }
@@ -142,8 +143,8 @@ public sealed class Datasets(Workspace store)
         new(input.Dataset, input.Window, input.MaskPath, input.CoherencePath, input.CoherenceThreshold)
         { CoordinateUnit = Gis.GeoRaster.CoordinateUnit };
 
-    private static RasterSeries Load(DatasetInput input, CancellationToken token) =>
-        MintPyReader.Read(input.Path, Options(input), token);
+    private static RasterSeries Load(DatasetInput input, CancellationToken token, bool captureExclusions = false) =>
+        MintPyReader.Read(input.Path, Options(input) with { CaptureExclusions = captureExclusions }, token);
 
     internal static void Scan(Dataset snapshot, Action<RasterSeries> consume, CancellationToken token)
     {

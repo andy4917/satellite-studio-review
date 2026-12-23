@@ -692,6 +692,44 @@
             "width"
           ],
           "additionalProperties": false
+        },
+        "relativeTo": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "point": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "row": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "row",
+                "column"
+              ],
+              "additionalProperties": false,
+              "default": null
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            }
+          },
+          "additionalProperties": false,
+          "default": null
         }
       },
       "required": [
@@ -938,6 +976,24 @@
               "notApplicable"
             ]
           }
+        },
+        "support": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "observed",
+              "maskExcluded",
+              "coherenceExcluded",
+              "networkMissing",
+              "networkDisconnected",
+              "referenceUnavailable",
+              "noObservation",
+              "insufficientObservations"
+            ]
+          }
+        },
+        "isExample": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -947,7 +1003,9 @@
         "values",
         "samples",
         "fitRmseMm",
-        "network"
+        "network",
+        "support",
+        "isExample"
       ],
       "additionalProperties": false
     },

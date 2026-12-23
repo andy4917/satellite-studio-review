@@ -44,6 +44,7 @@ static async Task Compare()
         "Desk.subtraction proves Desk.Amount using [Desk.read, Desk.adjust, Desk.offset] with axioms #[propext, Quot.sound]",
         "Desk.admission proves Desk.Approval using [Desk.review, Desk.accepts] with axioms #[]",
         "Desk.release proves Desk.Publication using [Desk.finish, Desk.publishes] with axioms #[]",
+        "Desk.reasons proves Desk.Attribution using [Desk.explain] with axioms #[]",
         "Desk.advance proves Desk.Progress using [Desk.extent] with axioms #[Classical.choice, propext, Quot.sound]"
     ];
     var checks = audit.ReplaceLineEndings("\n").TrimEnd().Split('\n');
@@ -96,6 +97,11 @@ static async Task Compare()
                 var state = Completion.Decide(stop, fault == "none" ? null : new Failure(fault, "", false), outputs);
                 Match("finish", stop, fault, outputs, state, state == JobStatus.Successful);
             }
+    var reasons = from visible in flags from gate in Enum.GetValues<QualityExclusion>() from link in networks
+                  from raw in flags from samples in flags select (visible, gate, link, raw, samples);
+    foreach (var (visible, gate, link, raw, samples) in reasons)
+        Match("reason", visible, gate, link, raw, samples, Studies.DescribeCell(visible, gate, link, raw, samples));
+
     void Walk(int start, int size, int limit, int edge)
     {
         long seed = 1219827;

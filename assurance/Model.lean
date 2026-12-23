@@ -80,6 +80,38 @@ theorem release : Publication := by
   intro c f h
   cases c <;> cases f <;> cases h <;> decide
 
+inductive Gate where | None | Mask | Coherence deriving Repr, DecidableEq
+inductive Reason where
+  | Observed | MaskExcluded | CoherenceExcluded | NetworkMissing | NetworkDisconnected
+  | ReferenceUnavailable | NoObservation | InsufficientObservations
+  deriving Repr, DecidableEq
+
+def explain (visible : Bool) (gate : Gate) (link : Link) (raw samples : Bool) : Reason :=
+  if visible then .Observed else
+  match gate with
+  | .Mask => .MaskExcluded
+  | .Coherence => .CoherenceExcluded
+  | .None => match link with
+    | .Missing => .NetworkMissing
+    | .Disconnected => .NetworkDisconnected
+    | _ => if raw then .ReferenceUnavailable else
+           if samples then .InsufficientObservations else .NoObservation
+
+def Attribution : Prop := ∀ v g n r s,
+  let a := explain v g n r s
+  let usable := ¬v ∧ g = .None ∧ n ≠ .Missing ∧ n ≠ .Disconnected
+  (a = .Observed ↔ v) ∧ (a = .MaskExcluded ↔ ¬v ∧ g = .Mask) ∧
+  (a = .CoherenceExcluded ↔ ¬v ∧ g = .Coherence) ∧
+  (a = .NetworkMissing ↔ ¬v ∧ g = .None ∧ n = .Missing) ∧
+  (a = .NetworkDisconnected ↔ ¬v ∧ g = .None ∧ n = .Disconnected) ∧
+  (a = .ReferenceUnavailable ↔ usable ∧ r) ∧
+  (a = .NoObservation ↔ usable ∧ ¬r ∧ ¬s) ∧
+  (a = .InsufficientObservations ↔ usable ∧ ¬r ∧ s)
+
+theorem reasons : Attribution := by
+  intro v g n r s
+  cases v <;> cases g <;> cases n <;> cases r <;> cases s <;> decide
+
 -- The end of a block is a cut in a half-open interval of addressable cells.
 def extent (a left cap align : Nat) : Nat :=
   if left ≤ cap then left else
@@ -109,6 +141,7 @@ elab "reviewLaws" : term => do
     (``subtraction, ``Amount, [``Desk.read, ``adjust, ``offset]),
     (``admission, ``Approval, [``review, ``accepts]),
     (``release, ``Publication, [``finish, ``publishes]),
+    (``reasons, ``Attribution, [``explain]),
     (``advance, ``Progress, [``extent])]
   for (proof, law, core) in required do
     let some (.thmInfo info) := env.checked.get.find? proof | throwError "missing proof {proof}"
@@ -161,6 +194,9 @@ def main : IO Unit := do
   for c in flags do for f in [Fault.none, .cancelled, .error] do for h in flags do
     let a := finish c f h
     emit ["finish", digit c, tag f, digit h, tag a, digit (publishes a)]
+  for v in flags do for g in [Gate.None, .Mask, .Coherence] do for n in links do
+    for r in flags do for s in flags do
+      emit ["reason", digit v, tag g, tag n, digit r, digit s, tag (explain v g n r s)]
   for size in [1:7] do for start in [0, 3, 2147483647 - size] do
     for cap in [1:5] do for align in [1:5] do walk start size cap align
   walk (2147483647 - 65536) 65536 0 0

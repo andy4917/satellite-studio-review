@@ -161,18 +161,36 @@ internal static class LocalCheck
         foreach (var arg in new[] { "--workspace", folder, "--batch", "--offline" }) start.ArgumentList.Add(arg);
         using var child = Process.Start(start) ?? throw new IOException("실행 파일을 열 수 없습니다.");
         var planId = saved.GetProperty("planId").GetString();
-        var key = new { projectId = saved.GetProperty("draft").GetProperty("projectId"), jobId = saved.GetProperty("runId"), selectedPlanId = planId };
+        var draft = saved.GetProperty("draft");
+        var key = new { projectId = draft.GetProperty("projectId"), jobId = saved.GetProperty("runId"), selectedPlanId = planId };
         await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, id = "reopen", method = "study.review", @params = key }));
+        var window = new { row = 0, column = 1, height = 2, width = 1 };
+        var preview = new
+        {
+            key.projectId,
+            datasetId = draft.GetProperty("datasetId"),
+            period = draft.GetProperty("period"),
+            relativeTo = draft.GetProperty("relativeTo"),
+            window
+        };
+        await child.StandardInput.WriteLineAsync(JsonSerializer.Serialize(new { version = 1, id = "view", method = "analysis.preview", @params = preview }));
         child.StandardInput.Close();
         var output = child.StandardOutput.ReadToEndAsync();
         var errors = child.StandardError.ReadToEndAsync();
         try { await child.WaitForExitAsync(token); }
         catch { if (!child.HasExited) child.Kill(true); throw; }
         Check(child.ExitCode == 0 && (await errors).Length == 0);
-        var reply = JsonSerializer.Deserialize<JsonElement>(await output);
+        var replies = (await output).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Check(replies.Length == 2);
+        var reply = JsonSerializer.Deserialize<JsonElement>(replies[0]);
         var result = reply.GetProperty("result");
         Check(reply.GetProperty("ok").GetBoolean() && reply.GetProperty("id").GetString() == "reopen" &&
             result.GetProperty("canExport").GetBoolean() && result.GetProperty("plan").GetProperty("planId").GetString() == planId);
+        var tile = JsonSerializer.Deserialize<JsonElement>(replies[1]).GetProperty("result");
+        Check(!tile.GetProperty("isExample").GetBoolean() &&
+            tile.GetProperty("support").Deserialize<string[]>() is ["observed", "maskExcluded"] &&
+            tile.GetProperty("values")[1].ValueKind == JsonValueKind.Null);
+        Near(tile.GetProperty("values")[0].GetDouble(), -73.05);
     }
 
     private static void Check(bool ok)

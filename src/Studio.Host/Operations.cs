@@ -19,7 +19,8 @@ internal sealed record RasterRead(string Path, RasterWindow Window);
 internal sealed record LocatePoint(Guid ProjectId, Guid DatasetId, double Longitude, double Latitude);
 internal sealed record Location(RasterCell? Cell);
 internal sealed record Pixel(Guid ProjectId, Guid DatasetId, int Row, int Column);
-internal sealed record WindowRequest(Guid ProjectId, Guid DatasetId, Period Period, RasterWindow Window);
+internal sealed record WindowRequest(Guid ProjectId, Guid DatasetId, Period Period, RasterWindow Window,
+    StudyReference? RelativeTo = null);
 internal sealed record JobKey(Guid ProjectId, Guid JobId);
 internal sealed record Product(Artifact Artifact, string Path);
 internal sealed record Results(JobRecord Job, Product[] Products);
@@ -102,7 +103,7 @@ internal static class Operations
         Async<FileInput, Artifact[]>("study.verify", (_, p, t) =>
             StudyArchive.VerifyAsync(LocalPaths.Absolute(p.Path), t), reads: true);
         Sync<WindowRequest, MapPreview>("analysis.preview", (s, p, t) =>
-            s.Studies.Preview(new(p.ProjectId, p.DatasetId), p.Period, p.Window, t), reads: true);
+            s.Studies.Preview(new(p.ProjectId, p.DatasetId), p.Period, p.Window, t, p.RelativeTo), reads: true);
         Async<MapRequest, JobRecord>("analysis.map", (s, p, _) => s.Studies.StartAsync(p));
         Async<RegionRequest, JobRecord>("analysis.regions", (s, p, _) => s.Studies.StartAsync(p));
         Async<PlateRequest, JobRecord>("analysis.plates", (s, p, _) => s.Studies.StartAsync(p));

@@ -82,7 +82,7 @@
 | 위성 검색과 간섭쌍 | `catalog.search/stack/plan`으로 조회 범위와 잘린 결과, 채널, 관측 방향, 시간·수직 기선 한계, 제외 사유와 분리된 관측망을 확인한다. `Studio.Catalog/PairPlanner.cs` |
 | 원자료 처리 | `engine.hyp3.inspect` 또는 `engine.nisar.inspect`의 지문으로 `engine.hyp3.run`, `engine.gunw.run`, `engine.sme2.run`을 요청한다. GUNW는 `engine.dem.inspect`의 SHA-256과 실제 타원체고 확인도 필요하다. HyP3는 재현이 필요하면 `referencePixel`, `referenceDate`를 명시한다. 자동 기준 선택은 실제 결과에서 확인한다. SME2의 수분값은 변위가 아니다. `EngineRuns.cs`, `Studio.MintPy` |
 | 격자와 관측 | `raster.inspect`, `dataset.attach/verify/bounds/locate/sample`, `geotiff.inspect/window`. 등록하는 창은 원본 기준, 이후 표본과 미리보기 인덱스는 등록된 창 기준이다. 행·열은 0부터 시작하고 WGS84 입력 순서는 경도·위도다. `Datasets.cs`, `Studio.Gis/GridCoordinates.cs` |
-| 기간과 품질 | `analysis.preview`는 65,536칸 이내 요청 영역만 요약한다. 유효값이 없으면 `summary=null`이며 셀별 결측과 지지 관측 수는 남는다. `analysis.map`은 내보내기에 최소 1개 유효값이 필요하다. 선택형 Moran’s I는 기술 통계다. `Studies.cs`, `Studio.Science/Displacement.cs` |
+| 기간과 품질 | `analysis.preview`는 65,536칸 이내 요청 영역을 읽는다. 유효값이 없으면 `summary=null`이며 칸별 제외 사유와 관측 수는 남는다. `analysis.map`은 내보내기에 최소 1개 유효값이 필요하다. 선택형 Moran’s I는 기술 통계다. `MapPreview.cs`, `Studio.Science/Displacement.cs` |
 | 두 관측 방향 결합 | `analysis.decompose`에는 공통 격자·관측일·기준점과 북향 변위 0 가정이 필요하다. 결과 `east.h5`와 `up.h5`를 새 ID로 각각 등록한다. `Studio.Science/Decomposition.cs`, `Studio.Raster/DerivedSeries.cs` |
 | 현장 대조 | `survey.inspect`에서 입력 부호·상태·지문을 검토한 뒤 `survey.compare`로 비교한다. 좌표 파일도 지문이 필요하다. CSV 행·열은 원본 기준이다. 직접 전달하는 `analysis.compare`의 지점은 등록 창 기준이다. 제외된 지점, 실측·보간·미표시 여부와 가정을 보존한다. `SurveyStudies.cs` |
 | 구역과 배치 | `analysis.regions`에서 k를 생략하면 후보 점수만 받는다. 선택한 k로 새 작업을 만든 다음 그 ID를 `analysis.plates`에 연결한다. 지문과 m 단위 투영 좌표를 검증한다. 최소성·피복·탐색 시간 만료·개수의 상하한을 구분한다. `RegionalStudies.cs`, `PlateStudies.cs` |
@@ -90,6 +90,20 @@
 | 저장된 결과 | `job.results`로 실제 경로, 바이트 수와 SHA-256을 얻는다. `result.analysis/comparison/regions/plates/slope/engine`은 작업 유형별 상세 보고서다. `Jobs.cs`, `Operations.cs` |
 
 표의 슬래시 표기는 같은 접두사를 갖는 여러 메서드를 줄여 쓴 것이다. 예를 들어 `job.list/status`는 `job.list`와 `job.status`다. 실제 문자열은 `system.describe.methods`를 따른다.
+
+## 미리보기와 실행의 조건 일치
+
+프로토콜 v1의 `analysis.preview`에 선택 입력 `relativeTo`가 추가됐다. `study.plan`과 같은 기간, 제외일, 최소 관측 수, 기준점·기준일을 전달해야 같은 값이 나온다. 생략하면 원본 기준이다. `relativeTo.point`는 등록 영역 안의 위치이며 미리보기 창 밖에 있어도 유효하다. 원본 셀의 시계열과 기준을 재설정한 시계열은 구분한다.
+
+`isExample`은 배포된 합성 시계열과 원본 내용이 일치하는지 나타낸다. false만으로 실제 현장 자료라고 단정할 수 없다. `support`는 `values` 및 `samples`와 같은 행 우선 순서다. 여러 조건이 함께 적용되면 아래에서 처음 해당하는 원인을 반환한다.
+
+| 값 | 의미 |
+|---|---|
+| `observed` | 선택한 조건에서 수치가 계산됐다. 실제 0 포함 |
+| `maskExcluded`, `coherenceExcluded` | 마스크 또는 일관성 검사에서 제외됐다. 해당 품질값의 결측을 포함한다. |
+| `networkMissing`, `networkDisconnected` | 관측망 자료에서 관측 없음 또는 연결 부족으로 판정했다. `network=unknown`은 단독으로 배제 사유가 아니다. |
+| `referenceUnavailable` | 선택한 기준을 적용하기 전에는 계산할 수 있었으나 적용 후에는 계산하지 못했다. |
+| `noObservation`, `insufficientObservations` | 선택 구간에서 활용할 수 있는 값이 전혀 없거나 계산에 필요한 관측 수에 미달한다. |
 
 ## 상태와 오류
 

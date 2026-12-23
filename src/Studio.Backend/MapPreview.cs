@@ -1,0 +1,59 @@
+using Studio.Raster;
+using Studio.Science;
+
+namespace Studio.Backend;
+
+public enum CellSupport
+{
+    Observed, MaskExcluded, CoherenceExcluded, NetworkMissing, NetworkDisconnected,
+    ReferenceUnavailable, NoObservation, InsufficientObservations
+}
+
+public sealed record MapPreview(MapSummary? Summary, RasterGrid Grid, RasterWindow Window, double?[] Values,
+    int[] Samples, double?[]? FitRmseMm, NetworkStatus[] Network, CellSupport[] Support, bool IsExample);
+
+public sealed partial class Studies
+{
+    /// <summary>Match the reviewed basis even when the reference cell lies outside the preview.</summary>
+    public MapPreview Preview(DatasetKey key, Period period, RasterWindow window, CancellationToken token,
+        StudyReference? relativeTo = null)
+    {
+        var dataset = store.Find(key.ProjectId, key.DatasetId);
+        var grid = dataset.Grid;
+        if (window.Row < 0 || window.Column < 0 || window.Height <= 0 || window.Width <= 0 ||
+            window.Row > grid.Height - window.Height || window.Column > grid.Width - window.Width ||
+            (long)window.Width * window.Height > MaxPreviewCells)
+            throw new ArgumentException($"등록한 격자 안에서 최대 {MaxPreviewCells}칸을 선택하세요.");
+        var basis = ReferenceFor(dataset, relativeTo, token);
+        var input = Datasets.Read(dataset, window, token, captureExclusions: true);
+        var data = basis.Apply(input, token);
+        var map = Displacement.Observe(data, period, token);
+        // A missing reference is causal only if the unadjusted fit actually had a value.
+        var before = relativeTo is not null && map.Values.Any(double.IsNaN)
+            ? Displacement.Observe(input, period, token).Values : null;
+        var support = new CellSupport[map.Values.Length];
+        for (int i = 0; i < support.Length; i++)
+        {
+            if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
+            support[i] = DescribeCell(double.IsFinite(map.Values[i]), input.Exclusions?[i] ?? QualityExclusion.None,
+                input.Network[i], before is not null && double.IsFinite(before[i]), map.Samples[i] != 0);
+        }
+        static double? Numeric(double value) => double.IsFinite(value) ? value : null;
+        return new(map.Summary, data.Grid, window, Array.ConvertAll(map.Values, Numeric), map.Samples,
+            map.FitRmseMm is null ? null : Array.ConvertAll(map.FitRmseMm, Numeric), data.Network, support,
+            ExampleData.Matches(SourceDigest(dataset)));
+    }
+
+    public static CellSupport DescribeCell(bool observed, QualityExclusion excluded, NetworkStatus network,
+        bool beforeReference, bool anySamples) => (observed, excluded, network, beforeReference, anySamples) switch
+        {
+            (true, _, _, _, _) => CellSupport.Observed,
+            (_, QualityExclusion.Mask, _, _, _) => CellSupport.MaskExcluded,
+            (_, QualityExclusion.Coherence, _, _, _) => CellSupport.CoherenceExcluded,
+            (_, _, NetworkStatus.Missing, _, _) => CellSupport.NetworkMissing,
+            (_, _, NetworkStatus.Disconnected, _, _) => CellSupport.NetworkDisconnected,
+            (_, _, _, true, _) => CellSupport.ReferenceUnavailable,
+            (_, _, _, _, true) => CellSupport.InsufficientObservations,
+            _ => CellSupport.NoObservation
+        };
+}

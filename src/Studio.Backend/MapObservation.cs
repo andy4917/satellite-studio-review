@@ -19,14 +19,11 @@ public sealed partial class Studies
         var grid = input.Grid;
         var window = SourceWindow(input);
         int? target = focus is null ? null : Index(focus);
-        if (basis is { Point: null, Date: null })
-            throw new ArgumentException("Specify a reference cell or date, or use the input reference.");
         var dates = Displacement.IncludedDates(input.Dates, period);
         if (basis?.Point is { } selected) Index(selected);
         MapBuilder.CheckCapacity(grid, period.Measure);
         progress?.Invoke(new("read", "Checking sources, reference and observation network.", 5));
-        var reference = basis?.Point is { } p ? Datasets.Read(input, new(p.Row, p.Column, 1, 1), token) : null;
-        var transform = new RelativeSeries(input.Dates, input.Component, reference, basis?.Date);
+        var transform = ReferenceFor(input, basis, token);
         var gaps = transform.Gaps(basis?.Date is DateOnly date ? dates.Append(date).Distinct().Order().ToArray() : dates);
         var fit = new MapBuilder(grid, window, input.Dates, period);
         var network = new NetworkStatus[checked(grid.Height * grid.Width)];
@@ -61,6 +58,14 @@ public sealed partial class Studies
             return checked(cell.Row * grid.Width + cell.Column);
         }
         static double? Finite(double? value) => value.HasValue && double.IsFinite(value.Value) ? value : null;
+    }
+
+    private static RelativeSeries ReferenceFor(Dataset input, StudyReference? basis, CancellationToken token)
+    {
+        if (basis is { Point: null, Date: null })
+            throw new ArgumentException("기준점이나 기준일을 지정하거나 원본 기준을 선택하세요.");
+        var pixel = basis?.Point is { } p ? Datasets.Read(input, new(p.Row, p.Column, 1, 1), token) : null;
+        return new RelativeSeries(input.Dates, input.Component, pixel, basis?.Date);
     }
 
     private static RasterWindow SourceWindow(Dataset input) =>

@@ -18,8 +18,6 @@ public sealed record AnalysisReport(
     string[] Assumptions, string[] Limitations, double? ConditionNumber = null);
 public sealed record FieldReport(int Schema, Dataset Dataset, ComparisonOptions Options, Comparison[] Stations,
     SurveyTrace? Source, StationIssue[] Excluded);
-public sealed record MapPreview(MapSummary? Summary, RasterGrid Grid, RasterWindow Window, double?[] Values,
-    int[] Samples, double?[]? FitRmseMm, NetworkStatus[] Network);
 
 public sealed partial class Studies(Workspace store, Jobs jobs)
 {
@@ -87,21 +85,6 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
             var results = MatchCells(dataset, request.Gauges, request.Options, null, false, context);
             return PublishComparison(context, new(1, dataset, request.Options, results.OfType<Comparison>().ToArray(), null, []));
         });
-    }
-
-    public MapPreview Preview(DatasetKey key, Period period, RasterWindow window, CancellationToken token)
-    {
-        var dataset = store.Find(key.ProjectId, key.DatasetId);
-        var grid = dataset.Grid;
-        if (window.Row < 0 || window.Column < 0 || window.Height <= 0 || window.Width <= 0 ||
-            window.Row > grid.Height - window.Height || window.Column > grid.Width - window.Width ||
-            (long)window.Width * window.Height > MaxPreviewCells)
-            throw new ArgumentException($"Select at most {MaxPreviewCells} cells inside the checked grid.");
-        var data = Datasets.Read(dataset, window, token);
-        var map = Displacement.Observe(data, period, token);
-        static double? Numeric(double value) => double.IsFinite(value) ? value : null;
-        return new(map.Summary, data.Grid, window, Array.ConvertAll(map.Values, Numeric), map.Samples,
-            map.FitRmseMm is null ? null : Array.ConvertAll(map.FitRmseMm, Numeric), data.Network);
     }
 
     private static RasterSeries Load(JobContext context, Dataset dataset)
