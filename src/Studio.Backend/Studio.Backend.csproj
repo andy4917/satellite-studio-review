@@ -7,5 +7,9 @@
     <ProjectReference Include="../Studio.Survey/Studio.Survey.csproj" />
     <ProjectReference Include="../Studio.Regions/Studio.Regions.csproj" />
     <ProjectReference Include="../Studio.Slope/Studio.Slope.csproj" />
+    <EmbeddedResource Include="../../examples/network/timeseries.h5" LogicalName="Demo.timeseries.h5" />
+    <EmbeddedResource Include="../../examples/network/numInvIfgram.h5" LogicalName="Demo.numInvIfgram.h5" />
+    <EmbeddedResource Include="../../examples/network/inputs/ifgramStack.h5" LogicalName="Demo.ifgramStack.h5" />
+    <EmbeddedResource Include="../../examples/field.csv" LogicalName="Demo.field.csv" />
   </ItemGroup>
 </Project>

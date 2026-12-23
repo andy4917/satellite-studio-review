@@ -22,7 +22,9 @@ public sealed partial class Studies
             review.RequireCurrent();
             string path = Path.Combine(context.Directory, ArchiveName);
             context.Progress(new("export", "Writing the reviewed data and checking every archive member.", 30));
-            await StudyArchive.WriteAsync(jobs, source, path, StudyText.Describe(review.Plan),
+            var description = StudyText.Describe(review.Plan) +
+                $"지도 작업 번호  {command.SourceJobId:D}\n내보내기 작업 번호  {command.JobId:D}\n";
+            await StudyArchive.WriteAsync(jobs, source, path, description,
                 review.Plan.Period.Measure == Measure.Velocity, token);
             var job = jobs.Get(command.ProjectId, command.SourceJobId);
             if (!source.Outputs.SequenceEqual(job.Outputs) || job.Status != JobStatus.Successful)

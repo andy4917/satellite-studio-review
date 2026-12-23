@@ -20,10 +20,18 @@ public static class StudyText
             _ => throw new InvalidDataException("Unsupported measure.")
         };
         Line($"SatSonar  |  {measure} ({plan.Unit})");
+        if (ExampleData.Matches(plan.Evidence.SourceSha256))
+            output.AppendLine("연습용 합성 자료입니다. 현장 측정값으로 사용하지 마세요.");
         Line($"{Direction(plan.Component)}");
         Line($"{plan.IncludedDates[0]:yyyy-MM-dd} ~ {plan.IncludedDates[^1]:yyyy-MM-dd} · 계산에 선택한 관측일 {plan.IncludedDates.Length}개");
         Line($"좌표계 EPSG {plan.Grid.Epsg} · 유효 {plan.Valid}칸 · 판단할 수 없는 곳 {plan.Invalid}칸");
         Line($"원본 기준  {Place(plan.Origin.SourcePoint)} · {Day(plan.Origin.Date)}");
+        if (plan.Evidence.MaskSha256 is not null)
+            output.AppendLine("원본과 같은 격자의 사용 여부 마스크를 적용했습니다.");
+        if (plan.Evidence.CoherenceThreshold is double threshold)
+            Line($"시간적 일관성 기준  {threshold:G} 이상");
+        if (plan.Period.Exclude is { Length: > 0 } excluded)
+            Line($"제외한 관측일 {excluded.Length}개 · 실행 결과의 study.json에 전체 목록을 기록합니다.");
         if (plan.RelativeTo is { } basis)
         {
             var point = basis.Point is null ? "원본 기준점 유지" : Place(basis.Point);

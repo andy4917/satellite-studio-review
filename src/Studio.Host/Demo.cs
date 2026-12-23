@@ -26,8 +26,7 @@ internal static class Demo
         foreach (string name in new[] { "timeseries.h5", "numInvIfgram.h5", "inputs/ifgramStack.h5", "field.csv" })
         {
             token.ThrowIfCancellationRequested();
-            using var input = typeof(Demo).Assembly.GetManifestResourceStream("Demo." + Path.GetFileName(name))
-                ?? throw new InvalidDataException("예제 자료를 찾을 수 없습니다.");
+            using var input = ExampleData.Open(name);
             await using var output = File.Open(Path.Combine(data, name), FileMode.CreateNew, FileAccess.Write, FileShare.None);
             await input.CopyToAsync(output, token);
         }
@@ -67,8 +66,7 @@ internal static class Demo
         var receipt = new Receipt(1, true, saved.Draft.ProjectId, saved.RunId, fieldId, saved.ExportId,
             p.PlanId, p.Valid, p.Invalid, los, velocity, station.Pairs.Length, station.RmseMm,
             Path.GetRelativePath(directory, archive), hash);
-        var summary = "합성 자료로 계산한 예제입니다. 실제 현장 측정값이 아닙니다.\n\n" +
-            StudyText.Describe(p) +
+        var summary = StudyText.Describe(p) +
             FormattableString.Invariant($"\n마지막 날의 시선 방향 변위  {los:G8} mm\n") +
             FormattableString.Invariant($"현장 대조에만 예제의 입사각 {report.Options.IncidenceDegrees}°와 수평 이동 0을 가정했습니다. 보간값 {report.Source?.InterpolatedSkipped}건을 제외했습니다.\n") +
             FormattableString.Invariant($"현장 대조  공통 관측일 {station.Pairs.Length}개 · RMSE {station.RmseMm:G8} mm\n") +
