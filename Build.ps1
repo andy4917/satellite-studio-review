@@ -1,6 +1,6 @@
 #Requires -Version 7.2
 [CmdletBinding()]
-param([string]$Destination = (Join-Path $PSScriptRoot ('artifacts\desk-' + (Get-Date -Format yyyyMMdd-HHmmss))))
+param([string]$Destination = (Join-Path $PSScriptRoot ('artifacts\satsonar-' + (Get-Date -Format yyyyMMdd-HHmmss-fff))))
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -20,23 +20,67 @@ for ($p = $root; $p; $p = [IO.Path]::GetDirectoryName($p)) {
 }
 $stage = [IO.Directory]::CreateDirectory((Join-Path $root 'staging')).FullName
 $work = Join-Path $root 'build'
-$install = Join-Path $root 'SatSonar.Engine'
+$engine = Join-Path $stage 'engine'
+$install = Join-Path $root 'SatSonar'
 $archive = Join-Path $root 'SatSonar-win-x64.zip'
-Push-Location -LiteralPath $PSScriptRoot
-try {
-    $publish = @('publish','src/Studio.Host/Studio.Host.csproj','-c','Release','-r','win-x64',
-        '--self-contained','true','-o',$stage,'-m:1','-p:RestoreLockedMode=true',"-p:ArtifactsPath=$work",
+
+function Publish-Component([string]$Project, [string]$Output) {
+    $publish = @('publish',$Project,'-c','Release','-r','win-x64',
+        '--self-contained','true','-o',$Output,'-m:1','-p:RestoreLockedMode=true',"-p:ArtifactsPath=$work",
         '-p:DebugType=None','-p:DebugSymbols=false','-p:CopyOutputSymbolsToPublishDirectory=false',"-p:PathMap=$PSScriptRoot=/_/")
     & dotnet @publish
-    if ($LASTEXITCODE) { throw "빌드 실패 ($LASTEXITCODE)" }
+    if ($LASTEXITCODE) { throw "$Project 빌드 실패 ($LASTEXITCODE)" }
+}
 
-    $runtime = (Get-Content -LiteralPath "$stage\SatSonar.Engine.runtimeconfig.json" -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks |
+function Copy-Notices {
+    $notices = Join-Path $stage 'notices'
+    $assets = Get-Content -LiteralPath "$work\obj\SatSonar\project.assets.json" -Raw | ConvertFrom-Json -AsHashtable -Depth 100
+    $webview = $assets.libraries.Keys | Where-Object { $_ -like 'Microsoft.Web.WebView2/*' }
+    $runtime = (Get-Content -LiteralPath "$engine\SatSonar.Engine.runtimeconfig.json" -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks |
         Where-Object name -eq 'Microsoft.NETCore.App'
-    $assets = Get-Content -LiteralPath "$work\obj\Studio.Host\project.assets.json" -Raw | ConvertFrom-Json -AsHashtable -Depth 100
-    $framework = $assets.packageFolders.Keys | ForEach-Object {
-        Join-Path $_ "microsoft.netcore.app.runtime.win-x64/$($runtime.version)"
-    } | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'LICENSE.TXT') } | Select-Object -First 1
-    if (!$framework) { throw '런타임 고지를 찾을 수 없습니다.' }
+    $packages = @{
+        DotNet = @("microsoft.netcore.app.runtime.win-x64/$($runtime.version)", 'LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT')
+        WindowsDesktop = @("microsoft.windowsdesktop.app.runtime.win-x64/$($runtime.version)", 'LICENSE')
+        WebView2 = @($webview, 'LICENSE.txt', 'NOTICE.txt')
+    }
+    foreach ($name in $packages.Keys) {
+        $package, $files = $packages[$name]
+        $dir = $assets.packageFolders.Keys | ForEach-Object { Join-Path $_ $package } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Container } | Select-Object -First 1
+        if (!$dir) { throw "구성 요소 고지를 찾을 수 없습니다. $name" }
+        foreach ($file in $files) {
+            [IO.File]::Copy((Join-Path $dir $file), (Join-Path $notices "$name-$file"))
+        }
+    }
+
+    # Copy license texts from the actual locked production dependencies, including the embedded font.
+    $ui = Join-Path $PSScriptRoot 'desktop/ui'
+    $lock = Get-Content -LiteralPath "$ui/package-lock.json" -Raw | ConvertFrom-Json -AsHashtable -Depth 100
+    $target = [IO.Directory]::CreateDirectory((Join-Path $notices 'ui')).FullName
+    foreach ($entry in $lock.packages.GetEnumerator()) {
+        if (!$entry.Key -or $entry.Value['dev']) { continue }
+        $path = Join-Path $ui $entry.Key
+        if ($entry.Key -eq 'node_modules/pretendard') { $path = Join-Path $path 'dist' }
+        $license = Get-ChildItem -LiteralPath $path -File | Where-Object Name -Match '^LICENSE(\.txt|\.md)?$'
+        if (!$license) { throw "화면 구성 요소 고지가 없습니다. $($entry.Key)" }
+        $id = $entry.Key.Substring('node_modules/'.Length).Replace('/', '-')
+        [IO.File]::Copy($license.FullName, (Join-Path $target "$id-$($entry.Value.version).txt"))
+    }
+}
+
+Push-Location -LiteralPath $PSScriptRoot
+try {
+    Push-Location -LiteralPath 'desktop/ui'
+    try {
+        & npm.cmd ci --include=dev --ignore-scripts --no-fund --no-audit
+        if ($LASTEXITCODE) { throw "화면 의존성 설치 실패 ($LASTEXITCODE)" }
+        & npm.cmd run build
+        if ($LASTEXITCODE) { throw "화면 또는 계약 검사 실패 ($LASTEXITCODE)" }
+    } finally { Pop-Location }
+    $desktop = Join-Path $work 'app'
+    Publish-Component 'desktop/host/SatSonar.csproj' $desktop
+    [IO.File]::Copy("$desktop\SatSonar.exe", "$stage\SatSonar.exe")
+    Publish-Component 'src/Studio.Host/Studio.Host.csproj' $engine
 
     # Only explicitly selected guides, notices and anonymous samples can leave the source folder.
     foreach ($relative in @(
@@ -53,9 +97,7 @@ try {
         [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($target))
         [IO.File]::Copy($item.FullName, $target)
     }
-    foreach ($name in 'LICENSE.TXT','THIRD-PARTY-NOTICES.TXT') {
-        [IO.File]::Copy((Join-Path $framework $name), (Join-Path $stage "notices/DotNet-$name"))
-    }
+    Copy-Notices
     if (Get-ChildItem -LiteralPath $stage -Recurse -Force -File -Filter '*.pdb') { throw '디버그 파일이 포함됐습니다.' }
     $candidate = "$archive.partial"
     [IO.Compression.ZipFile]::CreateFromDirectory($stage, $candidate)
@@ -67,7 +109,7 @@ try {
         $copy = Join-Path $install ([IO.Path]::GetRelativePath($stage, $file.FullName))
         if ((Get-FileHash -LiteralPath $copy).Hash -ne (Get-FileHash -LiteralPath $file.FullName).Hash) { throw "파일 변형 $copy" }
     }
-    $exe = Join-Path $install 'SatSonar.Engine.exe'
+    $exe = Join-Path $install 'engine/SatSonar.Engine.exe'
     $schema = (& $exe --schema) -join [char]10
     if ($LASTEXITCODE -or ($schema + [char]10) -cne [IO.File]::ReadAllText("$install\contracts\studio-v1.schema.json").ReplaceLineEndings([string][char]10)) {
         throw '호출 규격 불일치'

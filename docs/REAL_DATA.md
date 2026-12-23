@@ -29,8 +29,8 @@ Sara Mirzaee의 [Bristol Dry Lake Sentinel-1 dataset processed with MiaplPy and 
 
 ~~~powershell
 $geo = 'D:\검증\BristolDryLakeSenDT173\miaplpy\single_reference\geo'
-.\SatSonar.Engine.exe inspect-velocity "$geo\geo_velocity.h5" --point 180,21
-.\SatSonar.Engine.exe inspect-velocity "$geo\geo_velocity.h5" --point 180,21 --coherence "$geo\geo_temporalCoherence.h5" --threshold 0.7
+.\engine\SatSonar.Engine.exe inspect-velocity "$geo\geo_velocity.h5" --point 180,21
+.\engine\SatSonar.Engine.exe inspect-velocity "$geo\geo_velocity.h5" --point 180,21 --coherence "$geo\geo_temporalCoherence.h5" --threshold 0.7
 ~~~
 
 ## Mississippi River Delta의 시계열
@@ -47,10 +47,10 @@ Rahul Biswas, Rakesh Salunke, Sadik Khan의 [Mississippi River Delta 연구 자�
 
 ~~~powershell
 $delta = 'D:\검증\Mississippi'
-.\SatSonar.Engine.exe plan "$delta\timeseries.h5" .\삼각주 velocity --point 746,1213 --mask "$delta\maskTempCoh.h5"
-.\SatSonar.Engine.exe run .\삼각주
-.\SatSonar.Engine.exe review .\삼각주
-.\SatSonar.Engine.exe export .\삼각주
+.\engine\SatSonar.Engine.exe plan "$delta\timeseries.h5" .\삼각주 velocity --point 746,1213 --mask "$delta\maskTempCoh.h5"
+.\engine\SatSonar.Engine.exe run .\삼각주
+.\engine\SatSonar.Engine.exe review .\삼각주
+.\engine\SatSonar.Engine.exe export .\삼각주
 ~~~
 
 - 2020-01-07부터 2024-12-23까지 131개 관측일, 1,471행 × 2,457열, 80 m 격자, EPSG 32616이다. 3,614,247칸 중 유효 9,208칸과 미판정 3,605,039칸을 구별한다. 공급자가 제공한 마스크를 명시적으로 골랐다.

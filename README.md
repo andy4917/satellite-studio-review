@@ -4,16 +4,25 @@ Windows x64에서 위성 레이더로 관측한 지표 변화를 확인하고 �
 
 [처음 사용하기](#처음-사용하기) · [실제 자료 분석](#실제-자료-분석) · [사용 절차를 정한 근거](docs/WORKFLOWS.md) · [API](docs/FRONTEND_INTENT.md) · [구조와 검증](docs/ENGINEERING.md)
 
-이번 버전은 명령줄, 계산 엔진, 프로젝트 저장소와 화면 연결 규격을 제공합니다. 그래픽 화면은 아직 없습니다. 기존 Satellite Studio의 실행 파일이나 설치 경로를 사용하지 않습니다.
+**SatSonar**는 Satellite와 Sonar를 합친 이름입니다. 독립된 데스크톱 앱과 로컬 분석 엔진을 함께 제공합니다. 기존 Satellite Studio의 실행 파일이나 설치 경로를 사용하지 않습니다.
 
 ## 처음 사용하기
 
-Windows 배포 ZIP을 로컬 폴더에 모두 풀고 `SatSonar.Engine.exe`가 있는 폴더에서 PowerShell을 엽니다. 소스만 있다면 [빌드 절차](#소스에서-빌드하기)를 먼저 진행하세요.
+Windows x64용 `SatSonar-win-x64.zip`을 새 로컬 폴더에 **모두 풀고 `SatSonar.exe`를 실행**하세요. `engine`, `examples`, `contracts` 폴더도 같은 위치에 있어야 합니다. 화면에는 [Microsoft Edge WebView2 런타임](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution)이 필요합니다. 소스만 있다면 [빌드 절차](#소스에서-빌드하기)를 먼저 진행하세요.
+
+1. **합성 예제로 시작**을 누르면 연습용 프로젝트가 열립니다. **파일 열기**(`Ctrl+O`)로 내 자료를 열 수도 있습니다.
+2. 예제에서 0행 3열을 선택하고 양수 방향과 날짜를 확인하세요. 이 지점의 기간 변화는 −30 mm입니다. 위성에서 멀어진 양을 뜻하며 수직 침하량으로 해석할 수 없습니다.
+3. **지도**에서 기간과 기준을 선택한 뒤 **조건 검토**에서 실제로 쓸 수 있는 칸 수와 관측일을 확인하세요. 유효한 값이 없으면 원인부터 확인하세요. **현장 대조**에서는 양수 방향과 관측 기준을 맞춥니다.
+4. 처음 화면의 **프로젝트**에서 기록을 다시 열 수 있습니다. 기본 작업 저장소는 `%LOCALAPPDATA%\SatSonar\workspace`입니다. 등록한 외부 자료는 원래 위치에 보관하세요.
+
+### 명령줄로 설치 확인과 예제 실행
+
+압축을 푼 최상위 폴더에서 PowerShell을 엽니다. 아래 명령은 앱에서 사용하는 것과 같은 엔진을 호출합니다.
 
 **설치가 정상인지 확인할 때는 이 한 줄만 실행하세요.**
 
 ~~~powershell
-.\SatSonar.Engine.exe check
+.\engine\SatSonar.Engine.exe check
 ~~~
 
 새 임시 자료로 계산과 파일 보호를 검사합니다. 완료하면 임시 자료를 정리하며 사용자 작업 폴더는 건드리지 않습니다. `PASS`와 종료 코드 0이면 다섯 단계가 통과한 것입니다. 실패하면 단계와 원인이 표시됩니다. 네트워크, Python, 별도 시험 도구는 필요하지 않습니다.
@@ -21,7 +30,7 @@ Windows 배포 ZIP을 로컬 폴더에 모두 풀고 `SatSonar.Engine.exe`가 �
 **결과를 직접 살펴보려면** 다음 명령으로 예제를 만드세요.
 
 ~~~powershell
-.\SatSonar.Engine.exe demo .\첫검토
+.\engine\SatSonar.Engine.exe demo .\첫검토
 ~~~
 
 이 한 줄로 합성 자료를 등록하고 지도를 만듭니다. 세션을 닫고 저장된 프로젝트를 다시 열어 현장 대조 결과와 지도 ZIP까지 확인합니다. Python, 로그인, 인터넷 연결이 필요하지 않습니다. 폴더를 생략하면 사용자별 로컬 예제 폴더를 새로 만들고 경로를 출력합니다.
@@ -39,9 +48,9 @@ Windows 배포 ZIP을 로컬 폴더에 모두 풀고 `SatSonar.Engine.exe`가 �
 - `review`는 저장한 지도를 다시 열고 원본까지 대조합니다. `verify`는 받은 ZIP 안의 파일 목록, 크기, 내용을 압축 해제 없이 검사합니다.
 
 ~~~powershell
-.\SatSonar.Engine.exe review .\첫검토
+.\engine\SatSonar.Engine.exe review .\첫검토
 $r = Get-Content -LiteralPath .\첫검토\example-receipt.json -Raw -Encoding utf8 | ConvertFrom-Json
-.\SatSonar.Engine.exe verify (Join-Path .\첫검토 $r.archive)
+.\engine\SatSonar.Engine.exe verify (Join-Path .\첫검토 $r.archive)
 ~~~
 
 [예제 안내](examples/README.md)에서 조건을 바꿨을 때 해석이 어떻게 달라지는지 확인할 수 있습니다.
@@ -51,15 +60,15 @@ $r = Get-Content -LiteralPath .\첫검토\example-receipt.json -Raw -Encoding ut
 분석할 자료는 좌표계, 격자 간격, 변위 단위, 관측일을 가진 지오코딩된 시계열 HDF5입니다. 원본을 수정하지 않습니다. 고유한 새 작업 폴더를 사용하세요. 아래 입력은 방금 만든 예제의 복사본이므로 그대로 연습할 수 있습니다.
 
 ~~~powershell
-.\SatSonar.Engine.exe plan .\첫검토\자료\timeseries.h5 .\현장검토 velocity --point 0,3
+.\engine\SatSonar.Engine.exe plan .\첫검토\자료\timeseries.h5 .\현장검토 velocity --point 0,3
 ~~~
 
 출력의 기간, 기준일, 기준점, 양수 방향, 사용 가능한 관측을 확인합니다. 계속하려면 같은 폴더를 지정합니다.
 
 ~~~powershell
-.\SatSonar.Engine.exe run .\현장검토
-.\SatSonar.Engine.exe review .\현장검토
-.\SatSonar.Engine.exe export .\현장검토
+.\engine\SatSonar.Engine.exe run .\현장검토
+.\engine\SatSonar.Engine.exe review .\현장검토
+.\engine\SatSonar.Engine.exe export .\현장검토
 ~~~
 
 `plan`은 계산 가능 여부를 실제 자료로 확인합니다. `run`은 그 조건과 원본이 여전히 같은지 대조하고 결과를 저장합니다. 새 기준이나 다른 기간을 적용하려면 별도 작업 폴더에 새 계획을 만드세요. 처리 중에는 Ctrl+C로 중지할 수 있습니다. 취소나 실패 원인을 해결한 뒤 아래 방법으로 재시도할 수 있습니다.
@@ -81,7 +90,7 @@ $r = Get-Content -LiteralPath .\첫검토\example-receipt.json -Raw -Encoding ut
 MintPy의 2차원 `velocity.h5`가 있다면 `plan`을 거치지 않고 읽습니다. 아래의 파일 경로와 선택 지점은 실제 자료에 맞춰 바꾸세요.
 
 ~~~powershell
-.\SatSonar.Engine.exe inspect-velocity .\geo_velocity.h5 --point 180,21
+.\engine\SatSonar.Engine.exe inspect-velocity .\geo_velocity.h5 --point 180,21
 ~~~
 
 단위는 mm/년으로 맞춥니다. `velocityStd`가 있으면 원본 표준편차를 함께 기록합니다. 좌표계 코드가 없으면 원본 격자 안의 위치만 다룹니다. 필터는 `--mask` 또는 `--coherence`와 `--threshold`로 직접 선택합니다. 격자가 다르면 원본에 임의로 맞추지 않습니다. 파일에 저장된 속도와 시계열에서 다시 구한 속도는 연도가 바뀌는 구간 등에서 시간축의 정의에 따라 달라질 수 있습니다. [공개 자료 검증과 속도 차이의 예](docs/REAL_DATA.md)를 참고하세요.
@@ -91,7 +100,7 @@ MintPy의 2차원 `velocity.h5`가 있다면 `plan`을 거치지 않고 읽습�
 아래 명령은 **합성 예제 전용**입니다. 현장 파일에서는 부호, 관측각과 수평 이동 가정을 먼저 확인하세요. CSV와 지원하는 XLSX·XLS 양식을 읽습니다. 보간값과 실측 여부가 불명확한 값은 기본적으로 제외합니다.
 
 ~~~powershell
-.\SatSonar.Engine.exe compare .\현장검토 .\첫검토\자료\field.csv --positive down --incidence 60 --assume-zero-horizontal
+.\engine\SatSonar.Engine.exe compare .\현장검토 .\첫검토\자료\field.csv --positive down --incidence 60 --assume-zero-horizontal
 ~~~
 
 - 계측의 양수가 하강이면 `--positive down`, 상승이면 `--positive up`입니다. 입력 부호가 파일과 충돌하면 중지합니다. 공통 실측일 수는 `--minimum`으로 설정합니다.
@@ -112,7 +121,15 @@ MintPy의 2차원 `velocity.h5`가 있다면 `plan`을 거치지 않고 읽습�
 
 ## 소스에서 빌드하기
 
-[소스 저장소](https://github.com/andy4917/satellite-studio-review/tree/product/satsonar)의 `SatSonar.slnx`가 있는 폴더에서 실행합니다. Windows x64, PowerShell 7.2 이상, `global.json`에서 허용한 .NET 10 SDK가 필요합니다. 첫 복원에는 NuGet 패키지 접근이 필요합니다.
+[소스 저장소](https://github.com/andy4917/satellite-studio-review/tree/product/satsonar)의 `SatSonar.slnx`가 있는 폴더에서 실행합니다. Windows x64, PowerShell 7.2 이상, `global.json`에서 허용한 .NET 10 SDK, Node.js 22.12 이상과 npm이 필요합니다. 첫 복원에는 NuGet과 npm 패키지 접근이 필요합니다.
+
+~~~powershell
+.\Build.ps1
+~~~
+
+화면과 엔진을 잠금 파일에 맞춰 빌드합니다. 화면의 자료형, 배포하는 JSON Schema와 실제 엔진의 응답 규격을 대조합니다. 압축 해제 전후의 모든 파일을 대조하고 해제본에서 `check`가 성공해야 최종 ZIP과 SHA-256 파일을 만듭니다. 출력한 경로 옆 `SatSonar\SatSonar.exe`를 바로 실행할 수 있습니다. 기본 출력 위치는 `artifacts\satsonar-날짜-시각`입니다.
+
+엔진만 개발할 때는 아래 명령을 사용하세요.
 
 ~~~powershell
 dotnet restore SatSonar.slnx --locked-mode -m:1
@@ -122,7 +139,6 @@ if ($LASTEXITCODE) { throw '빌드 실패' }
 .\src\Studio.Host\bin\Release\net10.0\SatSonar.Engine.exe check
 ~~~
 
-- `.\Build.ps1`은 독립 실행 ZIP을 만들고 다시 풀어 파일 지문과 API 규격을 대조한 뒤 해제본에서 같은 `check`를 한 번 실행합니다. 성공해야 최종 ZIP이 만들어집니다.
 - 별도 엔진과 수학 모델이 필요한 개발자 확인 절차는 [검증 방법](docs/ENGINEERING.md#검증-방법)에 있습니다.
 - [원본과의 비교 기준, 모듈 구성 및 검증 범위](docs/ENGINEERING.md)와 [구성 요소 고지](notices/README.md)를 확인하세요.
 
