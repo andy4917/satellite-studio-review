@@ -21,7 +21,6 @@ public sealed record FieldReport(int Schema, Dataset Dataset, ComparisonOptions 
 
 public sealed partial class Studies(Workspace store, Jobs jobs)
 {
-    public const int MaxPreviewCells = 256 * 256;
     public Task<JobRecord> StartAsync(MapRequest request)
     {
         var input = store.Find(request.ProjectId, request.DatasetId);

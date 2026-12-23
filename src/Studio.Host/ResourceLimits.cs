@@ -18,7 +18,7 @@ internal sealed record ResourceLimits(
     internal static ResourceLimits Read(Session session) => new(
         session.EngineTimeoutSeconds, MintPyEngine.MaxTimeoutSeconds,
         Protocol.MaxLineLength, Protocol.MaxPending, Jobs.MaxQueued,
-        RasterLimits.DefaultBytes, RasterLimits.BlockBytes, Studies.MaxPreviewCells, Studies.MaxPreviewWindows, GeoRaster.MaxWindowPixels,
+        RasterLimits.DefaultBytes, RasterLimits.BlockBytes, RasterLimits.PreviewCells, RasterLimits.PreviewWindows, GeoRaster.MaxWindowPixels,
         Datasets.MaximumProfilePoints, Datasets.MaximumProfileSamples,
         MapBuilder.MaxCells(Measure.Velocity), MapBuilder.MaxCells(Measure.Change),
         SlopeAnalysis.MaxSelectedCells, SlopeAnalysis.MaxSamples, SlopeAnalysis.MaxDates);

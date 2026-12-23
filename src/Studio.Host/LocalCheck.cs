@@ -7,6 +7,7 @@ using PureHDF;
 using Studio.Backend;
 using Studio.Gis;
 using Studio.MintPy;
+using Studio.Raster;
 using Studio.Science;
 
 namespace Studio.Host;
@@ -48,6 +49,11 @@ internal static class LocalCheck
             }
 
             stage = "등록과 기존 파일 보호";
+            var rates = new VelocityInput(Path.Combine(root, "velocity.h5"), MaskPath: Path.Combine(root, "mask.h5"));
+            var summary = VelocityReader.Read(rates, limit.Token, GeoRaster.CoordinateUnit);
+            var supplied = VelocityReader.ReadWindows(rates, summary.Sources, [new(0, 0, 2, 2)], limit.Token, GeoRaster.CoordinateUnit)[0];
+            Check(supplied.Values is [0, -12, null, null] &&
+                supplied.Support is [RateSupport.Numeric, RateSupport.Numeric, RateSupport.NoData, RateSupport.Filtered]);
             await using (var empty = new Session(Path.Combine(root, "빈 영역"), null, offline: true))
             {
                 var project = empty.Workspace.Create(Guid.NewGuid(), "관측 공백");
@@ -252,6 +258,11 @@ internal static class LocalCheck
         var mask = new H5Dataset(new float[,] { { 1, 1 }, { -9999.9f, 0 } })
         { Attributes = new() { ["missing_value"] = "-9999.9" } };
         new H5File { Attributes = grid, ["mask"] = mask }.Write(Path.Combine(root, "mask.h5"));
+        new H5File
+        {
+            Attributes = new(grid) { ["FILE_TYPE"] = "velocity", ["UNIT"] = "m/year" },
+            ["velocity"] = new double[,] { { 0, -.012 }, { double.NaN, 1 } }
+        }.Write(Path.Combine(root, "velocity.h5"));
         File.WriteAllText(Path.Combine(root, "field.csv"), """
             gauge_id,date,ground_mm,row,col,input_positive,is_actual
             A,20240101,100,0,1,down,1

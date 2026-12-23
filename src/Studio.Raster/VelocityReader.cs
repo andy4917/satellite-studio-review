@@ -12,8 +12,54 @@ public static class VelocityReader
         public bool Present(double value) => double.IsFinite(value) && !Missing.Contains(value);
     }
 
+    private sealed record Product(NativeGeometry Grid, string Unit, string Component, RasterReference? Reference,
+        DateOnly? Start, DateOnly? End, double Scale, Plane Rate, Plane? Deviation, Plane? Mask, Plane? Coherence,
+        SourceFingerprint[] Sources);
+
     public static VelocityReport Read(VelocityInput input, CancellationToken token = default,
+        Func<int, string>? coordinateUnit = null) =>
+        Open(input, token, coordinateUnit, product =>
+        {
+            var statistics = Measure(product, input, token);
+            return new VelocityReport(product.Grid, product.Unit, "mm/year", product.Component,
+                Components.PositiveDirection(product.Component), product.Reference, product.Start, product.End,
+                statistics.Numeric, statistics.Zeros, statistics.NoData, statistics.Filtered, statistics.Minimum,
+                statistics.Maximum, statistics.Mean, product.Deviation != null, product.Mask != null,
+                input.CoherenceThreshold, statistics.Point, product.Sources);
+        });
+
+    public static VelocityTile[] ReadWindows(VelocityInput input, SourceFingerprint[] sources,
+        RasterWindow[] windows, CancellationToken token = default,
         Func<int, string>? coordinateUnit = null)
+    {
+        RasterLimits.ValidatePreview(windows);
+        ArgumentNullException.ThrowIfNull(sources);
+        if (sources.Length is < 1 or > 3 || sources.Any(s => s is null))
+            throw new ArgumentException("먼저 읽은 속도 자료와 품질 파일의 지문을 지정하세요.");
+        return Open(input, token, coordinateUnit, product =>
+        {
+            // Only open the paths in the user's velocity selection. The receipt is data, never a file list to open.
+            if (!product.Sources.SequenceEqual(sources)) throw new SourceChangedException(input.Path);
+            if (windows.Any(w => !w.Fits(product.Grid.Height, product.Grid.Width)))
+                throw new ArgumentException("속도 자료의 격자 안에서 영역을 선택하세요.");
+            var result = new VelocityTile[windows.Length];
+            for (int i = 0; i < windows.Length; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                var window = windows[i];
+                int count = checked(window.Height * window.Width);
+                var tile = new VelocityTile(window, new double?[count], new RateSupport[count],
+                    product.Deviation is null ? null : new double?[count],
+                    product.Coherence is null ? null : new double?[count]);
+                Measure(product, input, token, tile);
+                result[i] = tile;
+            }
+            return result;
+        });
+    }
+
+    private static T Open<T>(VelocityInput input, CancellationToken token,
+        Func<int, string>? coordinateUnit, Func<Product, T> consume)
     {
         token.ThrowIfCancellationRequested();
         if (input.Row.HasValue != input.Column.HasValue || input.Row < 0 || input.Column < 0)
@@ -22,7 +68,7 @@ public static class VelocityReader
             input.CoherenceThreshold is double threshold && (!double.IsFinite(threshold) || threshold is < 0 or > 1))
             throw new ArgumentException("Use a temporal coherence file and an explicit threshold in [0,1] together.");
         using var files = new SourceFiles(token);
-        var report = Hdf.WithFile(files.Required(input.Path), file =>
+        var result = Hdf.WithFile(files.Required(input.Path), file =>
         {
             var data = Hdf.Required(file, "velocity");
             var shape = Hdf.Dimensions(data, 2);
@@ -48,13 +94,8 @@ public static class VelocityReader
             var reference = metadata.Reference(grid.Height, grid.Width);
             return Optional(input.MaskPath, "mask", mask =>
                 Optional(input.CoherencePath, "temporalCoherence", coherence =>
-                {
-                    var statistics = Measure(grid, input, rate, deviation, mask, coherence, scale, token);
-                    return new VelocityReport(grid, unit, "mm/year", component, Components.PositiveDirection(component),
-                        reference, start, end, statistics.Numeric, statistics.Zeros, statistics.NoData,
-                        statistics.Filtered, statistics.Minimum, statistics.Maximum, statistics.Mean,
-                        deviation != null, mask != null, input.CoherenceThreshold, statistics.Point, files.Snapshot());
-                }));
+                    consume(new(grid, unit, component, reference, start, end, scale, rate,
+                        deviation, mask, coherence, files.Snapshot()))));
 
             Plane Aligned(IH5Group owner, string name)
             {
@@ -69,11 +110,11 @@ public static class VelocityReader
                 return new(extra, info.NoData(displacement: name == "velocityStd"));
             }
 
-            VelocityReport Optional(string? path, string name, Func<Plane?, VelocityReport> visit) =>
+            T Optional(string? path, string name, Func<Plane?, T> visit) =>
                 path is null ? visit(null) : Hdf.WithFile(files.Required(path), quality => visit(Aligned(quality, name)));
         });
-        MintPyReader.VerifySources(report.Sources, token);
-        return report;
+        MintPyReader.VerifySources(files.Snapshot(), token);
+        return result;
     }
 
     private static int RateScale(string? unit) => unit switch
@@ -101,12 +142,19 @@ public static class VelocityReader
         }
     }
 
-    private static Statistics Measure(NativeGeometry grid, VelocityInput input, Plane rate, Plane? deviation,
-        Plane? mask, Plane? coherence, double scale, CancellationToken token)
+    private static Statistics Measure(Product product, VelocityInput input, CancellationToken token, VelocityTile? output = null)
     {
         var result = new Statistics();
-        var window = new RasterWindow(0, 0, grid.Height, grid.Width);
-        foreach (var tile in new ReadBudget(RasterLimits.BlockBytes).Tiles(window, 64))
+        var window = output?.Window ?? new RasterWindow(0, 0, product.Grid.Height, product.Grid.Width);
+        var rate = product.Rate;
+        var deviation = product.Deviation;
+        var mask = product.Mask;
+        var coherence = product.Coherence;
+        // Preview windows are already bounded. Return each one in its native row-major
+        // order, while keeping whole-file summaries on the streaming path.
+        IEnumerable<RasterWindow> blocks = output is null
+            ? new ReadBudget(RasterLimits.BlockBytes).Tiles(window, 64) : [window];
+        foreach (var tile in blocks)
         {
             token.ThrowIfCancellationRequested();
             var values = rate.Values(tile);
@@ -150,17 +198,24 @@ public static class VelocityReader
                 else
                 {
                     support = RateSupport.Numeric;
-                    speed = values[i] * scale;
+                    speed = values[i] * product.Scale;
                     if (!double.IsFinite(speed.Value)) throw new InvalidDataException("Velocity out of range.");
                     if (deviation != null && deviation.Present(errors![i]))
                     {
-                        std = errors[i] * scale;
+                        std = errors[i] * product.Scale;
                         if (!double.IsFinite(std.Value) || std < 0)
                             throw new InvalidDataException("Invalid velocity standard deviation.");
                     }
-                    result.Add(speed.Value);
+                    if (output is null) result.Add(speed.Value);
                 }
-                if (input.Row == tile.Row + i / tile.Width && input.Column == tile.Column + i % tile.Width)
+                if (output is not null)
+                {
+                    output.Values[i] = speed;
+                    output.Support[i] = support;
+                    if (output.SourceStd is { } spread) spread[i] = std;
+                    if (output.TemporalCoherence is { } quality) quality[i] = weight;
+                }
+                else if (input.Row == tile.Row + i / tile.Width && input.Column == tile.Column + i % tile.Width)
                     result.Point = new(input.Row.Value, input.Column.Value, support, speed, std, weight);
             }
         }

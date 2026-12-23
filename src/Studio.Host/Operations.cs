@@ -16,6 +16,7 @@ internal sealed record ProjectDetail(Project Project, JobRecord[] Jobs, Unreadab
 internal sealed record FileInput(string Path);
 internal sealed record InspectRaster(string Path, string Dataset = "timeseries");
 internal sealed record RasterRead(string Path, RasterWindow Window);
+internal sealed record VelocityWindowsRequest(VelocityInput Input, SourceFingerprint[] Sources, RasterWindow[] Windows);
 internal sealed record LocatePoint(Guid ProjectId, Guid DatasetId, double Longitude, double Latitude);
 internal sealed record Location(RasterCell? Cell);
 internal sealed record Pixel(Guid ProjectId, Guid DatasetId, int Row, int Column);
@@ -76,13 +77,16 @@ internal static class Operations
         Sync<FileInput, LegacyInventory>("legacy.inspect", (_, p, _) => Datasets.InspectLegacy(p.Path));
         Sync<InspectRaster, RasterInfo>("raster.inspect", (_, p, t) =>
             MintPyReader.Inspect(LocalPaths.Absolute(p.Path), p.Dataset, t, GeoRaster.CoordinateUnit), reads: true);
+        static VelocityInput LocalVelocity(VelocityInput p) => p with
+        {
+            Path = LocalPaths.Absolute(p.Path),
+            MaskPath = p.MaskPath is null ? null : LocalPaths.Absolute(p.MaskPath),
+            CoherencePath = p.CoherencePath is null ? null : LocalPaths.Absolute(p.CoherencePath)
+        };
         Sync<VelocityInput, VelocityReport>("raster.velocity", (_, p, t) =>
-            VelocityReader.Read(p with
-            {
-                Path = LocalPaths.Absolute(p.Path),
-                MaskPath = p.MaskPath is null ? null : LocalPaths.Absolute(p.MaskPath),
-                CoherencePath = p.CoherencePath is null ? null : LocalPaths.Absolute(p.CoherencePath)
-            }, t, GeoRaster.CoordinateUnit), reads: true);
+            VelocityReader.Read(LocalVelocity(p), t, GeoRaster.CoordinateUnit), reads: true);
+        Sync<VelocityWindowsRequest, VelocityTile[]>("raster.velocityWindows", (_, p, t) =>
+            VelocityReader.ReadWindows(LocalVelocity(p.Input), p.Sources, p.Windows, t, GeoRaster.CoordinateUnit), reads: true);
         Sync<FileInput, GeoRasterInfo>("geotiff.inspect", (_, p, t) =>
             GeoRaster.Inspect(LocalPaths.Absolute(p.Path), t), reads: true);
         Sync<RasterRead, GeoRasterTile>("geotiff.window", (_, p, t) =>

@@ -13,6 +13,10 @@ public enum RateSupport { Numeric, NoData, Filtered }
 public sealed record VelocityPoint(int Row, int Column, RateSupport Status,
     double? MillimetresPerYear, double? SourceStdMillimetresPerYear, double? TemporalCoherence);
 
+/// <summary>Row-major cells on the source's native grid. Rates and standard deviations use mm/year.</summary>
+public sealed record VelocityTile(RasterWindow Window, double?[] Values, RateSupport[] Support,
+    double?[]? SourceStd, double?[]? TemporalCoherence);
+
 /// <summary>Numbers in a supplied rate map are not evidence of acquisition support or a new fit.</summary>
 public sealed record VelocityReport(NativeGeometry Grid, string SourceUnit, string Unit, string Component,
     string PositiveDirection, RasterReference? DeclaredReference, DateOnly? Start, DateOnly? End,

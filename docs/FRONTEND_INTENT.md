@@ -19,7 +19,7 @@
 
 ## 연결 규격
 
-[전체 계약](../contracts/studio-v1.schema.json)은 JSON Schema 2020-12 문서다. 버전은 정수 1이며, 55개 요청, 대응하는 55개 성공 응답, 공통 오류 응답을 포함한다. 기존 v1의 44개 요청과 59개 자료형을 유지한다. 배포 ZIP의 SHA-256은 같은 이름의 `.sha256` 파일에 기록한다. 호스트의 `--schema` 출력과 검증 단계에서 대조한다. 각 메서드의 실제 등록은 `src/Studio.Host/Operations.cs`, 입출력 규칙은 `Protocol.cs`, 검증 가능한 오류 코드는 `src/Studio.Backend/Contracts.cs`에 있다.
+[전체 계약](../contracts/studio-v1.schema.json)은 JSON Schema 2020-12 문서다. 버전은 정수 1이며, 56개 요청, 대응하는 56개 성공 응답, 공통 오류 응답을 포함한다. 기존 v1의 44개 요청과 59개 자료형을 유지한다. 배포 ZIP의 SHA-256은 같은 이름의 `.sha256` 파일에 기록한다. 호스트의 `--schema` 출력과 검증 단계에서 대조한다. 각 메서드의 실제 등록은 `src/Studio.Host/Operations.cs`, 입출력 규칙은 `Protocol.cs`, 검증 가능한 오류 코드는 `src/Studio.Backend/Contracts.cs`에 있다.
 
 ~~~powershell
 .\engine\SatSonar.Engine.exe --workspace "C:\SatSonar\QA" --offline
@@ -60,6 +60,12 @@
 `raster.velocity`는 `velocity` 2차원 배열을 읽는다. `path`와 선택한 원본 `row`·`column`을 보낸다. `maskPath`는 0/1 사용 여부이며 `coherencePath`에는 0에서 1 사이의 `coherenceThreshold`가 필요하다. 격자의 크기, 원점, 간격, 좌표계 및 좌표 단위가 서로 달라지면 중지한다. `grid.epsg=null`인 경우 원본 칸의 수치만 사용한다. 시간축을 추가하거나 좌표를 임의로 변환하지 않는다. 원본 속도와 선택 기간의 재계산값은 서로 구별한다. [연말에 시간축이 달라지는 예](REAL_DATA.md#제공된-속도와-다시-구한-속도가-다를-때)를 참고한다.
 
 `numericCells`는 조건을 통과한 유한값의 개수이며 `zeroCells`를 포함한다. `noDataCells`와 `filteredCells`를 더하면 전체 칸 수가 된다. `sourceStdMillimetresPerYear`는 원본 `velocityStd`에 있는 값이다. 시계열을 처리해 얻는 잔차 `fitRmseMm`와 구별한다. 이 요청은 프로젝트를 수정하거나 분석 이력을 추가하지 않는다.
+
+`raster.velocityWindows`는 위 속도 자료의 분포를 원본 격자에서 읽는다. 새로 계산한 변위 시계열이나 회귀 지도에 사용하지 않는다.
+
+- `input`에는 `raster.velocity`를 호출한 같은 입력을, `sources`에는 그 응답의 `sources` 배열을 그대로 보낸다. 필터·문턱값·파일을 바꾸면 요약부터 다시 읽는다. 다른 원본을 읽었거나 같은 파일의 내용이 달라지면 `source_changed`를 반환한다.
+- `windows`에는 `{row,column,height,width}`를 1~8개 전달한다. 창마다 65,536칸까지이며 0부터 세는 원본 행·열이다. 응답은 같은 순서의 배열이다. 각 항목의 `window`는 요청 영역과 같다.
+- `values`는 mm/년 단위의 속도, `support`는 `numeric`, `noData`, `filtered` 중 하나다. 원본 결측이 필터보다 우선한다. 수치가 없는 칸은 null이며 0은 유효하다. `sourceStd`는 원본 표준편차(mm/년), `temporalCoherence`는 품질값이다. 해당 자료가 없으면 배열 자체가 null이다. 모든 배열은 행 우선이며 같은 위치끼리 대응한다.
 
 ## 기존 v1 직접 연결 예시
 

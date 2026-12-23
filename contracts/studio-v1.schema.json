@@ -5475,6 +5475,203 @@
       ],
       "additionalProperties": false
     },
+    "VelocityWindowsRequest": {
+      "type": "object",
+      "properties": {
+        "input": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "row": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "default": null
+            },
+            "column": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "default": null
+            },
+            "maskPath": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "coherencePath": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "coherenceThreshold": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "size": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "path",
+              "size",
+              "sha256"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "row": {
+                "type": "integer"
+              },
+              "column": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "width": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "row",
+              "column",
+              "height",
+              "width"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "input",
+        "sources",
+        "windows"
+      ],
+      "additionalProperties": false
+    },
+    "VelocityTileList": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "window": {
+            "type": "object",
+            "properties": {
+              "row": {
+                "type": "integer"
+              },
+              "column": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "width": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "row",
+              "column",
+              "height",
+              "width"
+            ],
+            "additionalProperties": false
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "support": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "numeric",
+                "noData",
+                "filtered"
+              ]
+            }
+          },
+          "sourceStd": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "temporalCoherence": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          }
+        },
+        "required": [
+          "window",
+          "values",
+          "support",
+          "sourceStd",
+          "temporalCoherence"
+        ],
+        "additionalProperties": false
+      }
+    },
     "CancelRequest": {
       "type": "object",
       "properties": {
@@ -12656,6 +12853,64 @@
         },
         "result": {
           "$ref": "#/$defs/VelocityReport"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "raster.velocityWindows"
+        },
+        "params": {
+          "$ref": "#/$defs/VelocityWindowsRequest"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "raster.velocityWindows"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/VelocityTileList"
         }
       }
     },

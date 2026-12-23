@@ -47,6 +47,18 @@ public static class RasterLimits
 {
     public const long DefaultBytes = 512L * 1024 * 1024;
     public const long BlockBytes = 32L * 1024 * 1024;
+    public const int PreviewCells = 256 * 256;
+    public const int PreviewWindows = 8;
+
+    public static void ValidatePreview(RasterWindow[] windows)
+    {
+        ArgumentNullException.ThrowIfNull(windows);
+        if (windows.Length is < 1 or > PreviewWindows)
+            throw new ArgumentException($"한 번에 1~{PreviewWindows}개 영역을 요청하세요.");
+        if (windows.Any(w => w is null || !w.Fits(int.MaxValue, int.MaxValue) ||
+            (long)w.Width * w.Height > PreviewCells))
+            throw new ArgumentException($"행과 열은 0부터 세며 각 영역에서 1~{PreviewCells}칸을 선택하세요.");
+    }
 }
 
 public sealed record RasterScan(RasterInfo Native, RasterGrid Grid, RasterWindow Window,

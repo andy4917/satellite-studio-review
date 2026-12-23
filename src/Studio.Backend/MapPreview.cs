@@ -14,8 +14,6 @@ public sealed record MapPreview(MapSummary? Summary, RasterGrid Grid, RasterWind
 
 public sealed partial class Studies
 {
-    public const int MaxPreviewWindows = 8;
-
     /// <summary>Match the reviewed basis even when the reference cell lies outside the preview.</summary>
     public MapPreview Preview(DatasetKey key, Period period, RasterWindow window, CancellationToken token,
         StudyReference? relativeTo = null) => PreviewBatch(key, period, [window], token, relativeTo)[0];
@@ -25,11 +23,7 @@ public sealed partial class Studies
     public MapPreview[] PreviewBatch(DatasetKey key, Period period, RasterWindow[] windows,
         CancellationToken token, StudyReference? relativeTo = null)
     {
-        ArgumentNullException.ThrowIfNull(windows);
-        if (windows.Length is < 1 or > MaxPreviewWindows)
-            throw new ArgumentException($"한 번에 1~{MaxPreviewWindows}개 영역을 요청하세요.");
-        if (windows.Any(w => w is null || (long)w.Width * w.Height > MaxPreviewCells))
-            throw new ArgumentException($"각 영역에서 최대 {MaxPreviewCells}칸을 선택하세요.");
+        RasterLimits.ValidatePreview(windows);
         var dataset = store.Find(key.ProjectId, key.DatasetId);
         var result = new MapPreview[windows.Length];
         VisitWithReference(dataset, relativeTo, windows, (index, input, basis) =>
