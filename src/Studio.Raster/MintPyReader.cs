@@ -8,13 +8,13 @@ public static class MintPyReader
     private delegate RasterSeries ReadBlock(RasterWindow window, out bool observed);
 
     public static RasterInfo Inspect(string path, string dataset = "timeseries",
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, Func<int, string>? coordinateUnit = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         string name = DatasetName(dataset);
         return Hdf.WithFile(Path.GetFullPath(path), file => RasterMetadata.Inspect(
-            file, name, new ReadBudget(new RasterReadOptions().MaxBytes), cancellationToken));
+            file, name, new ReadBudget(new RasterReadOptions().MaxBytes), cancellationToken, coordinateUnit));
     }
 
     public static RasterSeries Read(string path, RasterReadOptions? options = null,
@@ -86,7 +86,7 @@ public static class MintPyReader
         var result = Hdf.WithFile(path, file =>
         {
             var budget = new ReadBudget(options.MaxBytes);
-            var info = RasterMetadata.Inspect(file, dataset, budget, cancellationToken);
+            var info = RasterMetadata.Inspect(file, dataset, budget, cancellationToken, options.CoordinateUnit);
             var native = info.Grid;
             var window = options.Window ?? new RasterWindow(0, 0, native.Height, native.Width);
             if (window.Height > native.Height - window.Row || window.Width > native.Width - window.Column)

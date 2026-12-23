@@ -78,12 +78,7 @@ public sealed partial class Studies
 
         var origin = new StudyOrigin(input.Reference?.Date,
             input.Reference is { Row: int row, Column: int col } ? new(row, col) : null,
-            input.Reference?.OrbitDirection?.ToUpperInvariant() switch
-            {
-                "ASC" or "ASCENDING" => Orbit.Ascending,
-                "DESC" or "DESCENDING" => Orbit.Descending,
-                _ => Orbit.Unknown
-            });
+            ParseOrbit(input.Reference?.OrbitDirection));
         var period = draft.Period with { Exclude = draft.Period.Exclude?.Order().ToArray() };
         var status = StudyPolicy.Decide(valid > 0, notes.Count > 0, SourceState.Current, true);
         var plan = new StudyPlan(1, "", status, period, observed.Dates, input.Grid, SourceWindow(input),

@@ -4,6 +4,16 @@ namespace Studio.Gis;
 
 public static partial class GeoRaster
 {
+    /// <summary>Resolve the horizontal unit from the EPSG definition shipped with GDAL.</summary>
+    public static string CoordinateUnit(int epsg)
+    {
+        using var reference = GdalRuntime.Reference(epsg);
+        var name = reference.IsProjected() != 0 ? reference.GetLinearUnitsName() : reference.GetAngularUnitsName();
+        if (string.IsNullOrWhiteSpace(name) || name.Equals("unknown", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"EPSG {epsg}의 좌표 단위를 확인할 수 없습니다.");
+        return name;
+    }
+
     /// <summary>Return the CRS linear unit, without treating angular coordinates as metric distances.</summary>
     public static MetricInfo Metric(int epsg)
     {

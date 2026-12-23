@@ -49,8 +49,8 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
         if (asc.Input.Path.Equals(desc.Input.Path, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(SourceDigest(asc), SourceDigest(desc), StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Two different LOS sources are required.");
-        RequireOrbit(asc, "ASC");
-        RequireOrbit(desc, "DESC");
+        RequireOrbit(asc, Orbit.Ascending);
+        RequireOrbit(desc, Orbit.Descending);
         return jobs.SubmitAsync(request.ProjectId, request.JobId, "analysis.decompose", request, context =>
         {
             var a = Load(context, asc);
@@ -110,10 +110,17 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
         return Datasets.Read(dataset, context.Token);
     }
 
-    private static void RequireOrbit(Dataset source, string expected)
+    private static Orbit ParseOrbit(string? value) => value?.Trim().ToUpperInvariant() switch
     {
-        if (source.Reference?.OrbitDirection is { } orbit && !orbit.StartsWith(expected, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Orbit assignment conflicts with source metadata.");
+        "ASC" or "ASCENDING" => Orbit.Ascending,
+        "DESC" or "DESCENDING" => Orbit.Descending,
+        _ => Orbit.Unknown
+    };
+
+    private static void RequireOrbit(Dataset source, Orbit expected)
+    {
+        if (source.Reference?.OrbitDirection is { } declared && ParseOrbit(declared) != expected)
+            throw new ArgumentException("자료에 기록된 궤도가 잘못되었거나 선택과 다릅니다. 상행과 하행을 확인하세요.");
     }
 
     private static string SourceDigest(Dataset dataset) =>
@@ -124,6 +131,7 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
     private static string[] Warnings(Dataset dataset, MapSummary summary, MoranResult? moran)
     {
         List<string> notes = ["Relative displacement. No independent field calibration."];
+        if (ExampleData.Matches(SourceDigest(dataset))) notes.Add("Synthetic training data from the bundled example.");
         if (dataset.Component == "los") notes.Add("LOS is positive toward the satellite. It is not vertical settlement.");
         if (summary.Network.Unknown > 0) notes.Add("Some cells have unverified observation connectivity.");
         if (dataset.Input.MaskPath is null && dataset.Input.CoherencePath is null)

@@ -12,7 +12,8 @@ public static class VelocityReader
         public bool Present(double value) => double.IsFinite(value) && !Missing.Contains(value);
     }
 
-    public static VelocityReport Read(VelocityInput input, CancellationToken token = default)
+    public static VelocityReport Read(VelocityInput input, CancellationToken token = default,
+        Func<int, string>? coordinateUnit = null)
     {
         token.ThrowIfCancellationRequested();
         if (input.Row.HasValue != input.Column.HasValue || input.Row < 0 || input.Column < 0)
@@ -29,6 +30,7 @@ public static class VelocityReader
             if (!string.Equals(metadata.Get("FILE_TYPE"), "velocity", StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Expected a MintPy velocity product.");
             var grid = metadata.Geometry(shape[0], shape[1]);
+            var expected = RasterMetadata.CheckedAxes(grid, coordinateUnit);
             if (input.Row >= grid.Height || input.Column >= grid.Width)
                 throw new ArgumentOutOfRangeException(nameof(input), "Select a point inside the native rate map.");
             string unit = metadata.DeclaredUnit() ?? throw new InvalidDataException("Missing velocity unit.");
@@ -59,7 +61,7 @@ public static class VelocityReader
                 var extra = Hdf.Required(owner, name);
                 var size = Hdf.Dimensions(extra, 2);
                 var info = new RasterMetadata(owner, extra);
-                if (!RasterMetadata.SameGrid(grid, info.Geometry(size[0], size[1])))
+                if (!RasterMetadata.SameGrid(expected, info.Geometry(size[0], size[1])))
                     throw new InvalidDataException($"{name} 격자가 속도 지도와 다릅니다. 행·열, 원점, 간격, 좌표계 및 단위를 확인하세요.");
                 if (name == "velocityStd" && (RateScale(info.DeclaredUnit()) != scale || info.Component() != component))
                     throw new InvalidDataException("Velocity and velocityStd must use the same unit and component.");

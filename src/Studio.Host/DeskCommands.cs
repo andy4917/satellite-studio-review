@@ -14,7 +14,7 @@ internal static class DeskCommands
         token.ThrowIfCancellationRequested();
         if (args is ["inspect-velocity", ..])
         {
-            var report = VelocityReader.Read(DeskOptions.Velocity(args), token);
+            var report = VelocityReader.Read(DeskOptions.Velocity(args), token, Gis.GeoRaster.CoordinateUnit);
             output.Write(StudyText.DescribeVelocity(report));
             return 0;
         }

@@ -40,7 +40,7 @@ public sealed class Datasets(Workspace store)
     internal static Dataset ForPlanning(Guid id, DatasetInput selection, CancellationToken token)
     {
         var input = Normalise(selection);
-        var native = MintPyReader.Inspect(input.Path, input.Dataset, token).Grid;
+        var native = MintPyReader.Inspect(input.Path, input.Dataset, token, Gis.GeoRaster.CoordinateUnit).Grid;
         var area = input.Window ?? new RasterWindow(0, 0, native.Height, native.Width);
         if (area.Row < 0 || area.Column < 0 || area.Height <= 0 || area.Width <= 0 ||
             area.Row > native.Height - area.Height || area.Column > native.Width - area.Width)
@@ -139,7 +139,8 @@ public sealed class Datasets(Workspace store)
     };
 
     private static RasterReadOptions Options(DatasetInput input) =>
-        new(input.Dataset, input.Window, input.MaskPath, input.CoherencePath, input.CoherenceThreshold);
+        new(input.Dataset, input.Window, input.MaskPath, input.CoherencePath, input.CoherenceThreshold)
+        { CoordinateUnit = Gis.GeoRaster.CoordinateUnit };
 
     private static RasterSeries Load(DatasetInput input, CancellationToken token) =>
         MintPyReader.Read(input.Path, Options(input), token);

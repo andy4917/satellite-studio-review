@@ -84,7 +84,7 @@ public sealed class EngineRuns(Jobs jobs, MintPyEngine? engine)
         if (displacement)
         {
             var timeseries = files.Single(p => Path.GetFileName(p) == "timeseries.h5");
-            series = MintPyReader.Inspect(timeseries, cancellationToken: context.Token);
+            series = MintPyReader.Inspect(timeseries, cancellationToken: context.Token, coordinateUnit: Gis.GeoRaster.CoordinateUnit);
             // The graph and the exact processing settings influence later interpretation.
             foreach (string candidate in new[] { "inputs/ifgramStack.h5", "inputs/geometryGeo.h5", "studio.cfg", "smallbaselineApp.cfg" })
             {

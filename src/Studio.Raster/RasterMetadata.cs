@@ -91,6 +91,16 @@ internal sealed class RasterMetadata(IH5Group file, IH5Dataset data)
         Aligned(source.XFirst, source.XStep, other.XFirst, other.XStep, source.Width) &&
         Aligned(source.YFirst, source.YStep, other.YFirst, other.YStep, source.Height);
 
+    internal static NativeGeometry CheckedAxes(NativeGeometry input, Func<int, string>? coordinateUnit)
+    {
+        if (input.Epsg is not int epsg || coordinateUnit is null) return input;
+        string expected = coordinateUnit(epsg);
+        if (!CompatibleUnits(expected, input.XUnit, true) || !CompatibleUnits(expected, input.YUnit, true))
+            throw new InvalidDataException($"EPSG {epsg}의 좌표 단위({expected})와 X_UNIT 또는 Y_UNIT이 다릅니다.");
+        // Resolve omitted units for comparison with companion files only. Preserve the user's declarations on output.
+        return input with { XUnit = expected, YUnit = expected };
+    }
+
     // Preserve the absolute ceiling while bounding accumulated drift even on fine angular grids.
     private static bool Aligned(double origin, double step, double other, double pitch, int cells)
     {
@@ -105,6 +115,9 @@ internal sealed class RasterMetadata(IH5Group file, IH5Dataset data)
         {
             "metre" or "metres" or "meter" or "meters" => "m",
             "degree" or "degrees" or "°" => "deg",
+            "kilometre" or "kilometres" or "kilometer" or "kilometers" => "km",
+            "foot" or "feet" or "international foot" => "ft",
+            "us survey foot" or "us survey feet" or "ftus" or "us-ft" => "ft-us",
             var value => value
         };
         if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b))
@@ -208,7 +221,8 @@ internal sealed class RasterMetadata(IH5Group file, IH5Dataset data)
         return day;
     }
 
-    internal static RasterInfo Inspect(IH5Group file, string name, ReadBudget budget, CancellationToken token)
+    internal static RasterInfo Inspect(IH5Group file, string name, ReadBudget budget, CancellationToken token,
+        Func<int, string>? coordinateUnit = null)
     {
         var data = Hdf.Required(file, name);
         var shape = Hdf.Dimensions(data, 3);
@@ -217,7 +231,7 @@ internal sealed class RasterMetadata(IH5Group file, IH5Dataset data)
             (metadata.Get("FILE_TYPE") is { Length: > 0 } kind &&
              !string.Equals(kind, "timeseries", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("Expected a numeric displacement time series.");
-        var native = metadata.Geometry(shape[1], shape[2]);
+        var native = CheckedAxes(metadata.Geometry(shape[1], shape[2]), coordinateUnit);
         var grid = new RasterGrid(native.Height, native.Width,
             native.Epsg ?? throw new InvalidDataException("An explicit EPSG code is required."),
             native.XFirst, native.YFirst, native.XStep, native.YStep);

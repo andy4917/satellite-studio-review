@@ -72,14 +72,14 @@ internal static class Operations
         });
         Sync<FileInput, LegacyInventory>("legacy.inspect", (_, p, _) => Datasets.InspectLegacy(p.Path));
         Sync<InspectRaster, RasterInfo>("raster.inspect", (_, p, t) =>
-            MintPyReader.Inspect(LocalPaths.Absolute(p.Path), p.Dataset, t), reads: true);
+            MintPyReader.Inspect(LocalPaths.Absolute(p.Path), p.Dataset, t, GeoRaster.CoordinateUnit), reads: true);
         Sync<VelocityInput, VelocityReport>("raster.velocity", (_, p, t) =>
             VelocityReader.Read(p with
             {
                 Path = LocalPaths.Absolute(p.Path),
                 MaskPath = p.MaskPath is null ? null : LocalPaths.Absolute(p.MaskPath),
                 CoherencePath = p.CoherencePath is null ? null : LocalPaths.Absolute(p.CoherencePath)
-            }, t), reads: true);
+            }, t, GeoRaster.CoordinateUnit), reads: true);
         Sync<FileInput, GeoRasterInfo>("geotiff.inspect", (_, p, t) =>
             GeoRaster.Inspect(LocalPaths.Absolute(p.Path), t), reads: true);
         Sync<RasterRead, GeoRasterTile>("geotiff.window", (_, p, t) =>

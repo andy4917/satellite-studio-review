@@ -28,7 +28,11 @@ public sealed record RasterReadOptions(
     string? MaskPath = null,
     string? CoherencePath = null,
     double? CoherenceThreshold = null,
-    long MaxBytes = RasterLimits.DefaultBytes);
+    long MaxBytes = RasterLimits.DefaultBytes)
+{
+    // The host supplies its offline CRS catalogue. The HDF reader has no native GIS dependency.
+    public Func<int, string>? CoordinateUnit { get; init; }
+}
 
 public static class RasterLimits
 {
