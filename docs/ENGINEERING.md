@@ -35,7 +35,7 @@
 | `Studio.Survey` | CSV, XLSX, XLS 계측 대장과 좌표 파일 | 수식·매크로를 실행하지 않고 출처와 실측 여부를 보존한다. |
 | `Studio.Regions` | SKATER 구역화와 침하판 피복 계획 | 탐색을 마친 범위, 실제 피복, 최소성 증명을 별도로 반환한다. |
 | `Studio.Slope` | 사면의 지점 쌍 및 구간 비교 | 길이 단위와 관측 날짜, 수평·수직 가정을 검증한다. |
-| `Studio.Catalog` | ASF 메타데이터 조회와 간섭쌍 계획 | 오프라인을 지원하며 원격 주문을 하지 않는다. |
+| `Studio.Catalog` | ASF 메타데이터, 간섭쌍 계획과 HyP3 | 검색과 주문 승인을 분리한다. 오프라인 모드에서는 원격 서비스를 차단한다. |
 | `Studio.MintPy` | 선택한 로컬 엔진을 통한 HyP3, NISAR GUNW, SME2 처리 | 신뢰하는 Python 3.11을 호스트 시작 때 연결한다. 작업 파일에서 임의 실행 파일을 지정할 수 없다. |
 
 ### 실행과 저장
@@ -91,6 +91,7 @@
 ### 개발할 때 필요한 추가 확인
 
 - Windows 패키지를 만들 때는 `.\Build.ps1`을 실행한다. 패키지 안에 들어갈 문서와 예제는 명시적으로 선택한다. 압축 해제한 파일 전부와 API 규격을 대조하고 해제본에서 같은 로컬 점검을 실행한다.
+- `node assurance/workflows.mjs <SatSonar.Engine.exe 경로>`는 설치본의 계약과 예제, 관측일별 계산 근거, 제거·복원, 전송과 파일 용도를 새 작업공간에서 검증한다. Node.js는 소스 검증에만 필요하다.
 - 별도 엔진을 연결할 때는 [호출 규격](../contracts/studio-v1.schema.json)을 따라 오프라인 호스트에서 `engine.probe`로 버전을 확인한다. 실제 처리 완료 여부는 해당 작업의 상태와 결과로 확인한다.
 - 수치 규칙이나 자료 판독 조건을 바꾸면 아래 명령으로 [Lean 모델](https://github.com/andy4917/satellite-studio-review/blob/product/satsonar/assurance/Model.lean)과 C# 제품의 판정을 대조한다. 소스 폴더에서 .NET과 Lean 4.26.0의 lake가 필요하다.
 
@@ -107,7 +108,7 @@ if ($LASTEXITCODE) { throw '모델 대조 실패' }
 
 한 번의 읽기 요청에서 같은 관측망을 다시 사용할 때는 앞서 확인한 메모리 한도가 현재 한도 이하여야 한다. 한도가 줄면 다시 검사한다. 이 조건을 모델에서 증명하고, 네 가지 한도의 길이 3인 모든 순서와 초기값 102721로 만든 길이 128의 난수열 32개를 C#과 대조한다. 다른 요청으로 넘어가면 파일과 캐시를 다시 연다. 입력 지문은 작업 전후 모두 검사한다.
 
-공용 합성 예제는 `examples/network`에 있다. 실제 공개 연구 자료는 저장소에 포함하지 않는다. 단일 소프트웨어 트리를 빌드할 때 V11 응용 폴더를 읽지 않는다. V11 프로젝트 목록 조회는 지원을 종료했다. 처리 가능한 관측 자료는 `dataset.attach`로 등록한다. NISAR 처리는 `engine.nisar.inspect`와 `engine.dem.inspect`로 입력을 확인한 뒤 `engine.gunw.run`으로 시작한다. 호스트가 실행한 백그라운드 작업자는 이 작업에 복사된 입력 목록만 사용한다. 과학 보조 파일의 출처와 지문은 `src/Studio.MintPy/Python/Origins.props`에 있다. [구성 요소 고지](../notices/README.md)를 참고한다.
+공용 합성 예제는 `examples/network`에 있다. 실제 공개 연구 자료는 저장소에 포함하지 않는다. 단일 소프트웨어 트리를 빌드할 때 V11 응용 폴더를 읽지 않는다. `project.inspectV11`과 `project.importV11`은 선택한 시계열의 지문을 비교해 새 프로젝트에 등록한다. 외부 경로는 직접 선택한다. V11의 관측망 동반 자료는 명시적으로 요청할 때만 읽는다. 일반 `dataset.attach`의 `readNetwork` 기본값은 `true`다. 이전의 보정 설정과 실행 결과는 가져오지 않는다. [작업 예시](OPERATIONS.md)를 참고한다. NISAR 처리는 `engine.nisar.inspect`와 `engine.dem.inspect`로 입력을 확인한 뒤 `engine.gunw.run`으로 시작한다. 호스트가 실행한 백그라운드 작업자는 이 작업에 복사된 입력 목록만 사용한다. 과학 보조 파일의 출처와 지문은 `src/Studio.MintPy/Python/Origins.props`에 있다. [구성 요소 고지](../notices/README.md)를 참고한다.
 
 모델의 지도 한도 검사는 속도 29바이트, 나머지 21바이트의 칸별 배열 예산을 기준으로 한다. 버전 검사는 같은 버전을 지정한 두 요청이 서로 다른 버전을 승인할 수 없음을 다룬다. 운영체제가 파일 변경을 정확히 식별하는지는 별개이므로 실제 파일 덮어쓰기·교체와 마스크 변경을 실행해 확인한다.
 

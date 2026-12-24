@@ -163,4 +163,8 @@ if ($LASTEXITCODE) { throw '엔진 점검 실패' }
 
 `--schema`는 [JSON Schema 2020-12](contracts/studio-v1.schema.json)를 출력합니다. `--workspace <폴더> --offline`으로 실행하면 로컬 프로세스의 표준 입출력에서 한 줄에 한 요청씩 처리합니다. `--batch`는 순서대로 처리한 뒤 제출한 작업까지 확인합니다. 지원하는 메서드는 `system.describe`로 조회합니다. 실패 응답에는 `error.code`와 `error.retryable`이 있습니다. 신뢰하는 로컬 호출자를 전제로 하므로 공개 네트워크로 직접 전달하지 마세요.
 
-ASF 검색은 별도 선택입니다. 조회 영역과 기간이 ASF에 전달됩니다. 인증이 필요한 원자료를 다운로드하거나 유료 작업을 주문하지 않습니다. HyP3와 NISAR 처리는 선택한 로컬 엔진에서만 실행됩니다. `--engine <python.exe>`를 지정하고 `engine.probe`로 버전을 확인하세요. 작업 제한 시간은 `--engine-timeout-seconds`로 변경할 수 있습니다. Python은 창이 없는 백그라운드 프로세스로만 시작합니다. ZIP에는 Python이나 MintPy 실행 환경이 들어 있지 않습니다.
+프로젝트를 목록에서 지우거나 복원할 때, 원본 위치가 바뀌었을 때, V11 시계열을 옮길 때는 [로컬 작업 안내](docs/OPERATIONS.md)를 참고하세요. 새 엔진 기능 중 일부는 명령줄 또는 로컬 API에서만 사용할 수 있습니다.
+
+ASF 검색을 선택하면 조회 영역과 기간이 외부로 전송됩니다. 보호 자료 다운로드에는 인증이 필요합니다. HyP3 주문은 계정·건수·크레딧을 검토하고 명시적으로 승인해야 제출됩니다. 로컬에서 예제를 검토하거나 지도를 저장할 때는 로그인이나 주문이 필요 없습니다.
+
+HyP3와 NISAR 과학 처리는 선택한 로컬 엔진에서 실행합니다. `--engine <python.exe>`를 지정하고 `engine.probe`로 버전을 확인하세요. 작업 제한 시간은 `--engine-timeout-seconds`로 변경할 수 있습니다. Python은 창이 없는 백그라운드 프로세스로만 시작합니다. ZIP에는 Python이나 MintPy 실행 환경이 들어 있지 않습니다.
