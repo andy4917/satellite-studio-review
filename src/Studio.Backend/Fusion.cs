@@ -52,7 +52,11 @@ public sealed partial class Studies
             XFirst = target.Grid.XFirst + window.Column * target.Grid.XStep,
             YFirst = target.Grid.YFirst + window.Row * target.Grid.YStep, Width = window.Width, Height = window.Height
         };
-        var dates = FusionDates(request, asc.Dates, desc.Dates);
+        var selected = FusionDates(request, asc.Dates, desc.Dates);
+        var dates = selected.Append(request.ReferenceDate).Distinct().Order().ToArray();
+        if (selected.Length == 0 || dates.Length < 2)
+            throw new DomainException("date_gap", "Select a supported timeline and a distinct observation or reference date.");
+        var fitPeriod = FitPeriod(selected, dates, request.Period);
         int gap = request.MaximumGapDays ?? 0;
         var upDates = Brackets(asc.Dates);
         var downDates = Brackets(desc.Dates);
@@ -61,7 +65,6 @@ public sealed partial class Studies
         long cells = (long)grid.Width * grid.Height;
         if (cells > (RasterLimits.DefaultBytes - 2 * RasterLimits.BlockBytes) / (16L * dates.Length + 144))
             throw new DomainException("fusion_capacity", "Reduce the selected area or number of target dates.");
-        Displacement.IncludedDates(dates, request.Period);
         return jobs.SubmitAsync(request.ProjectId, request.JobId, "analysis.decomposeAligned", request, async context =>
         {
             var token = context.Token;
@@ -83,8 +86,8 @@ public sealed partial class Studies
                 new(0, 0, grid.Height, grid.Width), origin);
             var east = Series("east", a.Values);
             var vertical = Series("up", b.Values);
-            var x = Displacement.Calculate(east, request.Period, token);
-            var z = Displacement.Calculate(vertical, request.Period, token);
+            var x = Displacement.Calculate(east, fitPeriod, token);
+            var z = Displacement.Calculate(vertical, fitPeriod, token);
             var summary = new AnalysisReport(1, "aligned-two-look-east-up", [asc, desc], [x.Summary, z.Summary], null,
                 ["Zero northward motion. Positive LOS is toward the satellite.",
                  "Common reference cells are held fixed across dates. See alignment.json for dates, geometry and offsets."],
@@ -122,9 +125,20 @@ public sealed partial class Studies
         bool InRange(DateOnly d) => d >= asc[0] && d >= desc[0] && d <= asc[^1] && d <= desc[^1];
         if (!InRange(request.ReferenceDate) || request.SelectedDates?.Any(d => !InRange(d)) == true)
             throw new DomainException("date_gap", "Extrapolation outside either track is not supported.");
-        var result = dates.Where(InRange).Append(request.ReferenceDate).Distinct().Order().ToArray();
-        if (result.Length < 2) throw new DomainException("date_gap", "Select at least two supported dates.");
-        return result;
+        return dates.Where(InRange).Distinct().Order().ToArray();
+    }
+
+    // The component files must contain the zero plane. Only observations on the chosen axis enter the map.
+    internal static Period FitPeriod(DateOnly[] selected, DateOnly[] stored, Period period)
+    {
+        var used = Displacement.IncludedDates(selected, period);
+        return period with
+        {
+            Start = used[0], End = used[^1],
+            Exclude = period.Measure == Measure.Velocity
+                ? stored.Where(day => day >= used[0] && day <= used[^1]).Except(used).ToArray()
+                : null
+        };
     }
 
     private static (FusionReport Report, double[] Condition) SolveFusion(FusionRequest request, RasterGrid grid,

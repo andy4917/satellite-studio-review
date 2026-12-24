@@ -51,8 +51,16 @@ public sealed partial class Studies
         var shape = source.Grid;
         var stencils = new Stencil[count];
         using var transform = new SpatialCoordinates(target.Epsg, shape.Epsg);
-        static double Snap(double xy) =>
-            Math.Abs(xy - Math.Round(xy)) <= Math.ScaleB(Math.Max(1, Math.Abs(xy)), -47) ? Math.Round(xy) : xy;
+        bool commonCrs = target.Epsg == shape.Epsg;
+        static double Snap(double coordinate, double origin, double step)
+        {
+            double nearest = Math.Round(coordinate);
+            double scale = Math.Max(1, Math.Max(Math.Abs(coordinate), Math.Abs(origin / step)));
+            return Math.Abs(coordinate - nearest) <= Math.Min(1e-6, Math.ScaleB(scale, -49)) ? nearest : coordinate;
+        }
+        static double Position(int index, double origin, double step, double first, double increment) =>
+            origin == first && step == increment ? index :
+                Snap(((origin - first) + (index + .5) * step) / increment - .5, first, increment);
         for (int r = 0; r < area.Height; r++)
         {
             token.ThrowIfCancellationRequested();
@@ -60,12 +68,17 @@ public sealed partial class Studies
             {
                 int row = area.Row + r, column = area.Column + c;
                 double y = row, x = column;
-                if (shape != target)
+                if (commonCrs)
+                {
+                    x = Position(column, target.XFirst, target.XStep, shape.XFirst, shape.XStep);
+                    y = Position(row, target.YFirst, target.YStep, shape.YFirst, shape.YStep);
+                }
+                else
                 {
                     var point = transform.Transform(target.XFirst + (column + .5) * target.XStep,
                         target.YFirst + (row + .5) * target.YStep);
-                    x = Snap((point.X - shape.XFirst) / shape.XStep - .5);
-                    y = Snap((point.Y - shape.YFirst) / shape.YStep - .5);
+                    x = Snap((point.X - shape.XFirst) / shape.XStep - .5, shape.XFirst, shape.XStep);
+                    y = Snap((point.Y - shape.YFirst) / shape.YStep - .5, shape.YFirst, shape.YStep);
                 }
                 int i = r * area.Width + c;
                 if (!double.IsFinite(x) || !double.IsFinite(y) || x < margin || y < margin ||
