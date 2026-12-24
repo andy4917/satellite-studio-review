@@ -4,6 +4,48 @@ using Studio.Science;
 
 namespace Studio.Backend;
 
+internal sealed class PendingMap(string directory, string stage, string[] names)
+{
+    private int _published;
+    public string Stage => stage;
+
+    public void Publish(CancellationToken token)
+    {
+        Workspace.CheckRedirect(directory);
+        Workspace.CheckRedirect(stage);
+        while (_published < names.Length)
+        {
+            string name = names[_published];
+            string file = Path.Combine(stage, name);
+            Workspace.RequireRegularFile(file);
+            StudioJson.Commit(() => File.Move(file, Path.Combine(directory, name)), token);
+            _published++;
+        }
+        Directory.Delete(stage);
+    }
+
+    public bool Discard()
+    {
+        try
+        {
+            Workspace.CheckRedirect(directory);
+            Workspace.CheckRedirect(stage);
+            for (int i = 0; i < names.Length; i++)
+            {
+                string file = Path.Combine(i < _published ? directory : stage, names[i]);
+                Workspace.CheckRedirect(file);
+                StudioJson.Commit(() => File.Delete(file), default);
+            }
+            if (Directory.Exists(stage)) StudioJson.Commit(() => Directory.Delete(stage), default);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+}
+
 public sealed partial class Studies
 {
     private static Task<IReadOnlyList<string>> StreamMap(JobContext context, Dataset input, Period period,
@@ -22,7 +64,7 @@ public sealed partial class Studies
         if (draft is not null) names.Insert(0, "study.json");
         if (velocity) names.Add("map-fit-rmse.tif");
         names.Add("map-samples.tif");
-        Directory.CreateDirectory(pending);
+        Workspace.EnsureDirectory(pending);
         try
         {
             using (var csv = StartMapCsv(FileAt("map.csv")))
@@ -68,15 +110,15 @@ public sealed partial class Studies
                     }));
             }
             MintPyReader.VerifySources(input.Sources, token);
-            var outputs = names.Select(name => Path.Combine(context.Directory, name)).ToArray();
+            var outputs = names.Select(FileAt).ToArray();
             token.ThrowIfCancellationRequested();
-            for (int i = 0; i < names.Count; i++) File.Move(FileAt(names[i]), outputs[i]);
+            context.Map = new(context.Directory, pending, [.. names]);
             return Task.FromResult<IReadOnlyList<string>>(outputs);
         }
         finally
         {
-            foreach (string name in names) File.Delete(FileAt(name));
-            Directory.Delete(pending);
+            if (context.Map is null && !new PendingMap(context.Directory, pending, [.. names]).Discard())
+                throw new DomainException("map_cleanup_failed", "Check access to the unpublished map files.", true);
         }
     }
 }

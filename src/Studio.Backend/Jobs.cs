@@ -14,7 +14,10 @@ public sealed record JobRecord(
     DateTimeOffset CreatedUtc, DateTimeOffset? StartedUtc, DateTimeOffset? FinishedUtc,
     ProgressInfo Progress, bool CancellationRequested, Artifact[] Outputs, Failure? Error);
 
-public sealed record JobContext(string Directory, CancellationToken Token, Action<ProgressInfo> Progress);
+public sealed record JobContext(string Directory, CancellationToken Token, Action<ProgressInfo> Progress)
+{
+    internal PendingMap? Map { get; set; }
+}
 
 public static class Completion
 {
@@ -292,6 +295,7 @@ public sealed partial class Jobs : IAsyncDisposable
         var token = entry.Cancel.Token;
         bool acquired = false;
         Failure? failure = null;
+        JobContext? context = null;
         List<Artifact> outputs = [];
         void Report(ProgressInfo info)
         {
@@ -319,11 +323,12 @@ public sealed partial class Jobs : IAsyncDisposable
                 StudioJson.Save(path, entry.Record);
             }
             string folder = Path.GetDirectoryName(path)!;
-            var files = await work(new(folder, token, Report)).ConfigureAwait(false);
+            context = new(folder, token, Report);
+            var files = await work(context).ConfigureAwait(false);
             if (files.Count == 0) throw new InvalidDataException("The job produced no files.");
             Report(new("verifying", "Checking output files."));
             foreach (string file in files.Distinct(StringComparer.OrdinalIgnoreCase))
-                outputs.Add(await DescribeAsync(folder, file, token).ConfigureAwait(false));
+                outputs.Add(await DescribeAsync(context.Map?.Stage ?? folder, file, token).ConfigureAwait(false));
         }
         catch (Exception ex)
         {
@@ -337,6 +342,23 @@ public sealed partial class Jobs : IAsyncDisposable
                 try
                 {
                     var status = Completion.Decide(entry.Record.CancellationRequested, failure, outputs.Count > 0);
+                    if (context?.Map is { } map)
+                    {
+                        if (status == JobStatus.Successful)
+                        {
+                            try { map.Publish(token); }
+                            catch (Exception ex)
+                            {
+                                failure = Failure.From(ex);
+                                status = JobStatus.Failed;
+                            }
+                        }
+                        if (status != JobStatus.Successful && !map.Discard())
+                        {
+                            status = JobStatus.Failed;
+                            failure = new("map_cleanup_failed", "The unpublished map could not be removed. Check file access.", true);
+                        }
+                    }
                     var done = entry.Record with
                     {
                         Status = status,
@@ -346,6 +368,9 @@ public sealed partial class Jobs : IAsyncDisposable
                         Error = status == JobStatus.Dismissed ? new("cancelled", "Cancelled before publication.", false) : failure
                     };
                     entry.Record = CommitTerminal(done);
+                    if (status == JobStatus.Successful && entry.Record.Status == JobStatus.Failed &&
+                        context?.Map is { } unpublished && !unpublished.Discard())
+                        Console.Error.WriteLine("map_cleanup_failed");
                 }
                 finally
                 {
