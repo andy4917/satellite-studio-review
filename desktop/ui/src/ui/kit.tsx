@@ -154,15 +154,26 @@ export function Tips() {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined, shown: Element | null = null
-    const hide = () => { clearTimeout(timer); shown = null; if (box.current?.matches(':popover-open')) box.current.hidePopover() }
+    // 떠 있는 동안 상태가 바뀌면 설명도 따라간다. 막힘이 풀리거나 그 자리가 없어지면 거둔다.
+    const watch = new MutationObserver(() => {
+      const text = shown?.isConnected && shown.getAttribute('data-tip')
+      if (!text) return hide()
+      if (box.current!.textContent !== text) box.current!.textContent = text
+      place(shown!)
+    })
+    const hide = () => { clearTimeout(timer); watch.disconnect(); shown = null; if (box.current?.matches(':popover-open')) box.current.hidePopover() }
     const show = (target: Element) => {
-      const tip = box.current!, text = target.getAttribute('data-tip')
+      const text = target.getAttribute('data-tip')
       if (!text || !target.isConnected) return
       hide()
       shown = target
-      tip.textContent = text
-      tip.showPopover()
-      const at = target.getBoundingClientRect(), { width, height } = tip.getBoundingClientRect()
+      box.current!.textContent = text
+      box.current!.showPopover()
+      place(target)
+      watch.observe(document.body, { subtree: true, childList: true, attributeFilter: ['data-tip'] })
+    }
+    const place = (target: Element) => {
+      const tip = box.current!, at = target.getBoundingClientRect(), { width, height } = tip.getBoundingClientRect()
       tip.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, at.left + at.width / 2 - width / 2))}px`
       tip.style.top = `${at.bottom + height + 14 > innerHeight ? at.top - height - 6 : at.bottom + 6}px`
     }

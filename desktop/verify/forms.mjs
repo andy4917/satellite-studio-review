@@ -9,7 +9,7 @@ import { hands } from './hands.mjs'
 import { inputs } from './inputs.mjs'
 
 plan([
-  '일관성 조건 적용', '실패한 조건의 칸에 이유를 붙임', '실패해도 지도에 적용된 조건을 함께 밝힘', '실패한 직후 스크롤하지 않아도 이유가 보임', '이유를 바로 알리는 영역에 넣음', '실패해도 칸 수와 고른 칸이 그대로', '조건 창을 닫았다 열어도 실패한 조건과 이유가 그대로',
+  '일관성 조건 적용', '적용하는 동안 단추의 설명이 뜸 (대조군)', '포인터를 그대로 두어도, 끝나면 떠 있는 설명이 단추의 지금 상태를 말함', '단추를 누를 수 있게 되면 떠 있던 설명이 사라짐', '실패한 조건의 칸에 이유를 붙임', '실패해도 지도에 적용된 조건을 함께 밝힘', '실패한 직후 스크롤하지 않아도 이유가 보임', '이유를 바로 알리는 영역에 넣음', '실패해도 칸 수와 고른 칸이 그대로', '조건 창을 닫았다 열어도 실패한 조건과 이유가 그대로',
   '마스크만 지우면 이유가 사라지고 이미 적용된 조건이라고만 말함', '같은 실패 조건으로 돌아오면 이유가 다시 보이고 다시 적용할 수 있음', '다시 적용해도 같은 이유로 실패를 알림',
   '맞는 마스크로 바꾸면 이유가 사라짐', '맞는 마스크의 결과', '성공한 뒤 이유가 남지 않음', '일관성 값만 바꾸면 앞 이유가 사라짐', '바꾼 값으로 실패해도 지도에 적용된 값을 밝힘', '되돌리기 단추가 지도의 조건을 넣음', '모든 조건을 비우면 이유가 사라짐', '조건을 풀면 원본 칸 수',
   '자료 열기: 다른 격자의 마스크를 거절', '자료 열기: 조건을 고치면 앞 이유가 사라지고 열림', '검색: 지도 밖의 칸은 나오지 않고 고쳐 적으면 나옴', '현장 기록: 경로를 지우면 이유도 읽는 표시도 남지 않음',
@@ -41,7 +41,14 @@ try {
   await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 }); await app.view(1343, 795)
   await step('속도 지도 조건', async () => {
     await h.drop(wide.path); await h.settled(); await h.cell(240, 330)
-    await open(); await coherence.fill(coherent.coherencePath); await threshold.fill('0.6'); await apply(); await counts(some); check('일관성 조건 적용', await empty() === some && (await flat(line)).includes('일관성 0.60 이상') && await quiet(), `${await empty()} ${await flat(line)}`)
+    await open(); await coherence.fill(coherent.coherencePath); await threshold.fill('0.6')
+    // 떠 있는 설명에 나온 말을 모두 적어 둔다. 누른 뒤로 포인터는 단추 위에 그대로 있다.
+    await page.evaluate(() => { const tip = document.querySelector('.tip'); window.__tips = []; new MutationObserver(() => window.__tips.push(tip.textContent)).observe(tip, { childList: true, characterData: true, subtree: true }) })
+    await apply(); await counts(some); check('일관성 조건 적용', await empty() === some && (await flat(line)).includes('일관성 0.60 이상') && await quiet(), `${await empty()} ${await flat(line)}`)
+    const floating = () => page.evaluate(() => document.querySelector('.tip:popover-open')?.textContent ?? null), state = await button('적용하기').getAttribute('data-tip'), after = await floating(), tips = await page.evaluate(() => window.__tips)
+    check('적용하는 동안 단추의 설명이 뜸 (대조군)', tips.some((text) => text && text !== state), tips.join(' / ')); check('포인터를 그대로 두어도, 끝나면 떠 있는 설명이 단추의 지금 상태를 말함', !!state && after === state, `설명 ${after}, 단추 ${state}`)
+    await page.mouse.move(2, 2); await threshold.focus(); await button('적용하기').hover(); await sleep(300); const before = await floating(); await page.keyboard.type('5'); await sleep(300); const left = await floating()
+    check('단추를 누를 수 있게 되면 떠 있던 설명이 사라짐', !!before && await button('적용하기').getAttribute('aria-disabled') === null && left === null, `${before} → ${left}`); await threshold.fill('0.6'); await page.mouse.move(2, 2); await sleep(300)
     await mask.fill(other); await apply(); let text = await fail(); await app.shot('조건-실패')
     check('실패한 조건의 칸에 이유를 붙임', await panel.locator('.field', { has: mask }).locator('em').count() === 1 && (await flat(panel.locator('.field', { has: mask }).locator('em'))).includes('격자가 다릅니다') && h.plain(text), text)
     check('실패해도 지도에 적용된 조건을 함께 밝힘', text.includes('지도는 바뀌지 않았습니다. 적용된 조건: 일관성 0.60 이상') && !(await flat(line)).includes('마스크'), await flat(line))
