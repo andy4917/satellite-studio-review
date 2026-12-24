@@ -75,6 +75,8 @@ internal static class Operations
         });
         Sync<CreateProject, Project>("project.create", (s, p, _) => s.Workspace.Create(p.ProjectId, p.Name, p.PreserveEmptyOnCancel));
         Sync<ImportProject, Project>("project.import", (s, p, t) => s.Datasets.Import(p, t), reads: true);
+        Sync<V11Inspect, V11Report>("project.inspectV11", (_, p, t) => Workspace.InspectV11(p, t), reads: true);
+        Sync<V11Import, V11Imported>("project.importV11", (s, p, t) => s.Workspace.ImportV11(p, t), reads: true);
         Sync<RenameProject, Project>("project.rename", (s, p, _) => s.Workspace.Rename(p));
         Sync<CopyProject, Project>("project.copy", (s, p, t) => s.Workspace.Copy(p, t));
         Async<ProjectPackage, ProjectPackageInfo>("project.package", (s, p, t) =>

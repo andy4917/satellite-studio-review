@@ -188,7 +188,7 @@ public sealed class Datasets(Workspace store)
 
     private static RasterReadOptions Options(DatasetInput input) =>
         new(input.Dataset, input.Window, input.MaskPath, input.CoherencePath, input.CoherenceThreshold)
-        { CoordinateUnit = Gis.GeoRaster.CoordinateUnit };
+        { CoordinateUnit = Gis.GeoRaster.CoordinateUnit, ReadNetwork = input.ReadNetwork };
 
     internal static void Scan(Dataset snapshot, StudyPoint? point, Action<RasterSeries> setReference,
         Action<RasterSeries> consume, CancellationToken token, MintPyReader.ReadBlocks? prepared, RasterWindow? area = null,

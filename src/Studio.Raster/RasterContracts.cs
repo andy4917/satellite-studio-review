@@ -44,6 +44,7 @@ public sealed record RasterReadOptions(
     // The host supplies its offline CRS catalogue. The HDF reader has no native GIS dependency.
     public Func<int, string>? CoordinateUnit { get; init; }
     public bool CaptureExclusions { get; init; }
+    public bool ReadNetwork { get; init; } = true;
 }
 
 public static class RasterLimits

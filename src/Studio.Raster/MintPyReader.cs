@@ -127,9 +127,13 @@ public static class MintPyReader
             bool[]? eligibility = null;
             return WithQuality(options.MaskPath, "mask", null, mask =>
                 WithQuality(options.CoherencePath, "temporalCoherence", options.CoherenceThreshold, coherence =>
-                    ObservationNetwork.WithReader(Path.GetDirectoryName(path)!, files, info, metadata, cancellationToken,
-                        network => process(new(info, Crop(native, window), window, files.Snapshot()), chunk,
-                            block => Read(block, mask, coherence, network)))));
+                    WithNetwork(network => process(new(info, Crop(native, window), window, files.Snapshot()), chunk,
+                        block => Read(block, mask, coherence, network)))));
+
+            T WithNetwork(Func<ObservationNetwork.Reader, T> consume) =>
+                options.ReadNetwork || info.Component != "los"
+                    ? ObservationNetwork.WithReader(Path.GetDirectoryName(path)!, files, info, metadata, cancellationToken, consume)
+                    : consume((tile, _) => new NetworkStatus[checked(tile.Width * tile.Height)]);
 
             T WithQuality(string? input, string name, double? threshold, Func<QualityLayer?, T> consume)
             {

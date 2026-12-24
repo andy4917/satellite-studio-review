@@ -4,7 +4,8 @@ namespace Studio.Backend;
 
 public sealed record DatasetInput(
     string Path, RasterWindow? Window = null, string? MaskPath = null,
-    string? CoherencePath = null, double? CoherenceThreshold = null, string Dataset = "timeseries");
+    string? CoherencePath = null, double? CoherenceThreshold = null, string Dataset = "timeseries",
+    bool ReadNetwork = true);
 
 public sealed record Dataset(
     Guid Id, DateTimeOffset AddedUtc, DatasetInput Input, RasterGrid Grid, DateOnly[] Dates,
