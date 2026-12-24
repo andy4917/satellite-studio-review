@@ -25,6 +25,7 @@
     <UiDist>$(MSBuildThisFileDirectory)..\ui\dist\</UiDist>
   </PropertyGroup>
   <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
   </ItemGroup>
   <ItemGroup>

@@ -1,5 +1,7 @@
+using System.Buffers;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO.Pipelines;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Channels;
@@ -104,6 +106,39 @@ internal sealed class EngineProcess : IAsyncDisposable
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException) { }
     }
 
+    internal static async Task ReadRepliesAsync(Stream stream, Action<string> receive)
+    {
+        var reader = PipeReader.Create(stream, new StreamPipeReaderOptions(
+            bufferSize: 64 * 1024, minimumReadSize: 4096, leaveOpen: true));
+        long scanned = 0;
+        try
+        {
+            while (true)
+            {
+                var result = await reader.ReadAsync().ConfigureAwait(false);
+                var buffer = result.Buffer;
+                while (buffer.Slice(scanned).PositionOf((byte)'\n') is { } end)
+                {
+                    var data = buffer.Slice(0, end);
+                    if (data.Length > 0 && data.Slice(data.Length - 1).FirstSpan[0] == '\r')
+                        data = data.Slice(0, data.Length - 1);
+                    receive(Encoding.UTF8.GetString(data));
+                    buffer = buffer.Slice(buffer.GetPosition(1, end));
+                    scanned = 0;
+                }
+                if (result.IsCompleted)
+                {
+                    if (!buffer.IsEmpty) receive(Encoding.UTF8.GetString(buffer));
+                    break;
+                }
+                // Scan each byte once, including responses spanning many pipe reads.
+                scanned = buffer.Length;
+                reader.AdvanceTo(buffer.Start, buffer.End);
+            }
+        }
+        finally { await reader.CompleteAsync().ConfigureAwait(false); }
+    }
+
     private async Task ReadAsync()
     {
         var errors = Task.Run(async () =>
@@ -115,7 +150,7 @@ internal sealed class EngineProcess : IAsyncDisposable
                     while (_diagnostics.Count > 20) _diagnostics.Dequeue();
                 }
         });
-        while (await _process.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line) Line?.Invoke(line);
+        await ReadRepliesAsync(_process.StandardOutput.BaseStream, line => Line?.Invoke(line)).ConfigureAwait(false);
         await errors.ConfigureAwait(false);
         await _process.WaitForExitAsync().ConfigureAwait(false);
         string detail;
