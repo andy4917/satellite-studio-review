@@ -173,6 +173,9 @@ internal static class Operations
         Async<BoundaryRequest, JobRecord>("analysis.boundaries", (s, p, _) => s.Studies.StartAsync(p));
         Report<BoundaryReport>("result.boundaries", "boundaries.json");
         Async<SpatialWindow, BoundaryTile>("boundary.window", (s, p, t) => s.Studies.BoundaryWindowAsync(p, t), reads: true);
+        Async<RankRequest, JobRecord>("analysis.ranks", (s, p, _) => s.Studies.StartAsync(p));
+        Report<RankReport>("result.ranks", "ranks.json");
+        Async<RankWindow, RankTile>("ranks.window", (s, p, t) => s.Studies.RankWindowAsync(p, t), reads: true);
         return methods;
     }
 }
