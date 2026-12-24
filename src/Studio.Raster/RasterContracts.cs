@@ -135,6 +135,8 @@ public sealed class RasterInputException : IOException
     internal RasterInputException(string code, string message, Exception? inner = null)
         : base(message, inner) => Code = code;
 
+    internal static RasterInputException MemoryLimit(string message) => new("raster_memory_limit", message);
+
     internal static RasterInputException GridMismatch(string role) => role switch
     {
         "mask" => new("raster_mask_grid", "마스크의 격자가 원본 자료와 다릅니다."),

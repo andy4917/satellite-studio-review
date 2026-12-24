@@ -144,7 +144,7 @@ public static class MintPyReader
                 int depth = info.Dates.Length;
                 long cells = (long)block.Height * block.Width;
                 if (cells > Array.MaxLength / depth)
-                    throw new InvalidDataException("Raster exceeds the supported array size. Select a smaller block.");
+                    throw RasterInputException.MemoryLimit("Raster exceeds the supported array size. Select a smaller block.");
                 var workspace = budget.Reserve(depth, sizeof(int), "dates")
                     .Reserve(cells * depth, sizeof(double), "displacement samples")
                     .Reserve(cells, sizeof(byte) + sizeof(bool), "network status and quality mask");

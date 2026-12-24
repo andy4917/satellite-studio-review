@@ -10,7 +10,7 @@ internal readonly record struct ReadBudget(long Bytes)
     internal ReadBudget Reserve(long count, long itemSize, string purpose)
     {
         if (count < 0 || count > Array.MaxLength || itemSize <= 0 || count > Bytes / itemSize)
-            throw new InvalidDataException($"Raster memory limit exceeded for {purpose}. Select a smaller window.");
+            throw RasterInputException.MemoryLimit($"Raster memory limit exceeded for {purpose}.");
         return new ReadBudget(Bytes - count * itemSize);
     }
 
@@ -22,7 +22,7 @@ internal readonly record struct ReadBudget(long Bytes)
         foreach (var dimension in data.Layout.Chunks)
         {
             if (dimension is 0 or > int.MaxValue || bytes <= 0 || bytes > Bytes / (long)dimension)
-                throw new InvalidDataException($"A decompressed {data.Name} chunk exceeds the raster memory limit.");
+                throw RasterInputException.MemoryLimit($"A decompressed {data.Name} chunk exceeds the raster memory limit.");
             bytes *= (long)dimension;
         }
         return bytes;
@@ -32,7 +32,7 @@ internal readonly record struct ReadBudget(long Bytes)
     {
         int capacity = (int)Math.Min(262144, Bytes / bytesPerPixel);
         return capacity > 0 ? capacity :
-            throw new InvalidDataException("Raster memory limit exceeded for a single working pixel.");
+            throw RasterInputException.MemoryLimit("Raster memory limit exceeded for a single working pixel.");
     }
 
     internal int ScanCapacity(int dates)

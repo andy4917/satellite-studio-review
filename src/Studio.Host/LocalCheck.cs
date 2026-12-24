@@ -49,6 +49,15 @@ internal static class LocalCheck
             }
 
             stage = "등록과 기존 파일 보호";
+            try
+            {
+                MintPyReader.Read(input, new RasterReadOptions(MaxBytes: 1), limit.Token);
+                throw new InvalidDataException("래스터 읽기 한도 초과를 감지하지 못했습니다.");
+            }
+            catch (RasterInputException error)
+            {
+                Check(Failure.From(error) is { Code: "raster_memory_limit", Retryable: false });
+            }
             foreach (var measure in new[] { Measure.Velocity, Measure.Change })
             {
                 int max = MapBuilder.MaxCells(measure);
