@@ -7,5 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Studio.Backend/Studio.Backend.csproj" />
+    <EmbeddedResource Include="GuideTopics.tsv" LogicalName="GuideTopics.tsv" />
+    <EmbeddedResource Include="../../docs/Guide.*.md" LogicalName="%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 </Project>

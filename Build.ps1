@@ -94,6 +94,7 @@ try {
     # Only explicitly selected guides, notices and anonymous samples can leave the source folder.
     foreach ($relative in @(
         'README.md','docs/WORKFLOWS.md','docs/ENGINEERING.md','docs/REAL_DATA.md',
+        'docs/Guide.ko.md','docs/Guide.en.md','docs/Guide.ja.md',
         'contracts/studio-v1.schema.json','examples/README.md','examples/field.csv',
         'examples/network/timeseries.h5','examples/network/maskTempCoh.h5','examples/network/temporalCoherence.h5',
         'examples/network/numInvIfgram.h5','examples/network/inputs/ifgramStack.h5',

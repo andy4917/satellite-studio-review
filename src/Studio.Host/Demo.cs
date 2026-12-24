@@ -18,9 +18,8 @@ internal static class Demo
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "SatSonar", "Examples", Guid.NewGuid().ToString("N")));
 
-    internal static async Task RunAsync(string directory, CancellationToken token, TextWriter log)
+    internal static async Task<string> ExtractAsync(string directory, CancellationToken token)
     {
-        DeskCommands.RequireNewFolder(directory);
         var data = Path.Combine(directory, "자료");
         Directory.CreateDirectory(Path.Combine(data, "inputs"));
         foreach (string name in new[] { "timeseries.h5", "numInvIfgram.h5", "inputs/ifgramStack.h5", "field.csv" })
@@ -30,7 +29,13 @@ internal static class Demo
             await using var output = File.Open(Path.Combine(data, name), FileMode.CreateNew, FileAccess.Write, FileShare.None);
             await input.CopyToAsync(output, token);
         }
+        return data;
+    }
 
+    internal static async Task RunAsync(string directory, CancellationToken token, TextWriter log)
+    {
+        DeskCommands.RequireNewFolder(directory);
+        string data = await ExtractAsync(directory, token);
         var plan = DeskCommands.Prepare(new(directory, new(Path.Combine(data, "timeseries.h5")),
             new(Measure.Velocity), new(0, 3), null), token);
         if (!plan.CanRun) throw new InvalidDataException("예제에 사용할 관측값이 없습니다.");

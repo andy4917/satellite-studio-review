@@ -13,6 +13,9 @@ internal static class Program
         압축을 푼 폴더에서 PowerShell을 열고 다음과 같이 실행하세요.
 
         .\engine\SatSonar.Engine.exe check
+        .\engine\SatSonar.Engine.exe guide [ko|en|ja]
+        .\engine\SatSonar.Engine.exe find <검색어> [ko|en|ja]
+        .\engine\SatSonar.Engine.exe explain-example [ko|en|ja]
         .\engine\SatSonar.Engine.exe demo [새 작업 폴더]
         .\engine\SatSonar.Engine.exe inspect-velocity <속도.h5> [--point 행,열] [--mask 파일] [--coherence 파일 --threshold 값]
         .\engine\SatSonar.Engine.exe plan <자료.h5> <새 작업 폴더> <change|velocity|epoch> [설정]

@@ -1,0 +1,45 @@
+guide	help.guide	Local	첫 자료와 예제	Start with a sample	サンプルから始める	도움말;가이드;안내서;처음;시작;사용법;가상 자료;무엇을;예제;demo;tutorial;help;入門;使い方
+import	project.import	Local	시계열 자료 열기	Open a time series	時系列を開く	열기;지도 열기;timeseries;HDF5;h5;時系列;새 프로젝트;MintPy 파일
+velocity	raster.velocity	Local	속도 자료 조회	Inspect a velocity file	速度ファイルの確認	velocity.h5;velocity;속도 지도;연간 속도;速度分布
+raster	raster.band	Local	한 층의 값과 단위	Inspect one grid band	バンドの値と単位	GeoTIFF;TIF;지오티프;수치 지도;래스터;HDF;バンド
+movement	analysis.reading	Local	지점의 움직임과 계산일	Point movement and dates used	地点の動きと計算日	LOS;시선 방향;시선방향;연간 속도;기간 변화;관측일 변위;시간 추이;InSAR;결측;지점;밀리미터;추세;움직임;line of sight;trend;displacement;変位;観測日
+support	analysis.coverageChange	Local	계산에 쓸 수 있는 칸 비교	Compare usable cells	計算できるセルの比較	0과 결측;유효 범위;결측;값 없는 칸;관측 수;관측망;왜;zero;no data;nodata;missing;coverage;欠測;有効範囲
+overview	analysis.overview	Local	넓은 지도 요약과 정렬	Map overview and sorted cells	広域の集計と並べ替え	대형 지도;대용량;표;요약;정렬;large;table;sort;一覧;広域
+watch	raster.watch	Local	원본 변경 확인	Recheck a watched source	元ファイルの変更確認	교체;외부 변경;파일 감시;watch;ファイル監視
+plan	study.plan	Local	분석 조건과 기준점	Period and reference checks	解析期間と基準点	기준일;기준점;대상 기간;제외일;시계열 분석;reference;period;基準日
+map	study.run	Local	검토한 지도 저장	Save a reviewed map	確認した地図の保存	저장;산출;계산;지도 생성;map;地図;保存
+export	study.export	Local	결과 지도 묶음	Export a reviewed map	結果の書き出し	공유;ZIP;결과 내보내기;인계;내보내기;export;共有
+history	project.recent	Local	최근 작업과 과거 결과	Recent work and saved results	最近の作業と結果	최근 작업물;기록;불러오기;재개;history;recent;履歴;再開
+reopen	study.review	Local	저장한 조건과 현재 원본 대조	Review a saved study against the source	保存時と現在の資料を照合	이전 결과;다시 열기;옛 설정;다시 보기;재현;reopen;review;結果を開く
+retry	job.retry	Local	중단한 계산 다시 시도	Retry an interrupted job	中断した計算の再試行	재실행;실패;재시도;다시 계산;retry;再試行
+stop	job.dismiss	Local	실행 중인 계산 취소	Cancel a running job	実行中の計算を中止	취소;중지;멈추기;cancel;中止
+copy	project.copy	Local	다른 이름으로 자료 구성 복제	Copy registered inputs	入力の構成を複製	다른 이름으로 저장;복사;중복;복제;copy;duplicate;複製
+link	dataset.relink	Local	옮긴 원본 다시 연결	Reconnect a moved source	移動した資料の再接続	원본 경로;경로 바꾸기;이동;분실;다시 연결;재연결;relink;missing source;再リンク
+remove	project.delete	Local	목록에서 프로젝트 제거	Remove a project from the list	一覧からプロジェクトを除く	지우기;지도 삭제;제거;휴지통;삭제;remove;delete;削除
+restore	project.restore	Local	제거한 프로젝트 복원	Restore a removed project	プロジェクトを戻す	복구;되돌리기;취소한 자료;휴지통;restore;元に戻す
+recover	project.recovery	Local	손상된 프로젝트 복구본 확인	Inspect the recovery copy	復旧用コピーの確認	복구;손상;메타데이터;recovery;復旧
+template	survey.template	Local	현장 계측 양식	Field data template	現場計測のひな型	실측 양식;엑셀;XLSX;CSV;template;帳票
+edit	survey.save	Local	현장 원장 사본 저장	Save a field ledger copy	計測台帳のコピーを保存	원장;수정;편집;계측 파일;현장 자료;ledger;計測データ
+compare	survey.compare	Local	위성과 현장 계측 비교	Compare satellite and field data	衛星と現場計測の比較	현장 대조;실측;계측;입사각;보간;월별;연별;상관;잔차;bias;MAE;RMSE;correlation;interpolation;補間;実測;照合
+track	analysis.decomposeAligned	Local	상·하행 관측으로 동서와 수직 분리	East and up from two tracks	昇降軌道から東西と上下に分解	방향 나누기;분해;수직;LOS;상하행;2.5D;ascending;descending;decomposition;分解;鉛直
+boundary	analysis.boundaries	Local	분석 경계 저장	Save analysis boundaries	解析境界を保存	다각형;블록;경계 편집;구획;경계선;polygon;boundary;境界
+regions	analysis.regions	Local	움직임이 비슷한 구역	Spatially connected groups	空間的につながる区分	구역;구역 나누기;SKATER;그룹화;군집;영역 분할;cluster;地域分割;クラスタリング
+moran	analysis.moran	Local	거리별 공간 자기상관	Spatial correlation by distance	距離ごとの空間自己相関	모란;Moran;Moran's I;모란지수;반감거리;순열;spatial autocorrelation;モラン
+ranks	analysis.ranks	Local	구역별 상대 순위	Relative ranks within blocks	区画ごとの相対順位	순위 변환;동률;백분위;rank;順位変換
+plates	analysis.plates	Local	침하판 대표점과 피복	Representative sites and coverage	代表点とカバー範囲	대표점;반경;미피복;피복률;침하판 자리;settlement plate;coverage radius;沈下板
+slope	analysis.slope	Local	비탈면 형상과 두 지점	Slope profile and endpoints	斜面の断面と端点	사면;사면 분석;경사;단면;두 점;비탈면;slope;profile;斜面
+frames	slope.frame	Local	날짜별 단면 조회	Dated cross sections	日付別の断面	형상;단면도;시점별;frame;断面図
+terrain	terrain.preview	Local	지형과 변위의 입체 비교	Terrain and displacement	地形と変位の立体比較	3D;수치표고;고도;지형;표고;DEM;terrain;標高;立体
+aster	terrain.asterSearch	Network	ASTER 지형 찾기	Find ASTER tiles	ASTERを検索	ASTER;GDEM;CMR;지형 검색
+area	catalog.areaSave	Local	관심 영역 저장	Save an area of interest	対象範囲を保存	AOI;관심 영역;검색 조건;범위 그리기;영역 저장;対象範囲
+search	catalog.search	Network	위성 자료 찾기	Find satellite acquisitions	衛星資料の検索	위성자료;ASF;버스트;SLC;burst;Sentinel-1;検索
+pair	catalog.plan	Local	간섭쌍 후보 비교	Review candidate pairs	干渉ペアの確認	SBAS;페어;쌍 선택;간섭쌍;기선;baseline;pair;干渉ペア
+order	hyp3.review	Account	주문 조건과 크레딧 검토	Review order and credits	注文条件とクレジットの確認	HyP3 주문;주문;크레딧;인증;Earthdata;order;発注
+receive	hyp3.download	Account	주문 결과 내려받기	Receive an order	処理結果の取得	HyP3 다운로드;주문 수령;내려받기;다운로드;download;ダウンロード
+probe	engine.probe	Engine	기존 분석 환경 확인	Check an analysis environment	既存環境の確認	MintPy;Python;환경 연결;GDAL;PROJ;probe;環境
+install	engine.installStatus	Local	전용 분석 환경 설치 상태	Dedicated environment setup status	専用環境の導入状況	MintPy 설치;설치;설치 로그;install;インストール
+hyp3	engine.hyp3.validate	Engine	HyP3 입력 사전 검증	Validate HyP3 input	HyP3入力の検査	HyP3;하입쓰리;궤도;보정;조석;ERA5;전리층
+gunw	engine.gunw.validate	Engine	NISAR GUNW 사전 검증	Validate NISAR GUNW	NISAR GUNWの検査	NISAR;GUNW;타원체;DEM 보정;궤도 혼합;楕円体
+soil	engine.sme2.series	Local	토양 수분 관측일과 품질 조회	Browse soil moisture and quality	土壌水分と品質の確認	SME2;SMAP;토양수분;흙;soil moisture;土壌水分
+ai	agent.review	Approval	선택한 자료의 읽기 범위 확인	Review read-only scope	読み取り範囲の確認	AI;MCP;에이전트;agent;連携
+language	settings.language	Local	안내 언어	Guide language	ガイドの言語	언어;한국어;영어;일본어;Korean;English;Japanese;言語;日本語

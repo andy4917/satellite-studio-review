@@ -61,6 +61,12 @@ internal static class Operations
         Sync<Empty, Capabilities>("system.describe", (s, _, _) =>
             new(Version, s.EngineConfigured, s.Offline, methods.Keys.Order(StringComparer.Ordinal).ToArray()));
         Sync<Empty, ResourceLimits>("system.limits", (s, _, _) => ResourceLimits.Read(s));
+        Sync<LanguageChoice, GuideSettings>("settings.language", (s, p, _) => s.Workspace.GuideSettings(p));
+        Sync<LanguageChoice, GuidePage>("help.guide", (s, p, _) =>
+            Guides.Guide(p.Language ?? s.Workspace.GuideSettings(new()).Language));
+        Sync<FindTopic, TaskMatch[]>("help.search", (s, p, _) =>
+            Guides.Search(p.Query, p.Language ?? s.Workspace.GuideSettings(new()).Language, s.Offline, s.EngineConfigured));
+        Async<Empty, SampleReading>("help.example", (_, _, t) => QuickStart.SampleAsync(t), reads: true);
         Async<CancelRequest, Cancellation>("request.cancel", async (s, p, _) =>
         {
             if (!s.Pending.TryGetValue(p.RequestId, out var active)) return new(false);
