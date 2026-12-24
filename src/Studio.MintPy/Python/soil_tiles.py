@@ -120,7 +120,8 @@ def store_cube(products, layers, folder, rs, cs, area, quality, profile):
         def raster(name):
             dst = files.enter_context(rasterio.open(folder / name, 'w', driver='GTiff', height=rows, width=cols,
                                        count=1, dtype='float32', crs=first.epsg, transform=affine, nodata=np.nan,
-                                       compress='deflate', zlevel=1, tiled=True, blockxsize=TILE, blockysize=TILE))
+                                       compress='deflate', zlevel=1, tiled=True, blockxsize=TILE, blockysize=TILE,
+                                       BIGTIFF='IF_SAFER'))
             dst.set_band_unit(1, 'm^3/m^3')
             dst.update_tags(SOURCE='NISAR SME2', QUALITY_POLICY=profile)
             return dst
@@ -177,8 +178,6 @@ def analyze_sme2(products, root, area, quality):
         for layer in layers:
             check_retrieval_quality(layer)
     rs, cs = selection(layers[0], area)
-    if (rs.stop - rs.start) * (cs.stop - cs.start) > 20_000_000:
-        raise ValueError('Reduce the selected SME2 area to 20,000,000 cells.')
     folder = Path(root) / ('sme2_' + uuid.uuid4().hex)
     folder.mkdir()
     profile = 'recommended' if quality else 'all finite retrievals, including flagged'

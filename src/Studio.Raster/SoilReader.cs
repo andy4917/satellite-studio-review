@@ -78,7 +78,7 @@ public static class SoilReader
             Budget.CheckChunk(values);
             var times = Hdf.Required(file, "date");
             int count = Hdf.Dimensions(times, 1)[0];
-            if (count != shape[0] || (long)shape[1] * shape[2] > 20_000_000)
+            if (count != shape[0])
                 throw new InvalidDataException("The SME2 cube and acquisitions do not agree.");
             var dates = Hdf.Strings(times, Budget.Reserve(count, 512, "soil observation times"));
             for (int i = 0; i < count; i++)

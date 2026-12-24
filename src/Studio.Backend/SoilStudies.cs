@@ -6,8 +6,8 @@ namespace Studio.Backend;
 
 public sealed record Sme2Window(Guid ProjectId, Guid JobId, string Date, RasterWindow Window);
 public sealed record Sme2Export(Guid ProjectId, Guid JobId, Guid SourceJobId, string Date);
-public sealed record SoilObservation(string Date, int Samples, double? Mean, double? Std, double? Minimum,
-    double? Maximum, int[]? QualityCounts);
+public sealed record SoilObservation(string Date, long Samples, double? Mean, double? Std, double? Minimum,
+    double? Maximum, long[]? QualityCounts);
 public sealed record SoilSeries(SoilCube Cube, SoilObservation[] Observations);
 public sealed record SoilSelection(Guid SourceJobId, string SourceSha256, string Date, RasterGrid Grid, string Unit,
     string QualityPolicy);
@@ -30,7 +30,7 @@ public sealed partial class EngineRuns
             throw new InvalidDataException("SME2 provenance does not match the acquisition list.");
 
         var observations = new SoilObservation[cube.Dates.Length];
-        int size = cube.Grid.Width * cube.Grid.Height;
+        long size = (long)cube.Grid.Width * cube.Grid.Height;
         for (int i = 0; i < cube.Dates.Length; i++)
         {
             token.ThrowIfCancellationRequested();
@@ -40,7 +40,7 @@ public sealed partial class EngineRuns
                 (row.N == 0 && (row.Min is not null || row.Max is not null || row.Mean is not null || row.Std is not null)) ||
                 row.Max < row.Min || row.Std < 0 || cube.HasQuality != (row.QualityCounts is not null) ||
                 (row.QualityCounts is { } counts &&
-                 (counts.Length != 6 || counts.Any(x => x < 0) || counts.Sum(x => (long)x) != size)))
+                 (counts.Length != 6 || counts.Any(x => x < 0) || counts.Sum() != size)))
                 throw new InvalidDataException("Invalid SME2 observation summary.");
             observations[i] = new(row.Date, row.N, row.Mean, row.Std, row.Min, row.Max, row.QualityCounts);
         }
@@ -72,8 +72,8 @@ public sealed partial class EngineRuns
             return [output, receipt];
         });
 
-    private sealed record Summary(string Date, int N, double? Mean, double? Std, double? Min, double? Max,
-        int[]? QualityCounts = null);
+    private sealed record Summary(string Date, long N, double? Mean, double? Std, double? Min, double? Max,
+        long[]? QualityCounts = null);
 
     private static Artifact Product(JobRecord record, string name)
     {
