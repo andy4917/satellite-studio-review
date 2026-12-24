@@ -33,9 +33,11 @@ internal static class Program
         Local processing host (protocol 1)
         .\engine\SatSonar.Engine.exe --workspace <directory> [--engine <python.exe> [--engine-timeout-seconds N]] [--offline] [--batch]
         .\engine\SatSonar.Engine.exe --schema
+        .\engine\SatSonar.Engine.exe --mcp
 
         Use UTF-8 JSON Lines on stdin and stdout. --batch runs requests in order.
-        --offline disables remote ASF metadata queries. An engine is optional for native analysis.
+        --offline disables remote data services. An engine is optional for native analysis.
+        --mcp reads a temporary SATSONAR_MCP_GRANT from the environment. No workspace argument is allowed.
         """;
 
     public static async Task<int> Main(string[] args)
@@ -58,6 +60,7 @@ internal static class Program
         }
         using var shutdown = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; shutdown.Cancel(); };
+        if (args is ["--mcp"]) return await ProjectMcp.RunAsync(Console.In, Console.Out, shutdown.Token);
         if (args.Length != 0 && !args[0].StartsWith('-'))
             return await RunLocal(args, shutdown.Token, Console.Out, Console.Error);
         string? directory = null, python = null;

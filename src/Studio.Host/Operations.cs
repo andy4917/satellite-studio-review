@@ -166,6 +166,11 @@ internal static class Operations
         Async<Hyp3History, Hyp3RemoteJob[]>("hyp3.history", (s, p, t) => s.Orders.HistoryAsync(p, t));
         Async<Hyp3JobKey, Hyp3RemoteJob>("hyp3.status", (s, p, t) => s.Orders.StatusAsync(p, t));
         Async<Hyp3Download, JobRecord>("hyp3.download", (s, p, t) => s.Orders.DownloadAsync(p, t));
+        Sync<Empty, AgentDiscovery>("agent.discover", (_, _, _) => AgentShares.Discover());
+        Async<AgentScope, AgentReview>("agent.review", (s, p, t) => s.Agents.ReviewAsync(p, t), reads: true);
+        Async<AgentApproval, AgentGrant>("agent.authorize", (s, p, t) => s.Agents.AuthorizeAsync(p, t), reads: true);
+        Sync<Empty, AgentStatus>("agent.status", (s, _, _) => s.Agents.Status());
+        Async<Empty, bool>("agent.revoke", (s, _, _) => s.Agents.RevokeAsync());
         Async<Empty, EngineInfo>("engine.probe", (s, _, t) => s.Engines.RequireEngine().ProbeAsync(cancellationToken: t), reads: true);
         Async<FileInput, HyP3Inspection>("engine.hyp3.inspect", (s, p, t) =>
             s.Engines.RequireEngine().InspectHyP3Async(p.Path, cancellationToken: t), reads: true);

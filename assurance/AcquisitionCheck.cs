@@ -27,7 +27,8 @@ internal static class AcquisitionCheck
             "Orders.approval proves Orders.Approval using [Orders.mayPost] with axioms #[propext]",
             "Orders.reservation proves Orders.Reservation using [Orders.resolve, Orders.reserved] with axioms #[propext]",
             "Orders.recovery proves Orders.Recovery using [Orders.resolve, Orders.reserved, Orders.mayPost] with axioms #[]",
-            "Orders.byteRange proves Orders.ByteRange using [Orders.canAppend] with axioms #[propext, Quot.sound]"
+            "Orders.byteRange proves Orders.ByteRange using [Orders.canAppend] with axioms #[propext, Quot.sound]",
+            "Orders.shareScope proves Orders.ShareScope using [Orders.grant, Orders.disclose] with axioms #[propext]"
         ];
         if (!(await audit).ReplaceLineEndings("\n").TrimEnd().Split('\n').SequenceEqual(required))
             throw new InvalidDataException("Acquisition kernel audit failed: " + await audit);
@@ -84,7 +85,14 @@ internal static class AcquisitionCheck
         foreach (bool same in new[] { false, true })
             Match($"B {kept} {size} {first} {last} {total} {Flag(same)} {Flag(TransferPolicy.CanAppend(kept, size, first, last, total, same))}");
 
-        if (traces.ReadLine() != null || seen != 16864) throw new InvalidDataException("Incomplete acquisition trace.");
+        for (int i = 0; i < 512; i++)
+        {
+            bool approved = AgentPolicy.MayGrant(Bit(i, 1), Bit(i, 2), Bit(i, 4), Bit(i, 8), Bit(i, 16));
+            bool read = AgentPolicy.MayRead(Bit(i, 32), Bit(i, 64) && approved, Bit(i, 128), Bit(i, 256));
+            Match($"C {i} {Flag(approved)} {Flag(read)}");
+        }
+
+        if (traces.ReadLine() != null || seen != 17376) throw new InvalidDataException("Incomplete acquisition trace.");
         Console.WriteLine($"PASS · {required.Length} acquisition kernel checks · {seen} decisions agreed with the product.");
     }
 }

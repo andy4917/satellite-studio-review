@@ -76,6 +76,21 @@ theorem byteRange : ByteRange := by
     exact ⟨h.1.1.1.1.1, by omega, by omega, by omega, by omega, by omega, by omega⟩
   · intro k n positive less; simp [canAppend, positive, less]
 
+def grant (allowed identity scope unchanged current : Bool) : Bool :=
+  allowed && identity && scope && unchanged && current
+
+def disclose (peer live sameProject included : Bool) : Bool :=
+  peer && live && sameProject && included
+
+def ShareScope : Prop := ∀ a i s u c p l r w,
+  disclose p (l && grant a i s u c) r w = true ↔
+    p = true ∧ l = true ∧ a = true ∧ i = true ∧ s = true ∧
+    u = true ∧ c = true ∧ r = true ∧ w = true
+
+theorem shareScope : ShareScope := by
+  intro a i s u c p l r w
+  simp [grant, disclose, and_assoc]
+
 end Orders
 
 open Lean Orders in
@@ -86,7 +101,8 @@ elab "auditAcquisition" : term => do
     (``approval, ``Approval, [``mayPost]),
     (``reservation, ``Reservation, [``Orders.resolve, ``reserved]),
     (``recovery, ``Recovery, [``Orders.resolve, ``reserved, ``mayPost]),
-    (``byteRange, ``ByteRange, [``canAppend])]
+    (``byteRange, ``ByteRange, [``canAppend]),
+    (``shareScope, ``ShareScope, [``Orders.grant, ``disclose])]
   for (proof, law, core) in required do
     let some (.thmInfo info) := env.checked.get.find? proof | throwError "missing proof {proof}"
     unless info.type == mkConst law do throwError "expected {proof} to prove {law}"
@@ -133,3 +149,7 @@ def main : IO Unit := do
       if l < -9223372036854775808 then continue
       for s in [false, true] do
         IO.println s!"B {k} {n} {f} {l} {t} {flag s} {flag (canAppend k n f l t s)}"
+  for i in [:512] do
+    let allow := grant (bit i 0) (bit i 1) (bit i 2) (bit i 3) (bit i 4)
+    let read := disclose (bit i 5) (bit i 6 && allow) (bit i 7) (bit i 8)
+    IO.println s!"C {i} {flag allow} {flag read}"

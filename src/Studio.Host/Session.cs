@@ -22,6 +22,7 @@ internal sealed class Session : IAsyncDisposable
     public CatalogAreas Areas { get; }
     public SbasStacks Stacks { get; } = new();
     public Hyp3Orders Orders { get; }
+    public AgentShares Agents { get; }
     public bool EngineConfigured { get; }
     public int EngineTimeoutSeconds { get; }
     public bool Offline { get; }
@@ -38,6 +39,7 @@ internal sealed class Session : IAsyncDisposable
         Jobs = new Jobs(Workspace);
         Datasets = new Datasets(Workspace);
         Studies = new Studies(Workspace, Jobs);
+        Agents = new AgentShares(Workspace, Studies);
         Engines = new EngineRuns(Jobs, adapter);
         Areas = new CatalogAreas(directory);
         Orders = new Hyp3Orders(directory, Workspace, Jobs, _http, Stacks, offline);
@@ -49,7 +51,11 @@ internal sealed class Session : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        try { await Jobs.DisposeAsync().ConfigureAwait(false); }
+        try
+        {
+            try { await Agents.DisposeAsync().ConfigureAwait(false); }
+            finally { await Jobs.DisposeAsync().ConfigureAwait(false); }
+        }
         finally
         {
             Orders.Dispose();
