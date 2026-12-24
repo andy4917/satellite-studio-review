@@ -144,6 +144,22 @@ internal static class Operations
         Async<CatalogQuery, CatalogResult>("catalog.search", (s, p, t) => s.Catalog().SearchAsync(p, t));
         Async<StackInput, CatalogResult>("catalog.stack", (s, p, t) => s.Catalog().StackAsync(p.Query, p.Reference, t));
         Sync<PlanInput, PairPlan>("catalog.plan", (_, p, t) => PairPlanner.Plan(p.Scenes, p.Criteria, t));
+        Sync<SaveCatalogArea, CatalogArea>("catalog.areaSave", (s, p, _) => s.Areas.Save(p));
+        Sync<Empty, CatalogArea[]>("catalog.areaList", (s, _, _) => s.Areas.List());
+        Sync<CatalogAreaKey, CatalogArea>("catalog.areaRemove", (s, p, _) => s.Areas.Remove(p));
+        Async<CatalogAreaKey, CatalogResult>("catalog.searchSaved", (s, p, t) => s.Catalog().SearchAsync(s.Areas.Get(p).Query, t));
+        Async<SbasRequest, SbasResult>("catalog.sbas", (s, p, t) => s.Stacks.ReadAsync(s.Catalog(), p, t));
+        Async<CatalogAreaExport, JobRecord>("catalog.areaExport", (s, p, _) => new CatalogAreaExports(s.Areas, s.Jobs).ExportAsync(p));
+        Async<CatalogDownload, JobRecord>("catalog.download", (s, p, t) => s.Orders.DownloadAsync(p, t));
+        Async<EarthdataLogin, Hyp3Account>("hyp3.connect", (s, p, t) => s.Orders.ConnectAsync(p, t));
+        Async<Empty, bool>("hyp3.disconnect", (s, _, t) => s.Orders.DisconnectAsync(t));
+        Async<Empty, Hyp3Account>("hyp3.account", (s, _, t) => s.Orders.AccountAsync(t));
+        Async<Hyp3ReviewRequest, Hyp3Review>("hyp3.review", (s, p, t) => s.Orders.ReviewAsync(p, t));
+        Async<Hyp3Approval, Hyp3Receipt>("hyp3.submit", (s, p, t) => s.Orders.SubmitAsync(p, t));
+        Async<Empty, Hyp3Receipt[]>("hyp3.orders", (s, _, t) => s.Orders.ReceiptsAsync(t));
+        Async<Hyp3History, Hyp3RemoteJob[]>("hyp3.history", (s, p, t) => s.Orders.HistoryAsync(p, t));
+        Async<Hyp3JobKey, Hyp3RemoteJob>("hyp3.status", (s, p, t) => s.Orders.StatusAsync(p, t));
+        Async<Hyp3Download, JobRecord>("hyp3.download", (s, p, t) => s.Orders.DownloadAsync(p, t));
         Async<Empty, EngineInfo>("engine.probe", (s, _, t) => s.Engines.RequireEngine().ProbeAsync(cancellationToken: t), reads: true);
         Async<FileInput, HyP3Inspection>("engine.hyp3.inspect", (s, p, t) =>
             s.Engines.RequireEngine().InspectHyP3Async(p.Path, cancellationToken: t), reads: true);
@@ -173,6 +189,7 @@ internal static class Operations
         Report<RegionReport>("result.regions", "regions.json");
         Report<PlateReport>("result.plates", "plates.json");
         Report<SlopeReport>("result.slope", "slope.json");
+        Report<CatalogAreaReport>("result.area", "products/aoi-export.json");
         Report<EngineReport>("result.engine", "engine.json");
         Async<BoundaryRequest, JobRecord>("analysis.boundaries", (s, p, _) => s.Studies.StartAsync(p));
         Report<BoundaryReport>("result.boundaries", "boundaries.json");

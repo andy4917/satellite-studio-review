@@ -19,6 +19,9 @@ internal sealed class Session : IAsyncDisposable
     public Studies Studies { get; }
     public Datasets Datasets { get; }
     public EngineRuns Engines { get; }
+    public CatalogAreas Areas { get; }
+    public SbasStacks Stacks { get; } = new();
+    public Hyp3Orders Orders { get; }
     public bool EngineConfigured { get; }
     public int EngineTimeoutSeconds { get; }
     public bool Offline { get; }
@@ -36,6 +39,8 @@ internal sealed class Session : IAsyncDisposable
         Datasets = new Datasets(Workspace);
         Studies = new Studies(Workspace, Jobs);
         Engines = new EngineRuns(Jobs, adapter);
+        Areas = new CatalogAreas(directory);
+        Orders = new Hyp3Orders(directory, Workspace, Jobs, _http, Stacks, offline);
     }
 
     public AsfCatalogClient Catalog() => Offline
@@ -47,6 +52,7 @@ internal sealed class Session : IAsyncDisposable
         try { await Jobs.DisposeAsync().ConfigureAwait(false); }
         finally
         {
+            Orders.Dispose();
             Reader.Dispose();
             Workspace.Dispose();
             _http.Dispose();

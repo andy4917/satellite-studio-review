@@ -6,7 +6,8 @@ namespace Studio.Catalog;
 
 internal static class AsfGeoJson
 {
-    internal static CatalogResult Read(ReadOnlyMemory<byte> bytes, CatalogSelection selection, CancellationToken token)
+    internal static CatalogResult Read(ReadOnlyMemory<byte> bytes, CatalogSelection selection, CancellationToken token,
+        Action<CatalogScene, JsonElement>? accept = null)
     {
         try
         {
@@ -34,7 +35,10 @@ internal static class AsfGeoJson
                 if (reason is { } rejected)
                     excluded.Add(new(scene.Id, rejected));
                 else
+                {
+                    accept?.Invoke(scene, feature.GetProperty("properties"));
                     scenes.Add(scene);
+                }
             }
             token.ThrowIfCancellationRequested();
             var ordered = scenes.OrderBy(x => x.Acquired).ThenBy(x => x.Id, StringComparer.Ordinal).ToArray();
