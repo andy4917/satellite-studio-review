@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { count, num, place, signed, unit as unitName } from '../engine/text'
 import type { AnyGrid } from '../map/grid'
@@ -36,7 +37,7 @@ export function Cells({ source, layer, grid, selected, onSelect }: { source: Gri
             <td>{value === null ? <span className="note">{whyEmpty(source!, cell.row, cell.column) ?? '값 없음'}</span> : kinds ? kinds[value]?.name : layer === 'value' ? signed(value, 2) : num(value, layer === 'samples' ? 0 : 2)}</td>
             {extras.map((name) => { const found = source!.at(name, cell.row, cell.column); return <td key={name}>{found === null ? '' : num(found, name === 'samples' ? 0 : 2)}</td> })}</tr>
         })}</tbody></table>
-        {shown < total && <Button onClick={() => setShown(shown + PAGE)}>{`${count(Math.min(PAGE, total - shown))}칸 더 보기`}</Button>}</div>
+        {shown < total && <Button label={`${count(Math.min(PAGE, total - shown))}칸 더 보기`} icon={<ChevronDown size={16} />} onClick={() => setShown(shown + PAGE)} />}</div>
     </>}
   </div>
 }

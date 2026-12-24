@@ -1,8 +1,8 @@
-import { Check as Tick, Crosshair, Download, Plus, Undo2, X } from 'lucide-react'
+import { ArrowLeft, Check as Tick, Crosshair, FileCheck2, FileOutput, FolderOpen, MapPin, Plus, RotateCcw, RotateCw, Save as Disk, Undo2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Dataset, Project } from '../engine/contract'
 import { host } from '../engine/host'
-import { bytes, component, count, direction, explain, fileName, MEASURES, missingReference, NOTES, num, place, signed, SUPPORTS, type Measure } from '../engine/text'
+import { bytes, component, count, direction, fileName, MEASURES, missingReference, NOTES, num, place, signed, SUPPORTS, type Measure } from '../engine/text'
 import { aspectOf, coordinates, isGeographic } from '../map/grid'
 import type { Hover } from '../map/renderer'
 import { useMissing, useScale } from '../map/scale'
@@ -15,7 +15,7 @@ import { cx, useLate, useLayout } from '../ui/env'
 import { fold, spot } from '../ui/flight'
 import { Guard } from '../ui/Guard'
 import { morph } from '../ui/morph'
-import { Button, Card, Choices, Field, Popover, Said, Segmented, Trouble } from '../ui/kit'
+import { Button, Card, Choices, Field, Popover, Reveal, Rows, Said, Segmented, Swap, Trouble } from '../ui/kit'
 import { ComparePanel } from './Compare'
 import { Readout, useDock } from './DatePlot'
 import { PointPlot, TopPlot, usePoint } from './Focus'
@@ -37,16 +37,16 @@ export function goHome(key: string) {
 
 export function Study() {
   const { project, opening, openError } = useStudy(), item = useStudy((state) => dataset(state))
-  if (openError) return <main className="pane alone"><Trouble error={openError}><Button kind="primary" onClick={() => go({ name: 'home' })}>모든 지도로</Button></Trouble></main>
+  if (openError) return <main className="pane alone"><Trouble error={openError}><Button kind="primary" label="모든 지도로" icon={<ArrowLeft size={16} />} onClick={() => go({ name: 'home' })} /></Trouble></main>
   if (project && !project.datasets.length) return <Bare project={project} />
-  if (!project || !item) return <main className="pane alone" aria-busy={!!opening}><p role="status">지도를 여는 중</p></main>
+  if (!project || !item) return <main className="pane alone" aria-busy={!!opening}><p role="status">지도를 열고 있습니다</p></main>
   return <Sheet key={item.id} item={item} />
 }
 
 /** 자료를 넣기 전에 멈췄거나 원자료 처리만 한 지도. 처리한 시계열은 기록에서 연다. */
 function Bare({ project: { id, name } }: { project: Project }) {
   const jobs = useStudy((state) => state.jobs.length)
-  return <main className="pane alone"><div className="ask"><h1>{name}</h1><p>이 지도에는 아직 자료가 없습니다.</p><div className="row"><Button kind={jobs ? 'plain' : 'primary'} onClick={() => void browse({ id, name })}>자료 더하기</Button></div>{jobs > 0 && <Records />}</div></main>
+  return <main className="pane alone"><div className="ask"><h1>{name}</h1><p>이 지도에는 아직 자료가 없습니다.</p><div className="row"><Button kind={jobs ? 'plain' : 'primary'} label="자료 더하기" icon={<Plus size={16} />} onClick={() => void browse({ id, name })} /></div>{jobs > 0 && <Records />}</div></main>
 }
 
 function Sheet({ item }: { item: Dataset }) {
@@ -102,7 +102,7 @@ function Sheet({ item }: { item: Dataset }) {
   const native = useMemo(() => nativeOf(item), [item])
   const reference = conditions.referencePoint ? { cell: conditions.referencePoint, changed: true } : native && native !== 'outside' ? { cell: native, changed: false } : null
   const surveyed = useMemo(() => panel === 'compare' && comparison ? { survey: comparison.report.stations.map((entry) => ({ id: entry.id, cell: entry })) } : null, [panel, comparison?.jobId])
-  const several = project!.datasets.length > 1, { merged, plot, dock } = useLayout(), taken = useDock((state) => state.taken), dated = item.dates.length > 1
+  const several = project!.datasets.length > 1, { merged, plot, dock, roomy } = useLayout(), taken = useDock((state) => state.taken), dated = item.dates.length > 1
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || (event.target as Element).closest?.('input')) return
@@ -114,7 +114,7 @@ function Sheet({ item }: { item: Dataset }) {
   }, [])
   return (
     <Pane id={project!.id} grid={grid} aspect={aspect} source={source} same={made?.same} behind={behind} layer={active} scaling={scaling} selected={point} pins={pins} reference={reference} overlay={surveyed ?? state.overlay} labels={state.labels} history={history} name={project!.name} title={<Title item={item} />} describe={`${names.name} ${MEASURES[conditions.measure].name} 지도`}
-      marks={<>{several && <span className="which-file">{fileName(item.input.path)}</span>}{example && <span className="chip">합성 자료</span>}</>}
+      marks={<>{several && <span className="which-file">{fileName(item.input.path)}</span>}{example && <span className="chip">가상 자료</span>}</>}
       picking={picking} onUnpick={() => morph(() => setStudy({ picking: null }))}
       onSelect={(cell, additive) => { const turn = () => additive ? pin(cell) : select(cell); if (!point || additive) morph(turn); else turn() }} onMove={select} onHover={setHover} onEscape={() => morph(() => select(null))} problem={failure} remedy={broken ? { label: '다시 계산하기', run: recalculate } : null} onRetry={() => setAttempt(attempt + 1)}
       onWhole={(src) => keepThumb(project!.id, { src, shape: grid.height * aspect / grid.width, name: project!.name, measure: conditions.measure, component: item.component, start: conditions.start, end: conditions.end, example: example === true, coarse: grid.width < 200, limit: scaling.scale.limit, missing: missing! })}
@@ -131,15 +131,15 @@ function Sheet({ item }: { item: Dataset }) {
           <Save conditions={conditions} broken={broken} hollow={current && missing === grid.height * grid.width} /></>}
         </Card>
         <Card className="summary" shows={panel ? `${panel} ${comparison?.jobId ?? ''}` : pins.length ? `비교 ${pins.map(place).join()}` : point ? place(point) : ''} label={panel ? TOOLS[panel] : pins.length ? '칸 비교' : point ? '고른 칸' : '요약'}>
-          <Guard key={panel ?? 'map'} instead={(again) => <Trouble error={NOT_DRAWN}><Button onClick={() => { show(null); select(null); again() }}>닫기</Button></Trouble>}>{panel === 'compare' ? <ComparePanel item={item} conditions={conditions} /> : panel === 'slope' ? <SlopePanel item={item} conditions={conditions} /> : panel === 'regions' ? <RegionsPanel item={item} conditions={conditions} drawn={made} /> : panel === 'decompose' ? <DecomposePanel item={item} conditions={conditions} /> : panel === 'jobs' ? <JobsPanel />
-            : pins.length ? <Compared item={item} conditions={conditions} /> : point ? <Point item={item} conditions={conditions} point={point} source={current ? source : null} /> : <Overview source={source} names={names} invite="칸을 누르면 움직임을 읽습니다." onSelect={(cell) => morph(() => select(cell))} />}</Guard>
+          <Guard key={panel ?? 'map'} instead={(again) => <Trouble error={NOT_DRAWN}><Button label="닫기" icon={<X size={16} />} onClick={() => { show(null); select(null); again() }} /></Trouble>}>{panel === 'compare' ? <ComparePanel item={item} conditions={conditions} /> : panel === 'slope' ? <SlopePanel item={item} conditions={conditions} /> : panel === 'regions' ? <RegionsPanel item={item} conditions={conditions} drawn={made} /> : panel === 'decompose' ? <DecomposePanel item={item} conditions={conditions} /> : panel === 'jobs' ? <JobsPanel />
+            : pins.length ? <Compared item={item} conditions={conditions} /> : point ? <Point item={item} conditions={conditions} point={point} source={current ? source : null} /> : <><Overview source={source} names={names} invite="칸을 누르면 움직임을 읽습니다." onSelect={(cell) => morph(() => select(cell))} />{!plot && roomy && dated && <TopPlot item={item} drawn={made} />}</>}</Guard>
         </Card>
         {plot > 0 && dated && !taken && !pins.length && (point ? panel && <PointPlot item={item} conditions={conditions} point={point} source={current ? source : null} /> : <TopPlot item={item} drawn={made} />)}
       </>} />
   )
 }
 
-export const TOOLS = { compare: '현장 대조', slope: '사면', regions: '구역', decompose: '방향 분해', jobs: '기록' }
+export const TOOLS = { compare: '현장 대조', slope: '비탈면', regions: '구역', decompose: '방향 나누기', jobs: '기록' }
 
 /** 지도의 이름. 누르면 이 지도에 든 자료와 그 원본이 보인다. */
 function Title({ item }: { item: Dataset }) {
@@ -156,12 +156,12 @@ function Title({ item }: { item: Dataset }) {
       {input.maskPath && <div><dt>마스크</dt><dd>{fileName(input.maskPath)}</dd></div>}
       {input.coherencePath && <div><dt>일관성</dt><dd>{num(input.coherenceThreshold ?? 0, 2)} 이상</dd></div>}
     </dl>
-    <div className="stack"><Button onClick={() => void host('file.reveal', { path: input.path }).catch(() => verifySource(item))}>원본이 있는 폴더 열기</Button><Button onClick={() => { close(); void verifySource(item) }}>원본이 그대로인지 확인</Button>
-      <Button icon={<Plus size={16} />} onClick={() => { close(); void browse({ id, name }) }}>이 지도에 자료 더하기</Button></div>
+    <div className="icons"><Button label="원본 폴더 열기" icon={<FolderOpen size={16} />} onClick={() => void host('file.reveal', { path: input.path }).catch(() => verifySource(item))} /><Button label="원본이 그대로인지 확인" icon={<FileCheck2 size={16} />} onClick={() => { close(); void verifySource(item) }} />
+      <Button label="자료 더하기" icon={<Plus size={16} />} onClick={() => { close(); void browse({ id, name }) }} /></div>
   </>}</Popover>
 }
 
-const MEANINGS: Record<Measure, string> = { velocity: '기간 안의 관측에 맞춘 직선의 기울기. 1년에 얼마나 움직이는 추세인지 봅니다', change: '종료일의 값에서 시작일의 값을 뺀 것', epoch: '고른 날까지 쌓인 움직임' }
+const MEANINGS: Record<Measure, string> = { velocity: '관측값에 맞춘 직선의 기울기', change: '종료일의 값에서 시작일의 값을 뺀 것', epoch: '고른 날까지 쌓인 움직임' }
 
 /** 고른 칸 하나의 값과 그 값이 나온 관측. */
 function Point(props: { item: Dataset; conditions: Conditions; point: Cell; source: GridSource | null }) {
@@ -176,7 +176,7 @@ function Point(props: { item: Dataset; conditions: Conditions; point: Cell; sour
         <p>{direction(item.component, shown.conditions.measure, shown.value)}</p>
       </> : <><p className="big void"><strong>값 없음</strong></p><p>{SUPPORTS[shown.support].detail}</p></>}
     </div>
-    {conditions.measure === 'velocity' && shown && shown.value !== null && <p className="note">{shown.samples === 2 ? '관측일 2개를 이은 기울기라 잔차로 확인할 수 없습니다.' : <>관측일 {shown.samples}개에 맞춘 직선, 잔차 {shown.fitRmseMm === null ? '없음' : `${num(shown.fitRmseMm, 2)} mm`}</>}</p>}</Readout>
+    {conditions.measure === 'velocity' && shown && shown.value !== null && <p className="note">{shown.samples === 2 ? '관측일 2개를 이은 직선이라 얼마나 잘 맞는지 확인할 수 없습니다.' : `관측일 ${shown.samples}개에 맞춘 직선입니다.${shown.fitRmseMm === null ? '' : ` 관측값은 직선에서 ${num(shown.fitRmseMm, 2)} mm쯤 벗어납니다.`}`}</p>}</Readout>
     <PointPlot {...props} />
   </>
 }
@@ -186,55 +186,57 @@ const Head = ({ point, at, epsg }: { point: Cell; at?: string | null; epsg?: num
 function Reference({ item, conditions: c, native, point }: { item: Dataset; conditions: Conditions; native: ReturnType<typeof nativeOf>; point: Cell | null }) {
   const own = native === 'outside' ? null : native, now = c.referencePoint ?? own
   return <Popover className="line" label="기준" trigger={<><span>기준점</span><b>{now ? place(now) : native ? '연 영역 밖' : '원본에 없음'}{c.referenceDate && `, ${c.referenceDate}`}</b></>}>{(close) => <>
-    <p>멈춰 있다고 보고 나머지를 잰 곳입니다. 바꾸면 모든 칸의 값이 달라집니다.{c.referencePoint ? ' 지금은 직접 고른 기준점입니다.' : native ? ' 지금은 원본에 적힌 기준점입니다.' : ''}</p>
-    <div className="stack">
-      <Button icon={<Crosshair size={16} />} onClick={() => { close(); morph(() => setStudy({ picking: { prompt: '기준점으로 삼을 칸을 누르세요', mode: 'cell', pick: (cell) => morph(() => { setStudy({ picking: null }); edit({ referencePoint: own && sameCell(cell, own) ? null : cell }) }) } })) }}>지도에서 기준점 고르기</Button>
-      {point && !sameCell(now, point) && <Button onClick={() => { edit({ referencePoint: own && sameCell(point, own) ? null : point }); close() }}>고른 칸 {place(point)}을 기준점으로</Button>}
-      {c.referencePoint && <Button onClick={() => { edit({ referencePoint: null }); close() }}>{own ? `원래 기준점 ${place(own)}로` : '원래 기준으로'}</Button>}
+    <p>멈춰 있다고 보고 나머지를 잰 곳입니다.{c.referencePoint ? ' 지금은 직접 고른 기준점입니다.' : native ? ' 지금은 원본에 적힌 기준점입니다.' : ''}</p>
+    <div className="icons">
+      <Button label="지도에서 기준점 고르기" icon={<Crosshair size={16} />} onClick={() => { close(); morph(() => setStudy({ picking: { prompt: '기준점으로 삼을 칸을 누르세요', mode: 'cell', pick: (cell) => morph(() => { setStudy({ picking: null }); edit({ referencePoint: own && sameCell(cell, own) ? null : cell }) }) } })) }} />
+      {point && !sameCell(now, point) && <Button label={`고른 칸 ${place(point)}을 기준점으로`} icon={<MapPin size={16} />} onClick={() => { edit({ referencePoint: own && sameCell(point, own) ? null : point }); close() }} />}
+      {c.referencePoint && <Button label={own ? `원래 기준점 ${place(own)}로` : '원래 기준으로'} icon={<RotateCcw size={16} />} onClick={() => { edit({ referencePoint: null }); close() }} />}
     </div>
     <Field label="0으로 볼 날짜"><select value={c.referenceDate ?? ''} onChange={(event) => edit({ referenceDate: event.target.value || null })}><option value="">원본 그대로{item.reference?.date ? ` (${item.reference.date})` : ''}</option>{item.dates.map((date) => <option key={date}>{date}</option>)}</select></Field>
   </>}</Popover>
 }
 
 function LineOfSight({ split }: { split: boolean }) {
-  return <><p>위성은 비스듬히 내려다보며 땅까지의 거리를 잽니다. 값은 그 거리가 변한 만큼이고 <strong>위성에 가까워지면 +</strong>입니다.</p><p>땅이 옆으로 움직여도 값이 생기므로 이 값만으로 수직 침하량을 알 수 없습니다.</p>{!split && <p>다른 궤도에서 잰 자료를 이 지도에 더하면 동서와 수직 움직임으로 나눌 수 있습니다.</p>}</>
+  return <><p>위성과 땅 사이의 거리가 변한 양입니다. <strong>가까워지면 +</strong>입니다. 땅이 옆으로 움직여도 값이 바뀌므로 땅이 가라앉은 양과는 다릅니다.</p>{!split && <p>다른 궤도의 자료를 더하면 동서와 수직으로 나눌 수 있습니다.</p>}</>
 }
 
-/** 저장, 저장 중, 저장한 지도. 한 줄이 지금 조건의 상태를 그대로 말한다. */
+/** 되돌리기, 내보내기, 저장. 저장은 지도를 앱 안에 남기고, 내보내기는 이 PC에 파일을 만든다. 저장하지 않은 지도를 내보내면 저장부터 하고 이어 간다. */
 function Save({ conditions, broken, hollow }: { conditions: Conditions; /** 저장한 파일이 저장할 때와 다르다. */ broken: boolean; /** 다 읽었지만 값이 있는 칸이 하나도 없다. */ hollow: boolean }) {
   const { saving, jobs, past, seen, zipping } = useStudy(), engine = useApp((state) => state.engine.kind), saved = savedFor(jobs, conditions)
   const failed = saving?.stage === 'failed' && sameConditions(saving.conditions, conditions) ? saving.error : null
-  const row = useRef<HTMLDivElement>(null), pressed = useRef(false), busy = saving !== null && saving.stage !== 'failed' || zipping
+  const row = useRef<HTMLDivElement>(null), pressed = useRef(0), busy = saving !== null && saving.stage !== 'failed' || zipping, [asked, setAsked] = useState(false)
+  const kept = !!saved && !broken, blocked = (broken ? '다시 계산한 뒤에 저장할 수 있습니다.' : cannotSave({ seen, conditions }, engine)) ?? (hollow ? '값이 있는 칸이 없어 저장할 수 없습니다.' : null)
   // 키보드로 저장했다면 끝난 뒤 초점을 같은 자리의 단추로 돌려준다.
   useEffect(() => {
     if (busy || !pressed.current) return
-    pressed.current = false
-    if (document.activeElement === document.body || document.activeElement?.matches('.card')) [...row.current!.querySelectorAll<HTMLElement>(':scope > button')].at(-1)?.focus({ preventScroll: true })
+    const at = pressed.current
+    pressed.current = 0
+    if (document.activeElement === document.body || document.activeElement?.matches('.card')) [...row.current!.querySelectorAll<HTMLElement>(':scope > button')].at(at)?.focus({ preventScroll: true })
   }, [busy])
-  if (busy) return <Saving key="busy" />
+  // 내보내기 목록은 저장을 마친 자리에서 한 번만 스스로 열린다.
+  useEffect(() => { if (!busy) setAsked(false) }, [busy])
   return <>
-    {failed && <div className="trouble" role="alert"><strong>{explain(failed).title}</strong><p>{explain(failed).detail || explain(failed).action}</p></div>}
-    <div key="idle" ref={row} className="save">
+    <Reveal>{!busy && failed && <Trouble error={failed} />}</Reveal>
+    <Swap id={busy ? 'busy' : 'idle'}>{busy ? <Saving /> : <div ref={row} className="save">
       <Button label="조건 되돌리기 (Ctrl+Z)" blocked={past.length ? null : "되돌릴 조건이 없습니다."} icon={<Undo2 size={17} />} onClick={() => morph(undo)} />
-      {saved && !broken ? <Popover className="saved" label="저장한 지도 내보내기" trigger={<><Tick size={16} aria-hidden />저장됨, 내보내기</>}>{() => <Saved jobId={saved.id} onZip={() => { pressed.current = true }} />}</Popover>
-        : <Button kind="primary" blocked={(broken ? '다시 계산한 뒤에 저장할 수 있습니다.' : cannotSave({ seen, conditions }, engine)) ?? (hollow ? '값이 있는 칸이 없어 저장할 수 없습니다.' : null)} icon={<Download size={16} />} onClick={() => { pressed.current = true; void save() }}>{failed ? '다시 저장' : '지도 저장'}</Button>}
-    </div>
+      {kept ? <Popover key="files" label="내보내기" begin={asked} icon={<FileOutput size={16} />}>{() => <Saved jobId={saved.id} onZip={() => { pressed.current = -2 }} />}</Popover>
+        : <Button key="export" label="내보내기" tip="저장하고 내보내기" blocked={blocked} icon={<FileOutput size={16} />} onClick={() => { setAsked(true); void save().then((done) => { if (!done) setAsked(false) }) }} />}
+      <Button kind={kept ? 'plain' : 'primary'} label={kept ? '저장됨' : failed ? '다시 저장' : '지도 저장'} blocked={kept ? '저장한 지도입니다' : blocked} icon={kept ? <Tick size={16} /> : <Disk size={16} />} onClick={() => { pressed.current = -1; void save() }} />
+    </div>}</Swap>
   </>
 }
 
 function Saved({ jobId, onZip }: { jobId: string; onZip: () => void }) {
   const job = useStudy((state) => state.jobs.find((entry) => entry.id === jobId))!, review = useStudy((state) => state.reviews[jobId])
   useEffect(() => { void loadReview(job) }, [jobId])
-  if (review?.state === 'error') return <Trouble error={review.error}><Button onClick={() => void loadReview(job)}>다시 확인</Button></Trouble>
-  if (review?.state !== 'ready') return <p className="note" role="status">원본과 맞는지 확인하는 중</p>
+  if (review?.state === 'error') return <Trouble error={review.error}><Button label="다시 확인" icon={<RotateCw size={16} />} onClick={() => void loadReview(job)} /></Trouble>
+  if (review?.state !== 'ready') return <p className="note" role="status">원본과 맞는지 확인하고 있습니다</p>
   const { plan, source, canExport } = review.value, notes = plan.notes.filter((note) => NOTES[note].weight === 'caution' && !['lineOfSight', 'partialCoverage', 'focusUnavailable'].includes(note))
   const name = `${useStudy.getState().project!.name} ${MEASURES[plan.period.measure].name} ${plan.period.end}`, pack = () => { onZip(); void exportZip().then((made) => { if (made) void saveProduct(made.job, zipOf(made.job), made.name) }) }
   return <div className="result">
-    {source !== 'current' && <Trouble error={{ code: source === 'changed' ? 'source_changed' : 'source_unavailable', message: '' }}><Button onClick={() => void reloadProject().then(() => loadReview(job))}>다시 확인</Button></Trouble>}
+    {source !== 'current' && <Trouble error={{ code: source === 'changed' ? 'source_changed' : 'source_unavailable', message: '' }}><Button label="다시 확인" icon={<RotateCw size={16} />} onClick={() => void reloadProject().then(() => loadReview(job))} /></Trouble>}
     {notes.length > 0 && <ul className="reasons">{notes.map((note) => { const { title, detail } = note === 'referenceUndeclared' ? missingReference(plan) : NOTES[note]; return <li key={note}><strong>{title}</strong><p>{detail}</p></li> })}</ul>}
-    <div className="stack">
-      <Button kind="primary" onClick={() => void saveProduct(job, 'map.tif', `${name}.tif`)}>GeoTIFF로 내보내기</Button>
-      <Button blocked={canExport ? null : source === 'current' ? '이 지도는 묶어 내보낼 수 없습니다.' : '원본이 등록할 때와 달라 묶어 내보낼 수 없습니다.'} onClick={pack}>조건과 근거까지 ZIP으로</Button>
-    </div>
+    <Rows items={[{ name: 'GeoTIFF', note: '지도', run: () => void saveProduct(job, 'map.tif', `${name}.tif`) },
+      { name: 'ZIP', note: '지도, 조건, 근거', blocked: canExport ? null : source === 'current' ? '이 지도는 ZIP으로 내보낼 수 없습니다.' : '원본이 처음 열었을 때와 달라 ZIP으로 내보낼 수 없습니다.', run: pack }]} />
   </div>
 }

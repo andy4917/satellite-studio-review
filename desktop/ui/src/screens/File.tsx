@@ -43,13 +43,13 @@ function Tiff({ file: { path, info } }: { file: Extract<FileView, { kind: 'tiff'
       <Card className="summary" label={cell ? '고른 칸' : '요약'} shows={cell ? place(cell) : ''}>{cell ? <><header><h2>{place(cell)}<small>{centre(grid, cell.row, cell.column)}</small></h2><Button kind="quiet" label="고른 칸 닫기" icon={<X size={16} />} onClick={() => setCell(null)} /></header>
         <Said>{value !== undefined && [place(cell), value === null ? '값 없음' : `${signed(value, 2)} ${unitName(info.unit)}`]}</Said>
         <div className="reading">{value === undefined ? <p className="big void" aria-busy><strong>&nbsp;</strong></p> : value === null ? <p className="big void"><strong>값 없음</strong></p> : <p className="big"><strong>{signed(value, 2)}</strong><span>{unitName(info.unit)}</span></p>}</div></>
-        : <p>{info.description ? `파일에 “${info.description}”라고 적혀 있습니다. 기준점은 적혀 있지 않습니다.` : '파일에 부호와 기준점이 적혀 있지 않습니다. 만든 곳의 설명과 함께 읽으세요.'}</p>}</Card>
+        : <p>{info.description ? `파일에 “${info.description}”라고 적혀 있습니다.` : '파일에 부호와 기준점이 적혀 있지 않습니다.'}</p>}</Card>
     </>} />
 }
 
 function Zip({ file: { path, files } }: { file: Extract<FileView, { kind: 'zip' }> }) {
   return <main className="pane page"><h1>{fileName(path)}</h1>
-    <p>파일 {files.length}개의 내용이 묶을 때의 기록과 같습니다. 잰 값이 옳다는 뜻은 아닙니다.</p>
-    <table aria-label="묶음에 든 파일"><thead><tr><th>파일</th><th>크기</th></tr></thead><tbody>{files.map((entry) => <tr key={entry.name}><th scope="row" data-tip={`SHA-256 ${entry.sha256}`}>{entry.name}</th><td>{bytes(entry.bytes)}</td></tr>)}</tbody></table>
+    <p>파일 {files.length}개의 내용이 처음 만들 때와 같습니다.</p>
+    <table aria-label="ZIP에 든 파일"><thead><tr><th>파일</th><th>크기</th></tr></thead><tbody>{files.map((entry) => <tr key={entry.name}><th scope="row" data-tip={`SHA-256 ${entry.sha256}`}>{entry.name}</th><td>{bytes(entry.bytes)}</td></tr>)}</tbody></table>
   </main>
 }

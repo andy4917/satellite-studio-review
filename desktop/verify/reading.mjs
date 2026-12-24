@@ -49,7 +49,7 @@ try {
   const { button, radio, controls, summary, flat, step, cell } = h
   await h.ready(); await app.page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 })
   await step('숫자와 색', async () => {
-    const { page } = app; await page.emulateMedia({ colorScheme: 'light' }); await button('합성 자료로 해 보기').click(); await h.settled(); await page.focus('.map-canvas'); const light = await still(); check('밝은 화면: 칸마다 숫자 둘레의 색이 범례에서 그 값의 색과 같음', light.length === 4 && light.every((entry) => matches(entry)), light.map((entry) => `${entry.text} ${entry.seen[0].slice(0, 3)} / ${legendAt(entry, number(entry.text)).map(Math.round)}`).join(' | '))
+    const { page } = app; await page.emulateMedia({ colorScheme: 'light' }); await button('가상 자료로 해 보기').click(); await h.settled(); await page.focus('.map-canvas'); const light = await still(); check('밝은 화면: 칸마다 숫자 둘레의 색이 범례에서 그 값의 색과 같음', light.length === 4 && light.every((entry) => matches(entry)), light.map((entry) => `${entry.text} ${entry.seen[0].slice(0, 3)} / ${legendAt(entry, number(entry.text)).map(Math.round)}`).join(' | '))
     check('범례의 색을 어긋나게 읽으면 다르다고 판정함 (대조군)', light.filter((entry) => matches(entry, 40)).length === 0)
     await page.emulateMedia({ colorScheme: 'dark' }); await sleep(500); await page.focus('.map-canvas'); const dark = await still(); check('어두운 화면: 칸마다 숫자 둘레의 색이 범례에서 그 값의 색과 같음', dark.length === 4 && dark.every((entry) => matches(entry)) && dark[0].legend !== light[0].legend, dark.map((entry) => `${entry.text} ${entry.seen[0].slice(0, 3)}`).join(' | ')); await collect(); await page.emulateMedia({ colorScheme: 'light' }); await sleep(400)
   })
@@ -71,15 +71,15 @@ try {
     await h.drop(wide); await page.locator('.name', { hasText: '넓은 속도.h5' }).waitFor(); await h.settled(); await set(20); shown.beyond = await flat(told); await told.click(); await sleep(500); check('범위를 넓히면 넘은 칸이 없어짐', await told.count() === 0 && Number(await limit()) > 20, await limit()); await collect()
   })
   await step('저장한 기준', async () => {
-    const { page } = app, line = controls.locator('.line', { hasText: '기준점' }); await h.nav('모든 지도'); await page.locator('.tile:not(.add)', { hasText: '합성 예제' }).click(); await h.settled(); await h.save(); await h.settled(); const first = await h.popup(line, '기준'), saved = await h.popup(page.locator('.opener.saved'), '저장한 지도 내보내기')
+    const { page } = app, line = controls.locator('.line', { hasText: '기준점' }); await h.nav('모든 지도'); await page.locator('.tile:not(.add)', { hasText: '가상 예제' }).click(); await h.settled(); await h.save(); await h.settled(); const first = await h.popup(line, '기준'), saved = await h.popup(page.locator('.save button[aria-label=내보내기]'), '내보내기')
     check('저장한 지도: 원본 기준점을 원본에 적힌 것으로 말함', (await h.line('기준점')).startsWith('0행 0열') && first.includes('지금은 원본에 적힌 기준점입니다') && !first.includes('직접 고른'), `${await h.line('기준점')} / ${saved.slice(0, 160)}`)
     await line.click(); await page.getByLabel('0으로 볼 날짜').selectOption('2024-01-13'); await page.keyboard.press('Escape'); await line.click(); await button('지도에서 기준점 고르기').click(); await page.locator('.picking-bar').waitFor(); await page.mouse.click(...await h.spot(0, 3, 2, 4)); await h.settled(); await h.save(); await h.settled()
-    shown.line = await h.line('기준점'); const second = await h.popup(line, '기준'), told = await h.popup(page.locator('.opener.saved'), '저장한 지도 내보내기'); check('저장한 지도: 고른 기준점과 기준일을 그대로 말함', shown.line === '0행 3열, 2024-01-13' && second.includes('지금은 직접 고른 기준점입니다'), shown.line); check('저장한 지도: 고른 기준을 빠졌다고 하지 않음', !/기준점이 (빠져|없)|기준일이 (빠져|없)|기준 정보가 빠져/.test(told), told.slice(0, 200))
-    await cell(0, 3); check('날짜별 그래프의 점 수가 관측일 수와 같음', await summary.locator('.plot .sample').count() === 4, await summary.locator('.plot .sample').count()); await collect()
+    shown.line = await h.line('기준점'); const second = await h.popup(line, '기준'), told = await h.popup(page.locator('.save button[aria-label=내보내기]'), '내보내기'); check('저장한 지도: 고른 기준점과 기준일을 그대로 말함', shown.line === '0행 3열, 2024-01-13' && second.includes('지금은 직접 고른 기준점입니다'), shown.line); check('저장한 지도: 고른 기준을 빠졌다고 하지 않음', !/기준점이 (빠져|없)|기준일이 (빠져|없)|기준 정보가 빠져/.test(told), told.slice(0, 200))
+    await cell(0, 3); check('날짜별 그래프의 점 수가 관측일 수와 같음', await page.locator('.dock-plot .sample, .summary .plot .sample').count() === 4, await page.locator('.dock-plot .sample, .summary .plot .sample').count()); await collect()
   })
   check('어디에도 −0이 없음', words.size > 40 && ![...words].some((word) => /^[−-]0([.,]0+)?$/.test(word)), `글자 ${words.size}가지`)
   const errors = [...app.errors]; await app.close(); app = await launch({ data }); h = hands(app)
-  await h.step('다시 켜기', async () => { await app.page.locator('.tile:not(.add)', { hasText: '합성 예제' }).click({ timeout: 30_000 }); await h.settled(); check('다시 켠 뒤에도 같은 기준점과 기준일', await h.line('기준점') === shown.line && await app.page.locator('.opener.saved').isVisible(), await h.line('기준점')) })
+  await h.step('다시 켜기', async () => { await app.page.locator('.tile:not(.add)', { hasText: '가상 예제' }).click({ timeout: 30_000 }); await h.settled(); check('다시 켠 뒤에도 같은 기준점과 기준일', await h.line('기준점') === shown.line && await app.page.locator('[aria-label=저장됨]').isVisible(), await h.line('기준점')) })
   errors.push(...app.errors); check('화면 오류 없음', errors.length === 0, errors.join(' | ').slice(0, 300))
 } finally { await app.close() }
 await h.step('엔진과 대조', async () => {

@@ -9,7 +9,7 @@ const inputs = testInput('품질/timeseries.h5', '품질/flags.h5', '품질/weig
 const box = fresh('satsonar 일치 확인 '), e = engine(join(box, '작업 저장소'))
 const { call, raw } = e
 const files = [
-  ['합성 예제', { path: join(root, 'examples', 'network', 'timeseries.h5') }, true],
+  ['가상 예제', { path: join(root, 'examples', 'network', 'timeseries.h5') }, true],
   ['품질', { path: join(inputs, '품질', 'timeseries.h5'), maskPath: join(inputs, '품질', 'flags.h5'), coherencePath: join(inputs, '품질', 'weights.h5'), coherenceThreshold: 0.8 }, false],
   ['등간격', { path: join(inputs, '실측 대조', '등간격.h5') }, false]
 ]

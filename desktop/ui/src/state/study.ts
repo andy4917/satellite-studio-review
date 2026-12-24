@@ -70,7 +70,7 @@ interface StudyStore {
   reviews: Record<string, Loadable<StudyReview>>
   saving: Saving | null
   layer: LayerName
-  /** 엔진이 자료 내용으로 판단한, 배포된 합성 자료인지. 모르면 null. */
+  /** 엔진이 자료 내용으로 판단한, 배포된 가상 자료인지. 모르면 null. */
   example: boolean | null
   panel: Tool | null
   overlay: Overlay
@@ -230,7 +230,7 @@ function refreshReading() {
       const value: PointReading = { cell: point, conditions, series: null, value: cell.values[0] ?? null, samples: cell.samples[0] ?? 0, fitRmseMm: cell.fitRmseMm?.[0] ?? null, support: cell.support[0]! }
       if (!signal.aborted) set({ reading: { state: 'ready', value } })
       const series = await history
-      if (!series) throw new Error('선택 지점의 시계열을 받지 못했습니다.')
+      if (!series) throw new Error('고른 칸의 날짜별 값을 읽지 못했습니다.')
       if (!signal.aborted) set({ reading: { state: 'ready', value: { ...value, series } } })
     } catch (reason) {
       const error = await trueCause(reason, key)
@@ -275,7 +275,7 @@ export function chooseDataset(id: string, conditions?: Conditions, point: Cell |
   if (!item) return
   set({ datasetId: id, conditions: conditions ?? defaults(item), past: [], point, pins: [], reading: { state: 'idle' }, bounds: null, comparison: null, layer: 'value', overlay: {}, labels: {}, picking: null, example: null, seen: null })
   const current = () => get().datasetId === id
-  // 저장된 지도만 열 때는 미리보기가 없다. 합성 자료인지 한 칸만 물어 표시가 사라지지 않게 한다.
+  // 저장된 지도만 열 때는 미리보기가 없다. 가상 자료인지 한 칸만 물어 표시가 사라지지 않게 한다.
   call('analysis.preview', { projectId: project.id, datasetId: id, period: { measure: 'epoch', end: item.dates.at(-1)! }, window: { row: 0, column: 0, height: 1, width: 1 } })
     .then(({ isExample }) => { if (current()) set({ example: isExample }) }, () => {})
   call('dataset.bounds', { projectId: project.id, datasetId: id }).then((bounds) => { if (current()) set({ bounds }) }, () => {})
@@ -480,6 +480,25 @@ export async function exportZip(): Promise<{ job: JobRecord; name: string } | nu
   return null
 }
 
+
+/** 같은 자료에 앞서 적은 위성의 각도. 어느 도구에서 적었든 같은 값이므로 다시 묻지 않는다. */
+export function anglesOf(jobs: JobRecord[], datasetId: string): { incidence: number | null; azimuth: number | null } {
+  let incidence: number | null = null
+  for (const job of jobs) {
+    if (job.status !== 'successful') continue
+    if (job.process === 'analysis.decompose') {
+      const { ascendingId, descendingId, options } = job.parameters as Methods['analysis.decompose']['params'], side = ascendingId === datasetId ? options.ascending : descendingId === datasetId ? options.descending : null
+      if (side) return { incidence: incidence ?? side.incidenceDegrees, azimuth: side.azimuthDegrees }
+    } else if (incidence === null && job.process === 'analysis.slope') {
+      const { datasetId: id, options } = job.parameters as Methods['analysis.slope']['params']
+      if (id === datasetId) incidence = options?.incidenceDegrees ?? null
+    } else if (incidence === null && job.process === 'study.compare') {
+      const { sourceJobId, incidenceDegrees } = job.parameters as Methods['study.compare']['params']
+      if (jobConditions(jobs.find((entry) => entry.id === sourceJobId))?.datasetId === datasetId) incidence = incidenceDegrees ?? null
+    }
+  }
+  return { incidence, azimuth: null }
+}
 
 export async function showComparison(job: JobRecord) {
   try {

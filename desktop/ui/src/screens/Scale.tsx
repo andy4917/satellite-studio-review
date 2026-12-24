@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { MoveHorizontal, SlidersHorizontal } from 'lucide-react'
+import { Map as MapIcon, MoveHorizontal, SlidersHorizontal, WandSparkles } from 'lucide-react'
 import { count, num, signed, SUPPORT_ORDER, SUPPORTS, unit as unitName, VELOCITY_ORDER, VELOCITY_STATES } from '../engine/text'
 import { colour, gradient } from '../map/colour'
 import { CATEGORIES, LAYERS } from '../map/layers'
@@ -9,7 +9,7 @@ import type { GridSource } from '../map/source'
 import { useApp } from '../state/app'
 import type { Cell, LayerName } from '../state/study'
 import { cx, useScheme } from '../ui/env'
-import { Button, Choices, Field, NumberInput, Popover, Thumb } from '../ui/kit'
+import { Button, Choices, Fade, Field, NumberInput, Popover, Thumb } from '../ui/kit'
 import { Readout } from './DatePlot'
 
 const digits = (limit: number) => limit >= 10 ? 0 : limit >= 1 ? 1 : 2
@@ -47,13 +47,13 @@ export function Scale({ source, layer, onLayer, scaling, names, hover, selected 
       <div className="scale-head">
         <Popover label="지도에 표시할 내용" trigger={LAYERS[layer]}>{(close) => <Choices value={layer} options={layers.map((name) => ({ value: name, label: LAYERS[name] }))} onChange={(next) => { onLayer(next); close() }} />}</Popover>
         <span className="grow" />{unit && <small>{unit}</small>}
-        {!categories && !fixedRange && <Popover className="only" label="색 범위" tip="색 범위를 숫자로 정하기" trigger={<SlidersHorizontal size={16} aria-label="색 범위" />}>{(close) => <>
+        {!categories && !fixedRange && <Popover label="색 범위" tip="색 범위를 숫자로 정하기" icon={<SlidersHorizontal size={16} />}>{(close) => <>
           <Field label={both ? '끝값 (±)' : '끝값'}><NumberInput value={limit} min={1e-6} unit={unit} onChange={(value) => { if (value) setFixed(value) }} /></Field>
-          {suggested && <Button onClick={() => { setFixed(suggested); close() }}>지금 값에 맞추기 ({both && '±'}{num(suggested, digits(suggested))})</Button>}</>}</Popover>}
+          {suggested && <Button label={`지금 값에 맞추기 (${both ? '±' : ''}${num(suggested, digits(suggested))})`} icon={<WandSparkles size={16} />} onClick={() => { setFixed(suggested); close() }} />}</>}</Popover>}
       </div>
       {categories ? <ul className="keys">{categories.map(({ name, colours }, index) => (!counts || layer === 'network' || counts[index]! > 0) && <li key={name}><i style={{ background: `rgb(${colours[scheme].join(' ')})` }} />{name}{counts && layer !== 'network' && <b>{count(counts[index]!)}</b>}</li>)}</ul>
         : <div className={cx('ramp', !known && 'unknown')}>
-          {!fixedRange && <p className="ways"><span>{both && names.less}</span>{beyond > 0 && <button type="button" data-tip="색 범위를 넘는 칸입니다. 누르면 범위를 넓혀 모두 담습니다" onClick={() => setFixed(enough)}>범위 밖 {count(beyond)}칸<MoveHorizontal size={14} aria-hidden /></button>}<span>{both && names.more}</span></p>}
+          {!fixedRange && <div className="ways"><span>{both && names.less}</span><Fade>{beyond > 0 && <button type="button" data-tip="색 범위를 넘는 칸입니다. 누르면 범위를 넓혀 모두 담습니다" onClick={() => setFixed(enough)}>범위 밖 {count(beyond)}칸<MoveHorizontal size={14} aria-hidden /></button>}</Fade><span>{both && names.more}</span></div>}
           {source && source.width * source.height >= 400 && <div className="bins" aria-hidden data-tip="값마다 칸이 얼마나 있는지. 막대 높이는 칸 수의 제곱근입니다">{bins?.map((cells, index) => <i key={index} style={{ height: cells ? `max(1px, ${Math.sqrt(cells / tallest) * 100}%)` : 0, background: `rgb(${colour(((both ? (index + 0.5) / BINS * 2 - 1 : (index + 0.5) / BINS)) * far, { ...scale, limit, scheme }).map(Math.round).join(' ')})` }} />)}</div>}
           <div ref={track} className="track" style={{ background: gradient({ ...scale, limit, scheme }, limit / far) }}>
             {pointed !== null && <i className="pointed" style={{ left: `${at(pointed)}%` }} />}
@@ -74,7 +74,7 @@ export function Missing({ source, layer, onLayer, before }: { source: GridSource
   if (!empty.length) return <p className="line"><span><i className="hatch" />값 없는 칸</span><b>{found === 0 ? '없음' : found !== null ? count(found) : lost && '읽지 못함'}</b></p>
   return <Popover className="line" label="값이 없는 이유" trigger={<><span><i className="hatch" />값 없는 칸</span><b>{count(empty.reduce((sum, entry) => sum + entry.cells, 0))}</b></>}>{(close) => <>
     <ul className="reasons">{empty.map(({ index, name, detail, cells }) => <li key={index}><strong>{name}<b>{count(cells)}</b></strong><p>{detail}</p></li>)}</ul>
-    {layer !== why && <Button onClick={() => { onLayer(why); close() }}>이유를 지도에 표시</Button>}</>}
+    {layer !== why && <Button label="이유를 지도에 표시" icon={<MapIcon size={16} />} onClick={() => { onLayer(why); close() }} />}</>}
   </Popover>
 }
 

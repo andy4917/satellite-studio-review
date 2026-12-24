@@ -1,8 +1,9 @@
-// 구역, 침하판, 사면의 결과 카드가 지도와 엔진의 답과 어긋나지 않게 읽히는지, 다음에 누를 단추까지 스크롤 없이 보이는지 본다.
+// 구역, 침하판, 비탈면의 결과 카드가 지도와 엔진의 답과 어긋나지 않게 읽히는지, 다음에 누를 단추까지 스크롤 없이 보이는지 본다.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { check, clean, finish, folder, launch, plan, sleep } from './app.mjs'
 import { testInput } from './assemble.mjs'
+import { audit } from './audit.mjs'
 import { engine } from './engine.mjs'
 import { hands } from './hands.mjs'
 
@@ -15,10 +16,10 @@ plan([
   '구역별 칸 수가 뺄셈으로 읽히지 않고 가장 적은 칸과 많은 칸을 이름 붙여 말함', '구역별 칸 수의 목록이 지도에 적힌 번호의 순서와 같음', '구역이 12개여도 칸 수가 한 줄에 다 보이고 번호 순서대로 나옴',
   ...VIEWS.flatMap(([view]) => [`구역 결과 ${view}: 다음 단추까지 스크롤 없이 보임`, `침하판 결과 ${view}: 다음 단추까지 스크롤 없이 보임`]),
   '침하판: 덮는 칸 수가 엔진과 같음', '침하판: 지도에 값이 없는데 든 칸의 수와 까닭을 말함', '침하판에서 구역으로 돌아갔다가 다시 들어갈 수 있음', '구역 수를 바꾸는 동안 그래프와 구역 수 단추가 사라지지 않음',
-  ...SLOPES.flatMap(([name]) => [`사면, ${name}: 숫자, 문장, 그래프가 한 방향으로 읽힘`, `사면, ${name}: 화면 값이 엔진 값과 같음`]), '사면, 그대로인 경우: 경사각도 달라지지 않았다고 말함',
-  '사면, 가운데 값이 없는 경우: 엔진의 결과에서 가운데 두 칸만 비어 있음 (대조군)', ...HOLLOW.flatMap(([view]) => [`사면, 가운데 값이 없는 경우 ${view}: 양 끝의 높이 변화가 엔진과 같음`, `사면, 가운데 값이 없는 경우 ${view}: 위치별 그래프가 값이 있는 칸만 그리고 빈 칸을 말함`]), '구역, 침하판, 사면의 결과 파일에 이 PC의 경로가 없음',
-  '기록에서 앞의 구역 결과를 열면 그 결과가 보임', '기록에서 침하판 자리를 열면 그 결과가 보임', '기록에서 앞의 사면을 열면 그 결과가 보임',
-  '구역 수의 위 한도가 엔진과 같음', '화면 오류 없음'
+  ...SLOPES.flatMap(([name]) => [`비탈면, ${name}: 숫자, 문장, 그래프가 한 방향으로 읽힘`, `비탈면, ${name}: 화면 값이 엔진 값과 같음`]), '비탈면, 그대로인 경우: 경사각도 달라지지 않았다고 말함',
+  '비탈면, 가운데 값이 없는 경우: 엔진의 결과에서 가운데 두 칸만 비어 있음 (대조군)', ...HOLLOW.flatMap(([view]) => [`비탈면, 가운데 값이 없는 경우 ${view}: 양 끝의 높이 변화가 엔진과 같음`, `비탈면, 가운데 값이 없는 경우 ${view}: 위치별 그래프가 값이 있는 칸만 그리고 빈 칸을 말함`]), '구역, 침하판, 비탈면의 결과 파일에 이 PC의 경로가 없음',
+  '기록에서 앞의 구역 결과를 열면 그 결과가 보임', '기록에서 침하판 자리를 열면 그 결과가 보임', '기록에서 앞의 비탈면을 열면 그 결과가 보임',
+  '구역과 침하판의 결과: 나란한 단추의 길이가 같고 고르는 막대의 끝이 둥긂', '구역 수의 위 한도가 엔진과 같음', '화면 오류 없음'
 ])
 const number = (text) => Number(text.replace('−', '-').replace('+', '').replaceAll(',', ''))
 const data = folder(), app = await launch({ data }), h = hands(app), { page, button, radio, nav, pick, summary, flat, popup, step } = h, seen = { views: {}, slopes: {}, hollow: {} }
@@ -28,15 +29,15 @@ const room = async (name) => { await sleep(500); await h.still(); return page.ev
   const side = document.querySelector('.side'), box = side.getBoundingClientRect(), button = [...document.querySelectorAll('.summary button')].find((e) => (e.getAttribute('aria-label') || e.textContent).trim() === name), last = button?.getBoundingClientRect(), card = document.querySelector('.card.summary').getBoundingClientRect()
   return { ok: !!last && side.scrollHeight <= side.clientHeight + 1 && last.bottom <= box.bottom - 18 && card.bottom <= innerHeight && button.contains(document.elementFromPoint(last.x + last.width / 2, last.bottom - 3)), 넘침: side.scrollHeight - side.clientHeight, 단추: last && Math.round(last.bottom), 카드: Math.round(card.bottom), 창: innerHeight }
 }, name) }
-const fits = async (kind, name) => { for (const [view, width, height] of VIEWS) { await app.view(width, height, 1); const { ok, ...found } = await room(name); check(`${kind} ${view}: 다음 단추까지 스크롤 없이 보임`, ok, JSON.stringify(found)) } await app.view(1440, 900, 1); await sleep(400) }
-const divide = async (k, before) => { if (before) await before(); await button('구역 수 비교하기').click(); await radio(`${k}구역`).waitFor({ timeout: 30_000 }); await radio(`${k}구역`).click(); await page.waitForFunction((k) => document.querySelector('.counts [aria-checked=true]')?.textContent === String(k) && [...document.querySelectorAll('.summary .line')].some((e) => /구역별 칸 수/.test(e.textContent)) && !document.querySelector('.summary .busy'), k, { timeout: 60_000 }); await sleep(600) }
+const uneven = [], fits = async (kind, name) => { for (const [view, width, height] of VIEWS) { await app.view(width, height, 1); const { ok, ...found } = await room(name); uneven.push(...(await audit(page)).filter((text) => /^(단추 길이|끝이 둥글지)/.test(text)).map((text) => `${kind} ${view} ${text}`)); check(`${kind} ${view}: 다음 단추까지 스크롤 없이 보임`, ok, JSON.stringify(found)) } await app.view(1440, 900, 1); await sleep(400) }
+const divide = async (k, before) => { if (before) await before(); await button('구역 나누기').click(); await radio(`${k}구역`).waitFor({ timeout: 30_000 }); await radio(`${k}구역`).click(); await page.waitForFunction((k) => document.querySelector('.counts [aria-checked=true]')?.textContent === String(k) && [...document.querySelectorAll('.summary .line')].some((e) => /구역별 칸 수/.test(e.textContent)) && !document.querySelector('.summary .busy'), k, { timeout: 60_000 }); await sleep(600) }
 const options = async (act) => { await line('세부 조건').click(); await page.getByRole('dialog', { name: '세부 조건' }).locator('input').first().waitFor(); await act(); await page.keyboard.press('Escape'); await sleep(250) }
 const again = async () => { const redo = button('조건 바꿔 다시 계산하기'); if (await redo.count()) await redo.click() }
 const record = async (name) => { await nav('기록'); await page.locator('.records button', { hasText: name }).first().click(); await sleep(900) }
 
 try {
   await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 }); await app.view(1440, 900, 1); await page.emulateMedia({ colorScheme: 'light' })
-  await button('합성 자료로 해 보기').click(); await h.settled()
+  await button('가상 자료로 해 보기').click(); await h.settled()
   await step('구역 결과', async () => {
     await nav('구역'); await divide(2); seen.velocity = await flat(summary); seen.sizes = await flat(line('구역별 칸 수')); seen.list = await popup(line('구역별 칸 수'), '구역별 칸 수'); await app.shot('results-구역')
     await fits('구역 결과', '침하판 자리 찾기')
@@ -45,6 +46,7 @@ try {
   await step('침하판', async () => {
     await button('침하판 자리 찾기').click(); await button('다시 찾기').waitFor({ timeout: 60_000 }); await sleep(500); seen.plates = await flat(summary); await app.shot('results-침하판'); await fits('침하판 결과', '다시 찾기')
     const back = button('구역으로 돌아가기'); await back.click({ timeout: 5000 }); await radio('2구역').waitFor({ timeout: 5000 }); const into = await flat(line('침하판 자리')); await line('침하판 자리').click(); await button('다시 찾기').waitFor({ timeout: 5000 }); check('침하판에서 구역으로 돌아갔다가 다시 들어갈 수 있음', /침하판 자리 \d+곳/.test(into), into); await back.click()
+    check('구역과 침하판의 결과: 나란한 단추의 길이가 같고 고르는 막대의 끝이 둥긂', !uneven.length, uneven.join(' / ') || '어긋남 없음')
   })
   await step('구역 수 바꾸기', async () => {
     await radio('3구역').waitFor(); await h.still()
@@ -59,29 +61,29 @@ try {
   await step('지도에는 있고 구역에는 없는 칸', async () => {
     await nav('지도'); await nav('구역'); await sleep(500); await again(); await divide(2, () => options(() => page.getByLabel('기간을 나누는 단위').selectOption('observed'))); await radio('기간 변화').click(); await h.settled(); await sleep(400); seen.observed = await flat(summary); await radio('연간 속도').click(); await h.settled()
   })
-  for (const [name, a, b] of SLOPES) await step(`사면, ${name}`, async () => {
-    await nav('사면'); await sleep(400); await again(); await pick('A', a); await pick('B', b); await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check(); await button('사면 계산하기').click(); await summary.locator('.big').waitFor({ timeout: 30_000 }); await h.still()
+  for (const [name, a, b] of SLOPES) await step(`비탈면, ${name}`, async () => {
+    await nav('비탈면'); await sleep(400); await again(); await pick('A', a); await pick('B', b); await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check(); await button('비탈면 계산하기').click(); await summary.locator('.big').waitFor({ timeout: 30_000 }); await h.still()
     const chart = page.locator('.dock-plot .series, .summary .series').first(), box = await chart.boundingBox(); await page.mouse.move(box.x + box.width - 9, box.y + 40); await chart.locator('.says').waitFor({ timeout: 5000 })
     const found = await page.evaluate(() => { const card = document.querySelector('.summary'), chart = document.querySelector('.dock-plot .series, .summary .series'), marks = [...chart.querySelectorAll('circle')]; return { big: card.querySelector('.big strong').textContent, says: card.querySelector('.reading').innerText.replace(/\s+/g, ' '), title: chart.closest('.dock-plot, .plot').querySelector('.axis-name').innerText.trim(), end: chart.querySelector('.says tspan').textContent.trim(), fall: Number(marks.at(-1).getAttribute('cy')) - Number(chart.querySelector('.grid.zero line').getAttribute('y1')) } })
-    seen.slopes[name] = found; await app.shot(`results-사면-${name.slice(0, 3)}`)
-    const way = Math.sign(number(found.big)), word = found.says.includes('내려감') ? -1 : found.says.includes('올라감') ? 1 : /그대로/.test(found.says) ? 0 : NaN, named = /내려간 양/.test(found.title) ? -1 : 1
+    seen.slopes[name] = found; await app.shot(`results-비탈면-${name.slice(0, 3)}`)
+    const way = Math.sign(number(found.big)), word = found.says.includes('내려갔습니다') ? -1 : found.says.includes('올라갔습니다') ? 1 : /움직이지 않았습니다/.test(found.says) ? 0 : NaN, named = /내려간 양/.test(found.title) ? -1 : 1
     // 그래프는 제목이 말하는 쪽이 +여야 하고, 위로 갈수록 땅이 올라간 것이어야 한다.
-    check(`사면, ${name}: 숫자, 문장, 그래프가 한 방향으로 읽힘`, way === word && Math.sign(number(found.end)) * named === word && number(found.end) === number(found.big) && Math.sign(Math.round(-found.fall)) === word && !(word < 0 && /올라간 양/.test(found.title)) && !(word > 0 && /내려간 양/.test(found.title)), JSON.stringify(found))
-    if (name === '그대로인 경우') { const angle = await popup(line('경사각'), '경사각'); check('사면, 그대로인 경우: 경사각도 달라지지 않았다고 말함', /달라지지 않/.test(angle) && !/가팔라|완만해/.test(angle), angle) }
+    check(`비탈면, ${name}: 숫자, 문장, 그래프가 한 방향으로 읽힘`, way === word && Math.sign(number(found.end)) * named === word && number(found.end) === number(found.big) && Math.sign(Math.round(-found.fall)) === word && !(word < 0 && /올라간 양/.test(found.title)) && !(word > 0 && /내려간 양/.test(found.title)), JSON.stringify(found))
+    if (name === '그대로인 경우') { const angle = await popup(line('경사각'), '경사각'); check('비탈면, 그대로인 경우: 경사각도 달라지지 않았다고 말함', /달라지지 않/.test(angle) && !/가팔라|완만해/.test(angle), angle) }
   })
-  await step('사면, 가운데 값이 없는 경우', async () => {
-    await nav('사면'); await sleep(400); await again(); await radio('범위').click(); await sleep(400); for (const [label, value] of [['시작 행', 0], ['시작 열', 0], ['행 수', 1], ['열 수', 4]]) await page.getByLabel(label, { exact: true }).fill(String(value))
-    await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check(); await button('사면 계산하기').click(); await summary.locator('.big').waitFor({ timeout: 30_000 }); await sleep(500)
+  await step('비탈면, 가운데 값이 없는 경우', async () => {
+    await nav('비탈면'); await sleep(400); await again(); await radio('범위').click(); await sleep(400); for (const [label, value] of [['시작 행', 0], ['시작 열', 0], ['행 수', 1], ['열 수', 4]]) await page.getByLabel(label, { exact: true }).fill(String(value))
+    await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check(); await button('비탈면 계산하기').click(); await summary.locator('.big').waitFor({ timeout: 30_000 }); await sleep(500)
     for (const [view, width, height] of HOLLOW) {
       await app.view(width, height, 1); await sleep(900); if (await radio('위치별').count()) await radio('위치별').click(); await sleep(200); await h.still()
       const graph = page.locator('.plot', { hasText: '수직 변위 (mm)' }).locator('.series'), box = await graph.boundingBox({ timeout: 5000 }); await page.mouse.move(box.x + 48 + (box.width - 56) / 3, box.y + 60); await graph.locator('.says').waitFor({ timeout: 5000 })
-      seen.hollow[view] = await graph.evaluate((e) => ({ big: document.querySelector('.summary .big strong').textContent, marks: e.querySelectorAll('circle').length, joined: e.querySelector('.track-line path').getAttribute('d'), says: e.querySelector('.says').textContent, note: e.closest('.plot').innerText, wide: document.querySelector('.map-canvas').getBoundingClientRect().width })); await app.shot(`results-사면-빈 칸 ${view}`)
+      seen.hollow[view] = await graph.evaluate((e) => ({ big: document.querySelector('.summary .big strong').textContent, marks: e.querySelectorAll('circle').length, joined: e.querySelector('.track-line path').getAttribute('d'), says: e.querySelector('.says').textContent, note: e.closest('.plot').innerText, wide: document.querySelector('.map-canvas').getBoundingClientRect().width })); await app.shot(`results-비탈면-빈 칸 ${view}`)
     }
     await app.view(1440, 900, 1); await sleep(500)
   })
-  await step('기록의 사면', async () => { await record('사면 0행 3열에서 0행 0열'); const text = await flat(summary.locator('.reading')); check('기록에서 앞의 사면을 열면 그 결과가 보임', text === seen.slopes['내려간 경우'].says, text) })
+  await step('기록의 비탈면', async () => { await record('비탈면 0행 3열에서 0행 0열'); const text = await flat(summary.locator('.reading')); check('기록에서 앞의 비탈면을 열면 그 결과가 보임', text === seen.slopes['내려간 경우'].says, text) })
   await step('구역 수의 한도', async () => {
-    await nav('구역'); await sleep(400); await again(); const go = button('구역 수 비교하기'), blocked = async (value) => { await options(() => page.getByLabel('가장 많이 나눌 구역 수').fill(String(value))); return await go.getAttribute('aria-disabled') === 'true' }; seen.limit = { 50: await blocked(50), 51: await blocked(51) }
+    await nav('구역'); await sleep(400); await again(); const go = button('구역 나누기'), blocked = async (value) => { await options(() => page.getByLabel('가장 많이 나눌 구역 수').fill(String(value))); return await go.getAttribute('aria-disabled') === 'true' }; seen.limit = { 50: await blocked(50), 51: await blocked(51) }
   })
   await step('많은 구역', async () => {
     await h.openSeries(join(testInput('실측 대조/상행.h5'), '실측 대조', '상행.h5')); await nav('구역'); await divide(12, () => options(() => page.getByLabel('가장 많이 나눌 구역 수').fill('15')))
@@ -105,12 +107,12 @@ await step('엔진의 답과 대조', async () => {
     const sizes = order(labels); check('구역별 칸 수가 뺄셈으로 읽히지 않고 가장 적은 칸과 많은 칸을 이름 붙여 말함', !/\d\s*[–−-]\s*\d/.test(seen.sizes) && seen.sizes === `구역별 칸 수 최소 ${Math.min(...sizes)}, 최대 ${Math.max(...sizes)}`, seen.sizes); check('구역별 칸 수의 목록이 지도에 적힌 번호의 순서와 같음', seen.list === listed(sizes) && sizes.join() === report.selected.blocks[0].groupSizes.join(), `${seen.list} / ${listed(sizes)}`)
     const plates = (await call('result.plates', { projectId: two.projectId, jobId: jobs.find((job) => job.process === 'analysis.plates').id })).layouts[0]; check('침하판: 덮는 칸 수가 엔진과 같음', seen.plates?.includes(`${plates.stations.length} 곳`) && seen.plates.includes(`${plates.cells}칸을 모두`) && plates.coverageComplete, `${plates.stations.length}곳, ${plates.coveredCount}/${plates.cells}`)
     const { found: apart } = await load((job) => job.process === 'analysis.regions' && job.parameters.k === 2 && job.parameters.options.period === 'observed'), other = await read(apart), out = left(change, other.labels); check('구역: 지도에 값이 있는데 빠진 칸의 수와 까닭을 말함', out > 0 && new RegExp(`기간 변화 지도에 값이 있는 ${out}칸은 .*빠졌습니다`).test(seen.observed), `${out}칸, ${seen.observed?.slice(0, 140)}`)
-    for (const [name, a, b] of SLOPES) { const job = jobs.find((job) => job.process === 'analysis.slope' && [job.parameters.a, job.parameters.b].every((cell, i) => cell?.row === [a, b][i][0] && cell.column === [a, b][i][1])), value = (await call('result.slope', { projectId: job.projectId, jobId: job.id })).result.strips[0].epochs.at(-1).metrics.heightChangeMeters * 1000; check(`사면, ${name}: 화면 값이 엔진 값과 같음`, Math.abs(number(seen.slopes[name].big) - value) < 0.0501, `${seen.slopes[name].big} mm, ${value}`) }
+    for (const [name, a, b] of SLOPES) { const job = jobs.find((job) => job.process === 'analysis.slope' && [job.parameters.a, job.parameters.b].every((cell, i) => cell?.row === [a, b][i][0] && cell.column === [a, b][i][1])), value = (await call('result.slope', { projectId: job.projectId, jobId: job.id })).result.strips[0].epochs.at(-1).metrics.heightChangeMeters * 1000; check(`비탈면, ${name}: 화면 값이 엔진 값과 같음`, Math.abs(number(seen.slopes[name].big) - value) < 0.0501, `${seen.slopes[name].big} mm, ${value}`) }
     const { jobs: all, found: empty } = await load((job) => job.process === 'analysis.slope' && job.parameters.bounds), strip = (await call('result.slope', { projectId: empty.projectId, jobId: empty.id })).result.strips[0], last = strip.epochs.filter((epoch) => epoch.metrics).at(-1), blank = last.samples.map((sample) => sample?.displacement.upMeters == null)
-    check('사면, 가운데 값이 없는 경우: 엔진의 결과에서 가운데 두 칸만 비어 있음 (대조군)', blank.join() === 'false,true,true,false', blank.join())
-    for (const [view] of HOLLOW) { const { big = '', marks, joined = '', says = '', note = '' } = seen.hollow[view] ?? {}, change = last.metrics.heightChangeMeters * 1000; check(`사면, 가운데 값이 없는 경우 ${view}: 양 끝의 높이 변화가 엔진과 같음`, big !== '' && Math.abs(number(big) - change) < 0.0501, `${big} mm, ${change}`); check(`사면, 가운데 값이 없는 경우 ${view}: 위치별 그래프가 값이 있는 칸만 그리고 빈 칸을 말함`, marks === 2 && !/L/.test(joined) && says.endsWith('없음') && /2칸은 그날 값이 없어/.test(note), JSON.stringify({ marks, joined, says })) }
+    check('비탈면, 가운데 값이 없는 경우: 엔진의 결과에서 가운데 두 칸만 비어 있음 (대조군)', blank.join() === 'false,true,true,false', blank.join())
+    for (const [view] of HOLLOW) { const { big = '', marks, joined = '', says = '', note = '' } = seen.hollow[view] ?? {}, change = last.metrics.heightChangeMeters * 1000; check(`비탈면, 가운데 값이 없는 경우 ${view}: 양 끝의 높이 변화가 엔진과 같음`, big !== '' && Math.abs(number(big) - change) < 0.0501, `${big} mm, ${change}`); check(`비탈면, 가운데 값이 없는 경우 ${view}: 위치별 그래프가 값이 있는 칸만 그리고 빈 칸을 말함`, marks === 2 && !/L/.test(joined) && says.endsWith('없음') && /2칸은 그날 값이 없어/.test(note), JSON.stringify({ marks, joined, says })) }
     const reports = []; for (const job of all.filter((job) => job.status === 'successful' && ['analysis.regions', 'analysis.plates', 'analysis.slope'].includes(job.process))) for (const { path } of (await call('job.results', { projectId: job.projectId, jobId: job.id })).products) if (path.endsWith('.json')) reports.push([job.process, readFileSync(path, 'utf8')])
-    check('구역, 침하판, 사면의 결과 파일에 이 PC의 경로가 없음', new Set(reports.map(([kind]) => kind)).size === 3 && reports.every(([, text]) => !/[A-Za-z]:\\{1,2}/.test(text)), `보고서 ${reports.length}개`)
+    check('구역, 침하판, 비탈면의 결과 파일에 이 PC의 경로가 없음', new Set(reports.map(([kind]) => kind)).size === 3 && reports.every(([, text]) => !/[A-Za-z]:\\{1,2}/.test(text)), `보고서 ${reports.length}개`)
     const { found: many } = await load((job) => job.process === 'analysis.regions' && job.parameters.k === 12), twelve = order((await read(many)).labels); check('구역이 12개여도 칸 수가 한 줄에 다 보이고 번호 순서대로 나옴', seen.many?.whole && twelve.length === 12 && seen.many.list === listed(twelve) && seen.many.text === `구역별 칸 수 최소 ${Math.min(...twelve)}, 최대 ${Math.max(...twelve)}`, JSON.stringify(seen.many))
     const ends = {}; for (const maxK of [50, 51]) { const jobId = crypto.randomUUID(); await call('analysis.regions', { projectId: two.projectId, jobId, datasetId: two.parameters.datasetId, options: { ...two.parameters.options, maxK } }); ends[maxK] = (await call('job.wait', { projectId: two.projectId, jobId })).status }
     const { regionMaxK } = await call('system.limits', {}); check('구역 수의 위 한도가 엔진과 같음', regionMaxK === 50 && ends[50] === 'successful' && ends[51] === 'failed' && seen.limit?.[50] === false && seen.limit[51] === true, JSON.stringify({ 알린_한도: regionMaxK, 엔진: ends, 막음: seen.limit }))

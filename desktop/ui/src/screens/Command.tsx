@@ -4,7 +4,7 @@ import { fileName, MEASURES, place, type Measure } from '../engine/text'
 import { go, toast, useApp } from '../state/app'
 import { browse, useOpen } from '../state/open'
 import { dataset, edit, select, show, useStudy, type Cell, type Tool } from '../state/study'
-import { cx } from '../ui/env'
+import { cx, useLinger } from '../ui/env'
 import { morph } from '../ui/morph'
 import { useEntries } from './Nav'
 import { TOOLS } from './Study'
@@ -12,9 +12,9 @@ import { TOOLS } from './Study'
 interface Act { name: string; note?: string; run: () => void }
 /** 이름으로 지도와 화면을 찾고, 칸 번호나 좌표로 자리를 찾는다. */
 export function Command({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const box = useRef<HTMLDialogElement>(null)
+  const box = useRef<HTMLDialogElement>(null), [shown] = useLinger(open, 200)
   useEffect(() => { if (open && !box.current!.open) box.current!.showModal(); else if (!open) box.current!.close() }, [open])
-  return <dialog ref={box} className="command" aria-label="검색" onCancel={(event) => { event.preventDefault(); onClose() }} onClick={(event) => { if (event.target === box.current) onClose() }}>{open && <Finder onClose={onClose} />}</dialog>
+  return <dialog ref={box} className="command" aria-label="검색" onCancel={(event) => { event.preventDefault(); onClose() }} onClick={(event) => { if (event.target === box.current) onClose() }}>{shown && <Finder onClose={onClose} />}</dialog>
 }
 function Finder({ onClose }: { onClose: () => void }) {
   const [text, setText] = useState(''), [at, setAt] = useState(0), page = useApp((state) => state.page), entries = useEntries(), item = useStudy((state) => dataset(state)), project = useStudy((state) => state.project), on = page.name === 'project' && item ? item : null, opened = useOpen(), list = useRef<HTMLUListElement>(null)

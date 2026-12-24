@@ -1,24 +1,47 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
-import { Check as Tick, ChevronDown, FolderOpen, TriangleAlert, X } from 'lucide-react'
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactElement, type ReactNode } from 'react'
+import { ArrowRight, Check as Tick, ChevronDown, FolderOpen, LoaderCircle, TriangleAlert, X } from 'lucide-react'
 import type { EngineError } from '../engine/client'
 import { host } from '../engine/host'
 import { explain, fileName } from '../engine/text'
 import { dismissToast, useApp } from '../state/app'
-import { cx, useReduced } from './env'
+import { cx, useLinger, useReduced } from './env'
 import { morphing } from './morph'
 
-export function Button({ kind = 'plain', blocked, onClick, children, icon, label, pressed, tip }: {
-  kind?: 'primary' | 'plain' | 'quiet'; blocked?: string | null; onClick: () => void; children?: ReactNode; icon?: ReactNode; label?: string; pressed?: boolean; tip?: string
+/** 나타났다 사라지는 조각. 사라질 때도 물러난 다음에 지운다. */
+export function Fade({ className, role, children }: { className?: string; role?: string; children: ReactNode }) {
+  const [shown, leaving] = useLinger(children, 200)
+  return shown ? <div className={cx('fade', className, leaving && 'leaving')} role={role} inert={leaving}>{shown}</div> : null
+}
+/** 조건에 따라 끼어드는 줄. 처음부터 있던 것은 가만히 있고, 나중에 생기고 없어지는 것만 펴지고 접힌다. */
+export function Reveal({ children }: { children: ReactNode }) {
+  const [shown, leaving] = useLinger(children, 240), [moved, setMoved] = useState(false)
+  useEffect(() => { if (!children) setMoved(true) }, [!!children])
+  return shown ? <div className={cx('reveal', moved && 'moved', leaving && 'leaving')} inert={leaving}><div>{shown}</div></div> : null
+}
+/** 같은 자리의 것이 바뀌면 앞의 것이 물러나는 동안 새것이 들어온다. 곧바로 되돌아오면 물러나던 것이 다시 선다. */
+export function Swap({ id, children }: { id: string; children: ReactNode }) {
+  const last = useRef({ id, children }), [now, setNow] = useState(id), [past, setPast] = useState<{ id: string; children: ReactNode } | null>(null), [moved, setMoved] = useState(false)
+  if (now !== id) { setNow(id); setPast(last.current); setMoved(true) }
+  useLayoutEffect(() => { last.current = { id, children } })
+  useEffect(() => { if (!past) return; const timer = setTimeout(() => setPast(null), 200); return () => clearTimeout(timer) }, [past])
+  return <div className={cx('swap', moved && 'moved')}>{past && past.id !== id && <div key={past.id} className="leaving" inert aria-hidden>{past.children}</div>}<div key={id}>{children}</div></div>
+}
+/** 단추의 그림. 뜻이 바뀌면 앞 그림에서 새 그림으로 이어진다. */
+const Glyph = ({ children }: { children: ReactElement }) => { const { displayName, name } = children.type as { displayName?: string; name?: string }; return <Swap id={displayName ?? name ?? 'icon'}>{children}</Swap> }
+
+export function Button({ kind = 'plain', blocked, busy, onClick, children, icon, label, pressed, tip }: {
+  kind?: 'primary' | 'plain' | 'quiet'; blocked?: string | null; /** 누른 일이 아직 끝나지 않았다. */ busy?: boolean; onClick: () => void; children?: ReactNode; icon?: ReactElement; /** 그림만 있는 단추의 이름. 설명에도 나온다. */ label?: string; pressed?: boolean; tip?: string
 }) {
+  const reduced = useReduced(), glyph = busy ? <LoaderCircle size={16} className="spin" /> : icon
   return (
-    <button type="button" className={cx('button', kind, !children && 'only')} aria-label={label} aria-pressed={pressed} aria-disabled={!!blocked || undefined} data-tip={blocked ?? tip ?? (children ? undefined : label)} data-now={blocked ? '' : undefined}
-      onClick={() => { if (!blocked) onClick() }}>{icon}{children}</button>
+    <button type="button" className={cx('button', kind, !children && 'only')} aria-label={label} aria-pressed={pressed} aria-disabled={!!blocked || undefined} aria-busy={busy || undefined} data-tip={blocked ?? tip ?? (children ? undefined : label)} data-now={blocked ? '' : undefined}
+      onClick={(event) => { if (!blocked) onClick(); else if (!reduced) event.currentTarget.animate({ transform: ['none', 'translateX(-3px)', 'translateX(3px)', 'translateX(-2px)', 'none'] }, 240) }}>{glyph && <Glyph>{glyph}</Glyph>}{children}</button>
   )
 }
 
 /** 누른 자리에서 열린다. 바깥을 누르거나 Esc로 닫고, 가려지면 반대쪽으로 뒤집는다. */
-export function Popover({ trigger, label, className, tip, wide, children }: { trigger: ReactNode; label: string; className?: string; tip?: string; wide?: boolean; children: (close: () => void) => ReactNode }) {
-  const id = useId(), panel = useRef<HTMLDivElement>(null)
+export function Popover({ trigger, icon, label, className, tip, wide, begin, children }: { trigger?: ReactNode; /** 그림만으로 여는 단추. label이 이름이 된다. */ icon?: ReactElement; /** 처음 놓일 때 열린 채로 시작한다. */ begin?: boolean; label: string; className?: string; tip?: string; wide?: boolean; children: (close: () => void) => ReactNode }) {
+  const id = useId(), panel = useRef<HTMLDivElement>(null), opener = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
   useLayoutEffect(() => {
@@ -27,6 +50,7 @@ export function Popover({ trigger, label, className, tip, wide, children }: { tr
     return () => clearTimeout(timer)
   }, [open])
   useEffect(() => { if (mounted && open) panel.current!.querySelector<HTMLElement>('[aria-pressed=true], button, input, select')?.focus() }, [mounted])
+  useEffect(() => { if (begin) panel.current!.showPopover({ source: opener.current! }) }, [])
   const arrows = (event: KeyboardEvent) => {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
     if (!step || !(event.target instanceof HTMLButtonElement)) return
@@ -35,7 +59,7 @@ export function Popover({ trigger, label, className, tip, wide, children }: { tr
     event.preventDefault()
   }
   return <>
-    <button type="button" className={cx('opener', className)} popoverTarget={id} aria-haspopup="dialog" aria-expanded={open} data-tip={tip}>{trigger}<ChevronDown size={15} aria-hidden /></button>
+    <button ref={opener} type="button" className={cx('opener', icon && 'only', className)} popoverTarget={id} aria-haspopup="dialog" aria-expanded={open} aria-label={icon && label} data-tip={tip ?? (icon && label)}>{icon ?? <>{trigger}<ChevronDown size={15} aria-hidden /></>}</button>
     <div ref={panel} id={id} popover="auto" role="dialog" aria-label={label} className={cx('popover', wide && 'wide')} onKeyDown={arrows}
       onToggle={(event) => setOpen(event.newState === 'open')}>{mounted && children(() => panel.current?.hidePopover())}</div>
   </>
@@ -115,9 +139,14 @@ export function Choices<T extends string>({ value, options, onChange }: { value:
   ))}</div>
 }
 
+/** 이름과 설명이 나란한 할 일. 내보낼 파일처럼 그림만으로는 서로 가려지지 않는 것에 쓴다. */
+export function Rows({ items }: { items: Array<{ name: string; note?: string; blocked?: string | null; run: () => void }> }) {
+  return <ul className="maps">{items.map(({ name, note, blocked, run }) => <li key={name}><button type="button" aria-disabled={!!blocked || undefined} data-tip={blocked ?? undefined} data-now={blocked ? '' : undefined} onClick={() => { if (!blocked) run() }}><strong>{name}</strong>{note && <small>{note}</small>}</button></li>)}</ul>
+}
+
 const Named = createContext<string | undefined>(undefined)
 export function Field({ label, error, children }: { label: string; error?: string | null; children: ReactNode }) {
-  return <label className="field"><span>{label}</span><Named value={label}>{children}</Named>{error && <em role="alert"><TriangleAlert size={14} aria-hidden />{error}</em>}</label>
+  return <label className="field"><span>{label}</span><Named value={label}>{children}</Named><Reveal>{error && <em role="alert"><TriangleAlert size={14} aria-hidden />{error}</em>}</Reveal></label>
 }
 export function NumberInput({ value, onChange, min, max, step, unit, placeholder }: { value: number | null; onChange: (value: number | null) => void; min?: number; max?: number; step?: number; unit?: string; placeholder?: string }) {
   const [text, setText] = useState(value === null ? '' : String(value))
@@ -164,7 +193,8 @@ export function Tips() {
     const hide = () => { clearTimeout(timer); watch.disconnect(); shown = null; if (box.current?.matches(':popover-open')) box.current.hidePopover() }
     const show = (target: Element) => {
       const text = target.getAttribute('data-tip')
-      if (!text || !target.isConnected) return
+      // 누른 단추가 이미 창을 열었다면 그 위를 덮지 않는다.
+      if (!text || !target.isConnected || target.ariaExpanded === 'true' && target.hasAttribute('popovertarget')) return
       hide()
       shown = target
       box.current!.textContent = text
@@ -174,8 +204,10 @@ export function Tips() {
     }
     const place = (target: Element) => {
       const tip = box.current!, at = target.getBoundingClientRect(), { width, height } = tip.getBoundingClientRect()
-      tip.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, at.left + at.width / 2 - width / 2))}px`
-      tip.style.top = `${at.bottom + height + 14 > innerHeight ? at.top - height - 6 : at.bottom + 6}px`
+      // 접은 메뉴는 그림이 위아래로 이어지므로 다음 그림을 덮지 않게 옆에 띄운다.
+      const beside = !!target.closest('.nav.folded')
+      tip.style.left = beside ? `${at.right + 12}px` : `${Math.max(8, Math.min(innerWidth - width - 8, at.left + at.width / 2 - width / 2))}px`
+      tip.style.top = beside ? `${at.top + at.height / 2 - height / 2}px` : `${at.bottom + height + 14 > innerHeight ? at.top - height - 6 : at.bottom + 6}px`
     }
     const near = (event: Event) => (event.target instanceof Element ? event.target.closest('[data-tip]') : null)
     const over = (event: Event) => { const target = near(event); if (target === shown) return; hide(); if (target) timer = setTimeout(() => show(target), target.hasAttribute('data-now') ? 80 : 450) }
@@ -196,22 +228,22 @@ export function Toasts() {
     const gone = shown.some((item) => !toasts.includes(item))
     if (!gone) { if (shown !== toasts) setShown(toasts); return }
     setShown([...shown, ...toasts.filter((item) => !shown.includes(item))])
-    const timer = setTimeout(() => setShown(toasts), 160)
+    const timer = setTimeout(() => setShown(toasts), 220)
     return () => clearTimeout(timer)
   }, [toasts])
   return <div className="toasts" role="region" aria-label="알림">{shown.map((item) => (
     <div key={item.id} inert={!toasts.includes(item)} className={cx('toast', item.tone, !toasts.includes(item) && 'leaving')} role={item.tone === 'bad' ? 'alert' : 'status'}>
       <div><strong>{item.title}</strong>{item.detail && <p>{item.detail}</p>}</div>
-      {item.action && <Button onClick={() => { item.action!.run(); dismissToast(item.id) }}>{item.action.label}</Button>}
+      {item.action && <Button label={item.action.label} icon={item.action.folder ? <FolderOpen size={16} /> : <ArrowRight size={16} />} onClick={() => { item.action!.run(); dismissToast(item.id) }} />}
       <Button kind="quiet" label="알림 닫기" icon={<X size={16} />} onClick={() => dismissToast(item.id)} />
     </div>
   ))}</div>
 }
 
 export function Dialog({ open, title, children, onClose }: { open: boolean; title: string; children: ReactNode; onClose: () => void }) {
-  const box = useRef<HTMLDialogElement>(null)
+  const box = useRef<HTMLDialogElement>(null), [shown] = useLinger(open && { title, children }, 200)
   useEffect(() => { if (open && !box.current!.open) box.current!.showModal(); else if (!open) box.current!.close() }, [open])
-  return <dialog ref={box} aria-label={title} onCancel={(event) => { event.preventDefault(); onClose() }}><h2>{title}</h2>{children}</dialog>
+  return <dialog ref={box} aria-label={shown ? shown.title : undefined} onCancel={(event) => { event.preventDefault(); onClose() }}>{shown && <><h2>{shown.title}</h2>{shown.children}</>}</dialog>
 }
 
 /** 위와 아래에서 마주 보는 두 파면이 한 점에서 만난다. 위는 위성, 아래는 소나다. */

@@ -1,3 +1,4 @@
+import { RotateCw } from 'lucide-react'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { host, onHost, resolveDrop } from './engine/host'
 import { explain } from './engine/text'
@@ -16,7 +17,7 @@ import { useStudy } from './state/study'
 import { useLayout, useScheme } from './ui/env'
 import { FoldLayer } from './ui/flight'
 import { Guard } from './ui/Guard'
-import { Button, Tips, Toasts } from './ui/kit'
+import { Button, Fade, Tips, Toasts } from './ui/kit'
 import { morph } from './ui/morph'
 
 export function App() {
@@ -57,8 +58,8 @@ export function App() {
   return <>
     {info && <div className="app"><Nav onFind={() => setFinding(true)} />
       <Guard key={page.name === 'project' ? page.id : page.name} instead={() => <Undrawn onLeave={page.name === 'home' ? undefined : () => go({ name: 'home' })} />}>{page.name === 'home' ? <Home /> : page.name === 'project' ? <Study /> : page.name === 'velocity' ? <Velocity /> : page.name === 'file' ? <File /> : page.name === 'catalog' ? <Catalog /> : <Settings />}</Guard></div>}
-    {cut && <div className="cut" role="alert"><strong>{engine.kind === 'stopped' ? explain(engine.error).title : '계산 엔진을 찾을 수 없습니다'}</strong><span>보이는 값은 마지막으로 읽은 것입니다.</span><Button kind="primary" onClick={() => void startEngine()}>다시 연결</Button></div>}
+    <Fade className="cut" role="alert">{cut && <><strong>{engine.kind === 'stopped' ? explain(engine.error).title : '계산 엔진을 찾을 수 없습니다'}</strong><span>보이는 값은 마지막으로 읽은 것입니다.</span><Button kind="primary" label="다시 연결" icon={<RotateCw size={16} />} onClick={() => void startEngine()} /></>}</Fade>
     <FoldLayer /><Command open={finding} onClose={() => setFinding(false)} /><Toasts /><Tips />
-    {dropping && <div className="drop"><p>놓으면 엽니다</p></div>}
+    <Fade className="drop">{dropping && <p>놓으면 엽니다</p>}</Fade>
   </>
 }

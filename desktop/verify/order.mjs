@@ -8,7 +8,7 @@ import { inputs } from './inputs.mjs'
 
 const LATE = [20, 40, 80], THEMES = [['밝은 화면에서 어두운 화면으로', 'light', 'dark'], ['어두운 화면에서 밝은 화면으로', 'dark', 'light']]
 const WAYS = ['바뀌었다는 알림보다 지도가 먼저 다시 그려짐', '배치와 밝기를 한 번에 바꿈', '밝기를 먼저 바꿈', '밝기만 바꿈'], SIZES = [['넓어질 때', [760, 560], [1440, 900]], ['좁아질 때', [1440, 900], [760, 560]]]
-const TOOLS = ['구역', '사면'], OPENS = ['닫기를 누른 다음', '파일을 거절한 다음', '시계열을 읽은 다음']
+const TOOLS = ['구역', '비탈면'], OPENS = ['닫기를 누른 다음', '파일을 거절한 다음', '시계열을 읽은 다음']
 plan([
   '늦추지 않은 장면에서 칸마다 지도 그림이 다름 (대조군)', ...LATE.map((late) => `장면의 시각이 ${late}ms 늦어도 고른 칸의 표시가 제자리에 놓임`), '장면의 시각이 늦고 크기까지 바뀌어도 표시가 뒤로 튀지 않음',
   '바뀐 화면의 첫 장면이 나오기 전에 지도에서 누른 칸도 골라짐',
@@ -35,7 +35,7 @@ const press = async (row, column) => page.mouse.click(...await h.spot(row, colum
 
 try {
   await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 }); await app.view(1440, 900, 1); await page.emulateMedia({ colorScheme: 'light' })
-  await button('합성 자료로 해 보기').click(); await h.settled(); await h.cell(0, 3); await rest('처음')
+  await button('가상 자료로 해 보기').click(); await h.settled(); await h.cell(0, 3); await rest('처음')
   await step('늦은 장면', async () => {
     // 장면이 들고 오는 시각만 늦춘다. 바쁜 화면에서 실제로 벌어지는 일이고 앱의 코드는 그대로다.
     await page.evaluate(() => { const real = window.requestAnimationFrame.bind(window); window.__late = 0; window.requestAnimationFrame = (draw) => real((at) => draw(at - window.__late)) })
@@ -94,19 +94,19 @@ try {
   })
   for (const tool of TOOLS) await step(tool, async () => {
     await nav(tool); await h.still(); const method = tool === '구역' ? 'result.regions' : 'result.slope'
-    if (tool === '사면') { for (const [name, at] of [['A', [0, 3]], ['B', [0, 0]]]) { await page.getByRole('button', { name: new RegExp(`^${name} `) }).click(); await page.locator('.picking-bar').waitFor(); await press(...at); await page.locator('.picking-bar').waitFor({ state: 'hidden' }) } await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check() }
+    if (tool === '비탈면') { for (const [name, at] of [['A', [0, 3]], ['B', [0, 0]]]) { await h.pick(name, at, press) } await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check() }
     // 결과를 달라는 부탁만 붙잡아 두고, 그 사이 카드에 보인 말과 단추를 모두 적는다.
     await page.evaluate((method) => {
       const view = window.chrome.webview, send = view.postMessage.bind(view), held = [], all = window.__said = []
       view.postMessage = (message) => { if (JSON.stringify(message).includes(method)) held.push(message); else send(message) }
       window.__free = () => { view.postMessage = send; held.splice(0).forEach((message) => send(message)); watch.disconnect() }; window.__held = held
-      const look = () => { const busy = document.querySelector('.summary .busy, .summary .form .busy'); if (!busy) return; const cancel = [...busy.querySelectorAll('button')].some((one) => one.textContent === '취소'), says = busy.querySelector('span')?.textContent ?? ''; if (all.at(-1)?.says !== says || all.at(-1)?.cancel !== cancel) all.push({ says, cancel, held: held.length > 0 }) }
+      const look = () => { const busy = document.querySelector('.summary .busy, .summary .form .busy'); if (!busy) return; const cancel = [...busy.querySelectorAll('button')].some((one) => one.ariaLabel === '취소'), says = busy.querySelector('span')?.textContent ?? ''; if (all.at(-1)?.says !== says || all.at(-1)?.cancel !== cancel) all.push({ says, cancel, held: held.length > 0 }) }
       const watch = new MutationObserver(look); watch.observe(document.body, { childList: true, subtree: true, characterData: true })
     }, method)
-    await button(tool === '구역' ? '구역 수 비교하기' : '사면 계산하기').click(); await page.waitForFunction(() => window.__held.length > 0, null, { timeout: 30_000 }); await sleep(500); await app.shot(`order-결과를-읽는-동안-${tool}`)
+    await button(tool === '구역' ? '구역 나누기' : '비탈면 계산하기').click(); await page.waitForFunction(() => window.__held.length > 0, null, { timeout: 30_000 }); await sleep(500); await app.shot(`order-결과를-읽는-동안-${tool}`)
     const said = await page.evaluate(() => window.__said), last = said.at(-1), text = await h.flat(summary); await page.evaluate(() => window.__free())
     check(`${tool}: 계산하는 동안에는 취소할 수 있음`, said.some(({ says, cancel }) => cancel && says !== '종료'), JSON.stringify(said))
-    check(`${tool}: 계산이 끝나고 결과를 읽는 동안 그렇게 말하고 취소를 권하지 않음`, last?.says === '결과를 읽는 중' && !last.cancel && !text.includes('종료') && !text.includes('취소'), text)
+    check(`${tool}: 계산이 끝나고 결과를 읽는 동안 그렇게 말하고 취소를 권하지 않음`, last?.says === '결과를 읽고 있습니다' && !last.cancel && !text.includes('종료') && !text.includes('취소'), text)
     await page.locator('.summary .series, .summary .big').first().waitFor({ timeout: 30_000 }); await h.still()
   })
   await step('늦은 전환', async () => {

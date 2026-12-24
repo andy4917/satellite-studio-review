@@ -12,7 +12,7 @@ const KINDS: Array<[kind: string, selector: string]> = [
   ['ground floor-5', '.scale .track, .bins'],
   ['live floor-7', '.fold'],
   ['piece floor-6', `.brand, .fold-nav, .nav .item, .name, .merge, .zoom, .ruler, .picking-bar, .on-map, .cells, [data-part], .toasts, .cut, .tip:popover-open,
-    .side .card > div > :not(.lines, .scale, .save, .form, .turn, [data-part]), .turn > :not(.lines, .save, .form, [data-part]), .form > :not(.lines, .save, .pickers, [data-part]), .pickers > *, .lines > *, .save > *,
+    .side .card > div > :not(.lines, .scale, .save, .swap, .form, .turn, [data-part]), .turn > :not(.lines, .save, .swap, .form, [data-part]), .form > :not(.lines, .save, .swap, .pickers, [data-part]), .pickers > *, .lines > *, .save > *,
     .scale-head, .ways, .scale .thumb, .ends, .keys,
     .gallery header, .tile img, .tile strong, .tile small, .tile.add .picture > span, .page > h1, .page > div, .keyboard > *, .welcome, .ask, .start .middle, .found > *`]
 ]
@@ -34,8 +34,11 @@ function mark(before?: Map<string, { says: string; at: string }>) {
   // 이름이 붙은 조각이 도중에 사라지면 전환이 끊긴다. 값을 읽는 중인 지도에서는 곧 바뀔 속을 두고 카드째로 옮긴다.
   const loading = before && document.querySelector('.study[aria-busy=true]')
   for (const [kind, selector] of KINDS) for (const element of document.querySelectorAll<HTMLElement>(selector)) {
+    // 메뉴의 가지는 뻗고 거두는 움직임을 스스로 갖는다. 새로 났거나 떠나는 것은 전환에서 뺀다.
+    const tree = before && element.closest('.tree'), known = names.get(element)
+    if (tree && (tree.matches('.leaving') || !known || !before.has(known))) { if (known) still.push(known); continue }
     const { width, height, top, bottom, left, right } = element.getBoundingClientRect()
-    if (!width || !height || element.role === 'status' || bottom < 0 || top > innerHeight || right < 0 || left > innerWidth || seen.has(element)) continue
+    if (!width || !height || element.role === 'status' || bottom < 0 || top > innerHeight || right < 0 || left > innerWidth || seen.has(element) || element.closest('.leaving')) continue
     seen.add(element)
     if (loading && element.parentElement!.closest('.card')) continue
     let name = element === answer ? 'answer' : element.dataset.part ?? names.get(element)

@@ -21,6 +21,7 @@ internal sealed partial class MainForm : Form
     private readonly int _tag;
     private readonly WebView2 _view = new() { Dock = DockStyle.Fill };
     private readonly JsonObject _window;
+    private readonly string? _theme;
     private string? _exports;
     private string? _pendingOpen;
     private EngineProcess? _engine;
@@ -39,13 +40,14 @@ internal sealed partial class MainForm : Form
         Text = "SatSonar";
         Icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         AutoScaleMode = AutoScaleMode.Dpi;
-        BackColor = Dark() ? Color.FromArgb(10, 10, 10) : Color.FromArgb(244, 244, 244);
-        _view.DefaultBackgroundColor = BackColor;
         Controls.Add(_view);
 
         double scale = DeviceDpi / 96.0;
         MinimumSize = new Size((int)(760 * scale), (int)(560 * scale));
         var settings = _files.LoadSettings();
+        _theme = settings["theme"] is JsonValue theme && theme.TryGetValue(out string? chosen) && chosen is "light" or "dark" ? chosen : null;
+        BackColor = (_theme is null ? Dark() : _theme == "dark") ? Color.FromArgb(10, 10, 10) : Color.FromArgb(250, 250, 250);
+        _view.DefaultBackgroundColor = BackColor;
         _window = settings["window"] as JsonObject ?? [];
         _exports = settings["exports"]?.GetValue<string>();
         Place(scale);
@@ -110,7 +112,7 @@ internal sealed partial class MainForm : Form
         {
             if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited) core.Reload();
         };
-        core.Navigate(Origin + "index.html");
+        core.Navigate(Origin + "index.html" + (_theme is null ? "" : "#" + _theme));
     }
 
     // The page is embedded in the executable. Nothing else, local or remote, is reachable from it.
@@ -324,20 +326,26 @@ internal sealed partial class MainForm : Form
     private void Fill(bool on)
     {
         if (on == _full) return;
-        if (on)
+        // The window passes through several sizes on the way. The page only hears the last one.
+        SuspendLayout();
+        try
         {
-            (_before, _placed) = (WindowState, WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
-            var screen = Screen.FromControl(this).Bounds;
-            _full = true;
-            FormBorderStyle = FormBorderStyle.None;
-            WindowState = FormWindowState.Normal;
-            Bounds = screen;
-            return;
+            if (on)
+            {
+                (_before, _placed) = (WindowState, WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
+                var screen = Screen.FromControl(this).Bounds;
+                _full = true;
+                FormBorderStyle = FormBorderStyle.None;
+                WindowState = FormWindowState.Normal;
+                Bounds = screen;
+                return;
+            }
+            _full = false;
+            FormBorderStyle = FormBorderStyle.Sizable;
+            Bounds = _placed;
+            WindowState = _before;
         }
-        _full = false;
-        FormBorderStyle = FormBorderStyle.Sizable;
-        Bounds = _placed;
-        WindowState = _before;
+        finally { ResumeLayout(); }
     }
 
     private void Decorate(bool dark, string caption, string ink)
@@ -381,7 +389,7 @@ internal sealed partial class MainForm : Form
         {
             Caption = "SatSonar",
             Heading = "화면이 응답하지 않습니다",
-            Text = "닫으면 진행 중인 작업은 취소되고 결과가 남지 않습니다. 이미 저장한 지도는 그대로 있습니다.",
+            Text = "닫으면 지금 하는 작업은 취소되고 결과가 남지 않습니다. 이미 저장한 지도는 그대로 있습니다.",
             Buttons = { new TaskDialogButton("기다리기"), close },
             AllowCancel = true
         };

@@ -65,7 +65,7 @@ function Dates({ item: { dates }, conditions: c }: { item: Dataset; conditions: 
   const options = (allowed: (date: string) => boolean) => dates.filter(allowed).map((date) => <option key={date}>{date}</option>)
   const between = dates.filter((date) => date > c.start && date < c.end)
   return (
-    <Popover className="only" label="기간과 날짜" tip="날짜로 정하기" trigger={<CalendarRange size={18} aria-label="기간과 날짜" />}>{() => <>
+    <Popover label="기간과 날짜" tip="날짜로 정하기" icon={<CalendarRange size={18} />}>{() => <>
       <div className="pair">
         {c.measure !== 'epoch' && <Field label="시작"><select value={c.start} onChange={(event) => edit({ start: event.target.value })}>{options((date) => date < dates.at(-1)!)}</select></Field>}
         <Field label={c.measure === 'epoch' ? '날짜' : '끝'}><select value={c.end} onChange={(event) => edit({ end: event.target.value })}>{options((date) => c.measure === 'epoch' || date > dates[0]!)}</select></Field>

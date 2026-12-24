@@ -50,16 +50,23 @@ export function hands(app) {
     if (card > 0 && card < 280) { const under = room(28, card + 8); if (under.k > at.k * 1.02) at = under }
     return [x + 46 + (at.w - columns * at.k) / 2 + (column + 0.5) * at.k, y + at.top + (at.h - rows * aspect * at.k) / 2 + (row + 0.5) * aspect * at.k]
   }
-  /** 도구에서 '지도에서 고르기'를 누르고 그 칸을 누른다. 사람처럼 지도 위에 안내가 뜬 뒤에 누른다. */
-  const pick = async (name, at) => { await page.getByRole('button', { name: new RegExp(`^${name} `) }).click(); await page.locator('.picking-bar').waitFor(); await page.mouse.click(...await spot(...at, 2, 4)); await page.locator('.picking-bar').waitFor({ state: 'hidden' }) }
-  const save = async () => { await button('지도 저장').click(); await page.locator('.opener.saved').waitFor({ timeout: 60_000 }) }
+  /** 지도에서 그 자리를 고르게 한다. 앞의 것을 골라 이미 묻고 있으면 단추를 다시 누르지 않는다. press를 주면 그것으로 누른다. */
+  const pick = async (name, at, press = async () => page.mouse.click(...await spot(...at, 2, 4))) => {
+    const bar = page.locator('.picking-bar'), asked = await bar.count() ? await bar.innerText() : ''
+    if (!asked.includes(`${name}를`)) await page.getByRole('button', { name: new RegExp(`^${name} `) }).click()
+    await bar.waitFor(); const before = await bar.innerText(); await press(...at); await page.waitForFunction((before) => document.querySelector('.picking-bar')?.innerText !== before, before, { timeout: 10_000 })
+  }
+  /** 자료를 열기 전의 품질과 영역 조건을 편다. */
+  const quality = async () => { if (!await page.getByRole('dialog', { name: '열 조건' }).isVisible()) await page.locator('.ask .line', { hasText: '품질과 영역' }).click(); await page.getByLabel('마스크 파일 (있으면)', { exact: true }).waitFor() }
+  const save = async () => { await button('지도 저장').click(); await page.locator('[aria-label=저장됨]').waitFor({ timeout: 60_000 }) }
   /** 저장 단추 자리의 목록에서 하나를 골라 실제 저장 창에 이름을 적는다. */
-  const exported = async (name, path) => { const list = page.locator('.opener.saved'); if (!await button(name).isVisible()) await list.click(); await button(name).waitFor(); const title = await dialog(() => button(name).click(), path); await sleep(500); return title }
+  const file = (name) => page.locator('.popover:popover-open .maps button', { hasText: name })
+  const exported = async (name, path) => { if (!await file(name).isVisible()) await page.locator('.save button[aria-label=내보내기]').click(); await file(name).waitFor(); const title = await dialog(() => file(name).click(), path); await sleep(500); return title }
   /** 줄을 눌러 뜨는 작은 창의 글. 내용이 들어온 뒤에 읽고 닫는다. */
   const popup = async (trigger, name) => { await trigger.click(); const panel = page.getByRole('dialog', { name, exact: true }); await panel.locator(':scope > *').first().waitFor({ timeout: 10_000 }); await sleep(250); const text = await flat(panel); await page.keyboard.press('Escape'); await panel.waitFor({ state: 'hidden' }); return text }
   const step = async (name, run) => { try { await run() } catch (error) { check(name, false, String(error).split('\n').slice(0, 3).join(' ')); await app.shot(`실패-${name.replace(/[\\/:*?"<>|]/g, '')}`).catch(() => {}); await page.keyboard.press('Escape').catch(() => {}) } }
   /** 실패를 알리는 글. 영어 원문이나 이 PC의 전체 경로가 섞이면 안 된다. */
   const plain = (text) => !/[A-Za-z]:\\/.test(text) && !/[a-z]{3,} [a-z]{2,} [a-z]{3,}/i.test(text)
   const ready = () => page.locator('.app[data-ready], .welcome, .gallery').first().waitFor({ timeout: 30_000 })
-  return { page, button, radio, nav, menu, summary, controls, flat, line, drop, dialog, settled, still, openSeries, cell, spot, pick, save, exported, popup, step, plain, ready }
+  return { page, button, radio, nav, menu, summary, controls, flat, line, drop, dialog, settled, still, openSeries, cell, spot, pick, quality, save, file, exported, popup, step, plain, ready }
 }

@@ -5,7 +5,7 @@ import type { GridSource } from '../map/source'
 import { usePins } from '../state/pins'
 import { includedDates, sameCell, sameConditions, useStudy, type Cell, type Conditions, type PointReading } from '../state/study'
 import { cx, useLate } from '../ui/env'
-import { DatePlot } from './DatePlot'
+import { DatePlot, type Frame } from './DatePlot'
 import { Lines, type Track } from './Lines'
 import { ms } from './plot'
 import { useExtremes } from './Scale'
@@ -43,16 +43,19 @@ export function PointPlot(props: PointProps) {
   const part = measure !== 'epoch' && (conditions.start !== item.dates[0] || conditions.end !== item.dates.at(-1))
   return <DatePlot title="날짜별 변위 (mm)">{(frame) => empty ? frame.dates ? <p className="note">이 칸은 관측된 날이 없습니다.</p> : null
     : readings.length ? <Series {...frame} label={`${place(point)}의 날짜별 변위 ${readings.length}개, ${component(item.component).name}, 단위 mm`} readings={readings} fit={fit} period={part ? [conditions.start, conditions.end] : null} />
-    : <div className="series" style={{ height: frame.height ?? 168 }} role="status">{slow && <span className="busy">날짜별 값을 읽는 중<progress /></span>}</div>}</DatePlot>
+    : <div className="series" style={{ height: frame.height }} role="status">{slow && <span className="busy">날짜별 값을 읽고 있습니다<progress /></span>}</div>}</DatePlot>
 }
 
 /** 고른 칸이 없을 때, 양쪽으로 가장 크게 움직인 칸이 날짜마다 어떻게 움직였는지. */
 export function TopPlot({ item, drawn }: { item: Dataset; drawn: { source: GridSource; conditions: Conditions } | null }) {
   const found = useExtremes(drawn?.source ?? null)
-  return <DatePlot title="가장 크게 움직인 칸의 날짜별 변위 (mm)">{(frame) => found?.length ? <TopLines item={item} conditions={drawn!.conditions} found={found} frame={frame} /> : null}</DatePlot>
+  if (found && !found.length) return null
+  return <DatePlot title="가장 크게 움직인 칸의 날짜별 변위 (mm)">{(frame) => found ? <TopLines item={item} conditions={drawn!.conditions} found={found} frame={frame} /> : <Hold frame={frame} />}</DatePlot>
 }
-function TopLines({ item, conditions, found, frame }: { item: Dataset; conditions: Conditions; found: NonNullable<ReturnType<typeof useExtremes>>; frame: { height?: number; dates?: [string, string] } }) {
+/** 값을 읽는 동안에도 카드의 높이가 그대로이게 그래프의 자리를 지킨다. */
+const Hold = ({ frame }: { frame: Frame }) => <div className="series" style={{ height: frame.height }} />
+function TopLines({ item, conditions, found, frame }: { item: Dataset; conditions: Conditions; found: NonNullable<ReturnType<typeof useExtremes>>; frame: Frame }) {
   const read = usePins(useStudy((state) => state.project!.id), item, conditions, found.map(({ cell }) => cell)), last = useRef<Track[] | null>(null), names = component(item.component)
   if (read.series) last.current = read.series.map((values, index) => ({ name: names[found[index]!.tone], tone: found[index]!.tone, points: item.dates.map((date, at) => ({ x: ms(date), y: values[at] ?? null })) }))
-  return last.current ? <div className={cx('reading', !read.series && 'stale')}><Lines {...frame} label={`${found.map(({ cell }) => place(cell)).join(', ')}의 날짜별 변위`} axis={frame.dates!} says={(x) => new Date(x).toISOString().slice(0, 10)} tracks={last.current} /></div> : null
+  return last.current ? <div className={cx('reading', !read.series && 'stale')}><Lines {...frame} label={`${found.map(({ cell }) => place(cell)).join(', ')}의 날짜별 변위`} axis={frame.dates ?? [item.dates[0]!, item.dates.at(-1)!]} says={(x) => new Date(x).toISOString().slice(0, 10)} tracks={last.current} /></div> : <Hold frame={frame} />
 }

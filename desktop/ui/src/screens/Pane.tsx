@@ -1,4 +1,4 @@
-import { Crosshair, Map as MapIcon, Minus, PanelRightClose, PanelRightOpen, Plus, Scan, Table2 } from 'lucide-react'
+import { Crosshair, Map as MapIcon, Minus, PanelRightClose, PanelRightOpen, Plus, RotateCw, Scan, Table2, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Scheme } from '../map/colour'
 import { MapCanvas, type MapHandle } from '../map/MapCanvas'
@@ -8,9 +8,9 @@ import type { GridSource } from '../map/source'
 import { distance, metresPerCell, type AnyGrid } from '../map/grid'
 import type { Cell, LayerName, Overlay, Picking } from '../state/study'
 import { updateSettings } from '../state/app'
-import { cx, useLate, useLayout, useSize } from '../ui/env'
+import { cx, insetsOf, useLate, useLayout, useSize } from '../ui/env'
 import { spot, unfolding } from '../ui/flight'
-import { Button, Trouble } from '../ui/kit'
+import { Button, Fade, Trouble } from '../ui/kit'
 import { arriving, morph } from '../ui/morph'
 import { Cells } from './Cells'
 
@@ -25,8 +25,8 @@ export function Pane({ id, grid, aspect, source, same, behind, layer, scaling, s
   const map = useRef<MapHandle>(null), fresh = useRef(!arriving()).current, layout = useLayout(), { merged } = layout, [side, card] = useSize<HTMLDivElement>(), arrived = unfolding(id), opening = useRef(arrived)
   const trouble = useProblem(source), wrong = problem ?? trouble
   // 넓게 볼 때 떠 있는 조작 카드가 낮으면 지도는 그 아래로 창 너비를 다 쓸 수도 있다. 둘 가운데 지도가 커지는 쪽을 고른다.
-  const beside = layout.side + 20, below = merged && card.height > 0 && card.height < 280 ? card.height + 8 : 0
-  const insets = useMemo(() => { const own = { left: 8, top: 52, right: beside, bottom: rise + (rise ? 64 : 56) }; return below ? [own, { ...own, top: below, right: 28 }] : [own] }, [beside, below, rise])
+  const below = merged && card.height > 0 && card.height < 280 ? card.height + 8 : 0
+  const insets = useMemo(() => { const own = insetsOf(layout.side, rise); return below ? [own, { ...own, top: below, right: 28 }] : [own] }, [layout.side, below, rise])
   const widen = () => morph(() => { updateSettings({ merged: !merged }); if (document.activeElement === document.body) map.current?.focus() }), toggle = useRef(widen)
   toggle.current = widen
   useEffect(() => {
@@ -66,10 +66,10 @@ export function Pane({ id, grid, aspect, source, same, behind, layer, scaling, s
         onSelect={picking ? (cell) => picking.pick(cell) : onSelect} onMove={picking ? setCursor : onMove} onBox={(box) => picking?.pick(box, box)} onHover={onHover} onView={({ scale }) => setK(scale)} onEscape={picking ? onUnpick : onEscape} />
       {table && <Cells source={source} layer={layer} grid={grid} selected={selected} onSelect={(cell) => onSelect(cell, false)} />}
       <header className="name">{title ?? <h1>{name}</h1>}{marks}
-        {reading && <span className="busy" role="status">{waiting ? '지도를 읽는 중' : behind ? '새 조건으로 읽는 중' : '읽는 중'}<progress max={total > 1 && !waiting ? total : undefined} value={total > 1 && !waiting ? read : undefined} /></span>}</header>
+        <Fade className="busy" role="status">{reading && <>{waiting ? '지도를 읽고 있습니다' : behind ? '새 조건으로 읽고 있습니다' : '읽고 있습니다'}<progress max={total > 1 && !waiting ? total : undefined} value={total > 1 && !waiting ? read : undefined} /></>}</Fade></header>
       {!table && <Ruler grid={grid} k={k} />}
-      {picking && <div className="picking-bar" role="status"><Crosshair size={16} aria-hidden />{picking.prompt}<Button onClick={onUnpick!}>그만두기</Button></div>}
-      {wrong && <div className="on-map card"><div><Trouble error={wrong}>{remedy ? <Button onClick={remedy.run}>{remedy.label}</Button> : <Button onClick={() => { onRetry(); source?.retry() }}>다시 읽기</Button>}</Trouble></div></div>}
+      <Fade className="picking-bar" role="status">{picking && <><Crosshair size={16} aria-hidden />{picking.prompt}<Button label="그만두기" icon={<X size={16} />} onClick={onUnpick!} /></>}</Fade>
+      <Fade className="on-map card">{wrong && <div><Trouble error={wrong}>{remedy ? <Button label={remedy.label} icon={<RotateCw size={16} />} onClick={remedy.run} /> : <Button label="다시 읽기" icon={<RotateCw size={16} />} onClick={() => { onRetry(); source?.retry() }} />}</Trouble></div>}</Fade>
       <div className="merge"><Button kind="quiet" label={merged ? '오른쪽 펼치기 (F9)' : '넓게 보기 (F9)'} icon={merged ? <PanelRightOpen size={18} /> : <PanelRightClose size={18} />} onClick={widen} /></div>
       <div className="side" inert={!!picking}><div ref={side}>{parts}</div></div>
       {bottom}

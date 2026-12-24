@@ -19,7 +19,7 @@ export function Closing() {
     return () => clearInterval(timer)
   }, [stage])
   const quit = async () => { setStage('stopping'); await cancelAll(); await host('app.exit', {}) }
-  return <Dialog open={stage !== null} title={stage === 'stopping' ? '작업을 멈추는 중' : stage === 'over' ? '작업이 끝났습니다' : '진행 중인 작업이 있습니다'} onClose={() => { if (stage !== 'stopping') setStage(null) }}>
+  return <Dialog open={stage !== null} title={stage === 'stopping' ? '작업을 멈추고 있습니다' : stage === 'over' ? '작업이 끝났습니다' : '아직 작업하고 있습니다'} onClose={() => { if (stage !== 'stopping') setStage(null) }}>
     {stage === 'ask' && <><p>닫으면 이 작업은 취소되고 결과가 남지 않습니다. 이미 저장한 지도는 그대로 있습니다.</p><div className="row"><Button kind="primary" onClick={() => setStage(null)}>계속하기</Button><Button onClick={() => void quit()}>작업을 취소하고 닫기</Button></div></>}
     {stage === 'over' && <><p>이제 닫아도 됩니다.</p><div className="row"><Button kind="primary" onClick={() => void quit()}>SatSonar 닫기</Button><Button onClick={() => setStage(null)}>계속하기</Button></div></>}
   </Dialog>

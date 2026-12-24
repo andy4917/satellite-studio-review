@@ -35,7 +35,7 @@ export interface Toast {
   tone: 'good' | 'caution' | 'bad' | 'plain'
   title: string
   detail?: string
-  action?: { label: string; run: () => void }
+  action?: { label: string; folder?: boolean; run: () => void }
 }
 
 interface AppStore {
@@ -54,8 +54,9 @@ interface AppStore {
   toasts: Toast[]
 }
 
+/** 설정을 다 읽기 전에도 색이 맞도록 네이티브 창이 저장된 주제를 주소에 붙여 준다. */
 const defaults: Settings = {
-  theme: 'system', motion: 'system', workspace: null, python: null, timeoutSeconds: null, folded: false, merged: false, opened: {}, left: {}
+  theme: (/^#(light|dark)$/.exec(location.hash)?.[1] as Theme | undefined) ?? 'system', motion: 'system', workspace: null, python: null, timeoutSeconds: null, folded: false, merged: false, opened: {}, left: {}
 }
 
 export const useApp = create<AppStore>(() => ({
@@ -91,7 +92,7 @@ let currentEpoch = -1
 export async function startEngine(patch: { offline?: boolean } = {}) {
   const { settings } = get()
   const offline = patch.offline ?? get().offline
-  disconnect('엔진을 다시 연결하는 중입니다.')
+  disconnect('엔진을 다시 연결하고 있습니다.')
   set({ engine: { kind: 'starting' }, offline })
   try {
     const started = await host('engine.start', {

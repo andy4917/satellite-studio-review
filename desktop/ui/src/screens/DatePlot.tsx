@@ -11,7 +11,7 @@ export interface Frame { height?: number; dates?: [string, string] }
 
 /** 가로가 날짜인 그래프. 자리가 있으면 아래 기간과 합쳐지고, 아니면 카드 안에 있다. */
 export function DatePlot({ title, marks, taking, children }: { title: string; marks?: ReactNode; taking?: boolean; children: (frame: Frame) => ReactNode }) {
-  const { merged, plot } = useLayout(), { chart, dates } = useDock()
+  const { plot, inset } = useLayout(), { chart, dates } = useDock()
   useLayoutEffect(() => {
     if (!taking || !plot) return
     useDock.setState({ taken: true })
@@ -20,7 +20,7 @@ export function DatePlot({ title, marks, taking, children }: { title: string; ma
   const head = <p className="axis-name"><strong>{title}</strong>{marks}</p>
   if (plot) return chart && createPortal(<>{head}{children({ height: plot, dates })}</>, chart)
   // 넓게 보는데 그래프를 놓을 높이가 없으면 지도를 가리지 않는다.
-  return merged ? null : <div className="plot" data-part="chart">{head}{children({})}</div>
+  return !inset ? null : <div className="plot" data-part="chart">{head}{children({ height: inset })}</div>
 }
 
 /** 결과의 이름과 값. 넓게 보는 동안에는 아래 그래프 옆으로 간다. */

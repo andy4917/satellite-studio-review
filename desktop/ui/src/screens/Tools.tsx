@@ -1,17 +1,19 @@
-import { ArrowLeft, ChevronDown, Crosshair, FileOutput, RotateCcw, X } from 'lucide-react'
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ArrowLeft, ChevronDown, Crosshair, FileOutput, Map as MapIcon, Play, Plus, RotateCw, SlidersHorizontal, X } from 'lucide-react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import type { Dataset, JobRecord, Methods, PlateReport, RegionReport } from '../engine/contract'
 import { component, count, explain, fileName, isActive, MEASURES, num, place, remark, signed, stage } from '../engine/text'
 import { isGeographic } from '../map/grid'
+import { call } from '../engine/client'
 import type { GridSource } from '../map/source'
 import { attachResult, saveProduct } from '../state/open'
 import { useGridFile, useReport, type Reports } from '../state/report'
 import { useApp } from '../state/app'
+import { elbow } from '../state/choose'
 import { usePins } from '../state/pins'
-import { addPin, dismiss, edit, nativeOf, sameCell, sameConditions, select, setStudy, show, submit, useStudy, type Box, type Cell, type Conditions } from '../state/study'
+import { addPin, anglesOf, dismiss, edit, nativeOf, sameCell, sameConditions, select, setStudy, show, submit, useStudy, type Box, type Cell, type Conditions } from '../state/study'
 import { cx, useLayout } from '../ui/env'
 import { morph } from '../ui/morph'
-import { Button, Check, Field, NumberInput, Popover, Segmented, Trouble } from '../ui/kit'
+import { Button, Check, Field, NumberInput, Popover, Reveal, Rows, Segmented, Swap, Trouble } from '../ui/kit'
 import { DatePlot, Readout } from './DatePlot'
 import { Lines } from './Lines'
 import { ms } from './plot'
@@ -20,16 +22,16 @@ export const ToolHead = ({ title, back }: { title: string; back?: ReactNode }) =
 
 /** 진행 중인 작업 한 줄. 얼마나 남았는지는 엔진이 알려줄 때만 보인다. 끝난 작업은 취소할 수 없고, 남은 일은 결과를 읽는 것이다. */
 export function Running({ job }: { job: JobRecord }) {
-  if (!isActive(job)) return <div className="save busy" role="status"><span>결과를 읽는 중</span></div>
-  return <div className="save busy" role="status"><span>{stage(job)}</span><progress max={100} value={job.progress.percent ?? undefined} />{!job.cancellationRequested && <Button onClick={() => void dismiss(job)}>취소</Button>}</div>
+  if (!isActive(job)) return <div className="save busy" role="status"><span>결과를 읽고 있습니다</span></div>
+  return <div className="save busy" role="status"><span>{stage(job)}</span><progress max={100} value={job.progress.percent ?? undefined} />{!job.cancellationRequested && <Button label="취소" icon={<X size={16} />} onClick={() => void dismiss(job)} />}</div>
 }
 /** 결과로 남은 파일. 이름은 엔진이 지은 그대로다. 하나뿐이면 고를 것이 없다. */
-export function Files({ job, schema = 2, brief }: { job: JobRecord; schema?: number; /** 옆에 단추가 더 있어 자리가 좁다. */ brief?: boolean }) {
+export function Files({ job, schema = 2 }: { job: JobRecord; schema?: number }) {
   // 앞선 엔진이 남긴 보고서(1판)에는 원본 파일의 전체 경로가 들어 있다. 남에게 건네기 전에 알 수 있어야 한다.
   const says = (name: string) => schema < 2 && name.endsWith('.json') ? '이 PC에 있는 원본 파일의 위치가 적혀 있습니다' : undefined
-  const small = useLayout().merged && brief
-  if (job.outputs.length === 1) return <Button tip={says(job.outputs[0]!.name)} onClick={() => void saveProduct(job, job.outputs[0]!.name)}>파일로 내보내기</Button>
-  return <Popover className={small ? 'only' : 'saved'} label="결과 파일" tip={small ? '내보내기' : undefined} trigger={small ? <FileOutput size={16} aria-label="내보내기" /> : brief ? '내보내기' : '파일로 내보내기'}>{() => <ul className="maps">{job.outputs.map((file) => <li key={file.name}><button type="button" onClick={() => void saveProduct(job, file.name)}><strong>{file.name}</strong>{says(file.name) && <small>{says(file.name)}</small>}</button></li>)}</ul>}</Popover>
+  const [only] = job.outputs, warns = only && says(only.name)
+  if (only && job.outputs.length === 1) return <Button label="내보내기" tip={warns && `내보내기. ${warns}`} icon={<FileOutput size={16} />} onClick={() => void saveProduct(job, only.name)} />
+  return <Popover label="내보내기" icon={<FileOutput size={16} />}>{() => <Rows items={job.outputs.map(({ name }) => ({ name, note: says(name), run: () => void saveProduct(job, name) }))} />}</Popover>
 }
 const Basis = ({ list }: { list: string[] }) => <Popover wide className="line" label="계산에 쓴 가정" trigger={<><span>계산에 쓴 가정</span><b>{list.length}</b></>}>{() => <ul className="reasons">{list.map((text) => <li key={text}>{remark(text)}</li>)}</ul>}</Popover>
 
@@ -40,16 +42,15 @@ function useFailure(process: string, newest: JobRecord | undefined): [JobRecord[
 }
 const Edited = createContext(() => {})
 
-interface FormProps { item: Dataset; conditions: Conditions; job: JobRecord | null; failure: JobRecord['error']; onDone: () => void; back: ReactNode }
+interface FormProps { item: Dataset; conditions: Conditions; /** 앞서 끝낸 같은 계산. 고칠 때는 그 조건에서 시작한다. */ before?: JobRecord; job: JobRecord | null; failure: JobRecord['error']; onDone: () => void; /** 이어지는 계산까지 끝나야 결과를 보인다. */ onHold: (held: boolean) => void; back: ReactNode }
 const AGAIN = '조건 바꿔 다시 계산하기'
-/** 옆에 다른 단추가 없으면 그림 대신 글로 적는다. */
-type Again = (alone?: boolean) => ReactNode
+type Again = () => ReactNode
 /** 지도에 지금 그려진 값. 결과가 지도와 다른 칸을 쓰는지 볼 때 쓴다. */
 export interface Drawn { source: GridSource; conditions: Conditions }
 interface ResultProps { item: Dataset; job: JobRecord; /** 이 결과를 고쳐 다시 계산하는 중인 작업. */ active: JobRecord | null; again: Again; drawn?: Drawn | null }
 /** 도구 하나의 흐름. 결과가 있으면 결과를, 없거나 조건을 고치는 중이면 조건을 보인다. */
 function Tool({ item, conditions, title, process, method, form: Form, result: Result, drawn, whole }: { item: Dataset; conditions: Conditions; title: string; process: string; method: Reports; form: (props: FormProps) => ReactNode; result: (props: ResultProps) => ReactNode; drawn?: Drawn | null; /** 제목까지 결과가 스스로 그린다. */ whole?: boolean }) {
-  const jobs = useStudy((state) => state.jobs), opened = useStudy((state) => state.opened), [editing, setEditing] = useState(false)
+  const jobs = useStudy((state) => state.jobs), opened = useStudy((state) => state.opened), [editing, setEditing] = useState(false), [held, setHeld] = useState(false)
   // 기록에서 침하판 자리를 열었다면 그것을 찾은 구역 결과가 바탕이다.
   const from = jobs.find((job) => job.id === opened), base = (from?.parameters as { regionJobId?: string } | undefined)?.regionJobId ?? opened
   const mine = jobs.filter((job) => job.process === process && [undefined, item.id].includes((job.parameters as { datasetId?: string }).datasetId)), active = mine.find(isActive) ?? null, chosen = mine.find((job) => job.id === base && job.status === 'successful'), done = chosen ?? mine.find((job) => job.status === 'successful')
@@ -57,60 +58,62 @@ function Tool({ item, conditions, title, process, method, form: Form, result: Re
   const slight = !!(active?.parameters as { k?: number | null } | undefined)?.k
   const [failure, forget] = useFailure(process, mine[0]), edited = () => { if (failure) { setEditing(true); forget() } }
   // 방금 끝난 계산은 결과를 다 읽은 뒤에 한 번에 바꿔 보인다.
-  const report = useReport(method, done), asking = useRef(false), reading = asking.current && report.state === 'loading'
-  const settled = done && !editing && !reading && (!active || slight) && (chosen || !failure)
+  const report = useReport(method, held ? null : done), asking = useRef(false), reading = asking.current && report.state === 'loading'
+  const settled = done && !editing && !held && !reading && (!active || slight) && (chosen || !failure)
   useEffect(() => { asking.current = !settled })
   return <>{!(settled && whole) && <ToolHead title={title} />}
-    <div key={settled ? 'result' : 'form'} className="turn">{settled ? <Result item={item} job={done} active={active} drawn={drawn} again={(alone) => <Button label={alone ? undefined : AGAIN} icon={<RotateCcw size={16} />} onClick={() => morph(() => { setStudy({ overlay: {}, labels: {} }); setEditing(true) })}>{alone && AGAIN}</Button>} />
-      : <Edited value={edited}><div className="form" onChange={edited}><Form item={item} conditions={conditions} job={active ?? (reading && !editing ? done! : null)} failure={failure} onDone={() => setEditing(false)} back={done && !active && <Button onClick={() => morph(() => { forget(); setEditing(false) })}>이전 결과로</Button>} /></div></Edited>}</div>
+    <div key={settled ? 'result' : 'form'} className="turn">{settled ? <Result item={item} job={done} active={active} drawn={drawn} again={() => <Button label={AGAIN} icon={<SlidersHorizontal size={16} />} onClick={() => morph(() => { setStudy({ overlay: {}, labels: {} }); setEditing(true) })} />} />
+      : <Edited value={edited}><div className="form" onChange={edited}><Form item={item} conditions={conditions} before={done} job={active ?? (held || reading && !editing ? done! : null)} failure={failure} onDone={() => setEditing(false)} onHold={setHeld} back={done && !active && !held && <Button label="이전 결과로" icon={<ArrowLeft size={16} />} onClick={() => morph(() => { forget(); setEditing(false) })} />} /></div></Edited>}</div>
   </>
 }
 /** 실행 단추와 그 위의 실패, 실행하는 동안의 진행. */
-function Go({ kind = 'primary', job, failure, blocked, back, children, onClick }: { kind?: 'primary' | 'plain'; job: JobRecord | null; failure: JobRecord['error']; blocked: string | null; back: ReactNode; children: string; onClick: () => void }) {
+function Go({ kind = 'primary', icon = <Play size={16} />, words, job, failure, blocked, back, children, onClick }: { kind?: 'primary' | 'plain'; icon?: ReactElement; /** 카드의 제목과 다른 일이라 그림만으로는 알 수 없다. */ words?: boolean; job: JobRecord | null; failure: JobRecord['error']; blocked: string | null; back: ReactNode; children: string; onClick: () => void }) {
   const row = useRef<HTMLDivElement>(null)
-  // 이유가 끼어들어 단추가 밀려나면 다시 보이는 자리로 올린다.
-  useEffect(() => { if (failure) row.current?.scrollIntoView({ block: 'nearest' }) }, [failure])
-  return <>{failure && <Trouble error={failure} />}{job ? <Running job={job} /> : <div ref={row} className="save">{back}<Button kind={kind} blocked={blocked} onClick={onClick}>{children}</Button></div>}</>
+  // 이유가 펴지며 단추가 밀려나면 다시 보이는 자리로 올린다.
+  useEffect(() => { if (!failure) return; const timer = setTimeout(() => row.current?.scrollIntoView({ block: 'nearest' }), 260); return () => clearTimeout(timer) }, [failure])
+  return <><Reveal>{failure && <Trouble error={failure} />}</Reveal><Swap id={job ? 'busy' : 'idle'}>{job ? <Running job={job} /> : <div ref={row} className="save">{back}<Button kind={kind} label={words ? undefined : children} icon={words ? undefined : icon} blocked={blocked} onClick={onClick}>{words && children}</Button></div>}</Swap></>
 }
+const aim = (prompt: string, take: (cell: Cell, box?: Box) => void, box?: boolean) => setStudy({ picking: { prompt, mode: box ? 'box' : 'cell', pick: (cell, found) => morph(() => { setStudy({ picking: null }); take(cell, found) }) } })
 export function Pick({ label, value, prompt, onPick, box }: { label: string; value: string | null; prompt: string; onPick: (cell: Cell, box?: Box) => void; box?: boolean }) {
   const edited = useContext(Edited)
-  return <div className="pick"><span>{label}</span><Button label={`${label} ${value && !box ? `${value}, 다시 고르기` : value ?? '지도에서 고르기'}`} icon={<Crosshair size={16} />} onClick={() => morph(() => setStudy({ picking: { prompt, mode: box ? 'box' : 'cell', pick: (cell, found) => morph(() => { setStudy({ picking: null }); edited(); onPick(cell, found) }) } }))}>{value ?? '지도에서 고르기'}</Button></div>
+  return <div className="pick"><span>{label}</span><Button label={`${label} ${value && !box ? `${value}, 다시 고르기` : value ?? '지도에서 고르기'}`} icon={<Crosshair size={16} />} onClick={() => morph(() => aim(prompt, (cell, found) => { edited(); onPick(cell, found) }, box))}>{value}</Button></div>
 }
 
 
 type Way = 'columns' | 'columnsReverse' | 'rows' | 'rowsReverse'
-export const SlopePanel = (props: { item: Dataset; conditions: Conditions }) => props.item.component === 'east' ? <><ToolHead title="사면" /><p>동서 방향 자료만으로는 높이 변화를 볼 수 없습니다.</p></> : <Tool {...props} title="사면" process="analysis.slope" method="result.slope" form={SlopeForm} result={SlopeResult} />
+export const SlopePanel = (props: { item: Dataset; conditions: Conditions }) => props.item.component === 'east' ? <><ToolHead title="비탈면" /><p>동서 방향 자료만으로는 높이 변화를 볼 수 없습니다.</p></> : <Tool {...props} title="비탈면" process="analysis.slope" method="result.slope" form={SlopeForm} result={SlopeResult} />
 
-function SlopeForm({ item, job, failure, onDone, back }: FormProps) {
-  const point = useStudy((state) => state.point), datasets = useStudy((state) => state.project!.datasets)
-  const [mode, setMode] = useState<'pair' | 'area'>('pair'), [a, setA] = useState<Cell | null>(point), [b, setB] = useState<Cell | null>(null), [bounds, setBounds] = useState<Box | null>(null), [way, setWay] = useState<Way>('columns')
-  const [reference, setReference] = useState(item.dates.includes(item.reference?.date ?? '') ? item.reference!.date! : item.dates[0]!), [ratio, setRatio] = useState<number | null>(0.5), [far, setFar] = useState<number | null>(null), [height, setHeight] = useState<number | null>(null)
-  const [incidence, setIncidence] = useState<number | null>(null), [vertical, setVertical] = useState(false), [east, setEast] = useState('')
+const FOOT = '비탈면의 아래쪽 끝 B를 누르세요'
+function SlopeForm({ item, before, job, failure, onDone, back }: FormProps) {
+  const point = useStudy((state) => state.point), datasets = useStudy((state) => state.project!.datasets), edited = useContext(Edited), last = before?.parameters as Methods['analysis.slope']['params'] | undefined, was = last?.options
+  const [mode, setMode] = useState<'pair' | 'area'>(last?.bounds ? 'area' : 'pair'), [a, setA] = useState<Cell | null>(last ? last.a ?? null : point), [b, setB] = useState<Cell | null>(last?.b ?? null), [bounds, setBounds] = useState<Box | null>(last?.bounds ?? null), [way, setWay] = useState<Way>(last?.direction as Way ?? 'columns')
+  const [reference, setReference] = useState(was?.referenceDate ?? (item.dates.includes(item.reference?.date ?? '') ? item.reference!.date! : item.dates[0]!)), [ratio, setRatio] = useState<number | null>(was?.verticalOverHorizontal ?? 0.5), [far, setFar] = useState<number | null>(was?.distanceMeters ?? null), [height, setHeight] = useState<number | null>(was?.heightMeters ?? null)
+  const [incidence, setIncidence] = useState<number | null>(() => was?.incidenceDegrees ?? anglesOf(useStudy.getState().jobs, item.id).incidence), [vertical, setVertical] = useState(was?.assumeVertical ?? false), [east, setEast] = useState(last?.eastDatasetId ?? '')
   const los = item.component === 'los', easts = datasets.filter((entry) => entry.component === 'east' && entry.grid.height === item.grid.height && entry.grid.width === item.grid.width)
   useEffect(() => { setStudy({ overlay: mode === 'pair' ? a && b ? { ends: [a, b] } : {} : { bounds } }) }, [mode, a, b, bounds])
   const blocked = mode === 'pair' && (!a || !b) ? 'A와 B를 지도에서 고르세요.' : mode === 'pair' && sameCell(a, b) ? 'A와 B는 서로 다른 칸이어야 합니다.' : mode === 'area' && !bounds ? '범위를 지도에서 고르세요.'
-    : mode === 'pair' && (far === null) !== (height === null) ? '실측 거리와 높이차는 함께 적으세요.' : ratio === null ? '경사비를 적으세요.' : los && incidence === null ? '위성 입사각을 적으세요.' : los && !vertical ? '수평 이동이 없었는지 확인하세요.' : null
+    : mode === 'pair' && (far === null) !== (height === null) ? '직접 잰 거리와 높이차는 함께 적으세요.' : ratio === null ? '경사비를 적으세요.' : los && incidence === null ? '위성 입사각을 적으세요.' : los && !vertical ? '땅이 옆으로 움직이지 않았는지 확인하세요.' : null
   const run = async () => {
     const done = await submit('analysis.slope', { datasetId: item.id, ...(mode === 'pair' ? { a, b } : { bounds, direction: way }), eastDatasetId: east || null,
-      options: { referenceDate: reference, verticalOverHorizontal: ratio!, ...(mode === 'pair' && far !== null ? { distanceMeters: far, heightMeters: height } : {}), ...(los ? { assumeVertical: vertical, incidenceDegrees: incidence } : {}) } }, 'slope', '사면')
+      options: { referenceDate: reference, verticalOverHorizontal: ratio!, ...(mode === 'pair' && far !== null ? { distanceMeters: far, heightMeters: height } : {}), ...(los ? { assumeVertical: vertical, incidenceDegrees: incidence } : {}) } }, 'slope', '비탈면')
     if (done?.status === 'successful') onDone()
   }
   const part = (label: string, key: keyof Box, min: number, max: number) => <Field label={label}><NumberInput step={1} min={min} max={max} value={bounds?.[key] ?? null} onChange={(next) => { if (next !== null) setBounds({ row: 0, column: 0, height: 1, width: 1, ...bounds, [key]: next }) }} /></Field>
   return <>
     <Segmented label="단면을 정하는 방법" value={mode} options={[{ value: 'pair', label: '두 칸' }, { value: 'area', label: '범위' }]} onChange={(next) => morph(() => setMode(next))} />
-    {mode === 'pair' ? <div className="pickers"><Pick label="A" value={a && place(a)} prompt="사면의 위쪽 끝 A를 누르세요" onPick={setA} /><Pick label="B" value={b && place(b)} prompt="사면의 아래쪽 끝 B를 누르세요" onPick={setB} /></div> : <>
+    {mode === 'pair' ? <div className="pickers"><Pick label="A" value={a && place(a)} prompt="비탈면의 위쪽 끝 A를 누르세요" onPick={(cell) => { setA(cell); if (!b) aim(FOOT, (next) => { edited(); setB(next) }) }} /><Pick label="B" value={b && place(b)} prompt={FOOT} onPick={setB} /></div> : <>
       <Pick box label="범위" value={bounds && '다시 고르기'} prompt="볼 범위를 끌어서 고르세요" onPick={(_, box) => setBounds(box!)} />
       <div className="pair">{part('시작 행', 'row', 0, item.grid.height - 1)}{part('시작 열', 'column', 0, item.grid.width - 1)}{part('행 수', 'height', 1, item.grid.height)}{part('열 수', 'width', 1, item.grid.width)}</div>
       <Field label="내려가는 방향"><select value={way} onChange={(event) => setWay(event.target.value as Way)}><option value="columns">왼쪽에서 오른쪽</option><option value="columnsReverse">오른쪽에서 왼쪽</option><option value="rows">위에서 아래</option><option value="rowsReverse">아래에서 위</option></select></Field></>}
     {los && <><Field label="위성 입사각"><NumberInput value={incidence} min={0.1} max={89.9} unit="°" onChange={setIncidence} /></Field>
-      <Check checked={vertical} onChange={setVertical}>땅이 옆으로는 움직이지 않았습니다. 시선방향 값을 수직으로 바꾸는 데 필요한 가정입니다.</Check></>}
+      <Check checked={vertical} onChange={setVertical}>땅이 옆으로는 움직이지 않았습니다.</Check></>}
     <div className="lines"><Popover className="line" label="세부 조건" trigger={<><span>0으로 볼 날짜</span><b>{reference}</b></>}>{() => <>
       <Field label="0으로 볼 날짜"><select value={reference} onChange={(event) => setReference(event.target.value)}>{item.dates.map((date) => <option key={date}>{date}</option>)}</select></Field>
-      {mode === 'pair' && <div className="pair"><Field label="실측 수평거리"><NumberInput value={far} min={0.001} unit="m" onChange={setFar} /></Field><Field label="실측 높이차"><NumberInput value={height} unit="m" onChange={setHeight} /></Field></div>}
-      <Field label="실측이 없을 때 쓸 경사비 (높이 ÷ 거리)"><NumberInput value={ratio} onChange={setRatio} /></Field>
+      {mode === 'pair' && <div className="pair"><Field label="직접 잰 수평거리"><NumberInput value={far} min={0.001} unit="m" onChange={setFar} /></Field><Field label="직접 잰 높이차"><NumberInput value={height} unit="m" onChange={setHeight} /></Field></div>}
+      <Field label="잰 값이 없을 때 경사비 (높이 ÷ 거리)"><NumberInput value={ratio} onChange={setRatio} /></Field>
       {easts.length > 0 && <Field label="함께 쓸 동서 방향 자료"><select value={east} onChange={(event) => setEast(event.target.value)}><option value="">쓰지 않음</option>{easts.map((entry) => <option key={entry.id} value={entry.id}>{fileName(entry.input.path)}</option>)}</select></Field>}
     </>}</Popover></div>
-    <Go job={job} failure={failure} back={back} blocked={blocked} onClick={() => void run()}>사면 계산하기</Go>
+    <Go job={job} failure={failure} back={back} blocked={blocked} onClick={() => void run()}>비탈면 계산하기</Go>
   </>
 }
 
@@ -122,20 +125,20 @@ function SlopeResult({ job, again }: { job: JobRecord; again: Again }) {
     const cells = strip.centerline.map(({ cell }) => ({ row: cell.row ?? 0, column: cell.column ?? 0 }))
     setStudy({ overlay: { ends: [cells[0]!, cells.at(-1)!], bounds: found!.request.bounds ?? null } })
   }, [strip])
-  if (report.state === 'error') return <Trouble error={report.error}>{again(true)}</Trouble>
-  if (!strip) return <p role="status">결과를 읽는 중</p>
+  if (report.state === 'error') return <Trouble error={report.error}>{again()}</Trouble>
+  if (!strip) return <p role="status">결과를 읽고 있습니다</p>
   const { result, assumptions, limitations } = found!, up = (sample: Sample) => sample?.displacement.upMeters ?? null, last = strip.epochs.filter((epoch) => epoch.metrics).at(-1), change = last ? last.metrics!.heightChangeMeters * 1000 : null, long = strip.centerline.length > 2, none = last?.samples.filter((sample) => up(sample) === null).length ?? 0
   return <>
     {result.strips.length > 1 && <Field label="단면"><select value={index} onChange={(event) => setIndex(Number(event.target.value))}>{result.strips.map((entry, at) => <option key={entry.index} value={at}>{at + 1} / {result.strips.length}</option>)}</select></Field>}
-    <Readout><div className="reading">{last ? <><p className="big"><strong>{signed(change!)}</strong><span>mm</span></p><p>{last.date}까지 B를 기준으로 {change ? `A가 ${change < 0 ? '내려감' : '올라감'}` : 'A의 높이가 그대로임'}</p></>
-      : <><p className="big void"><strong>값 없음</strong></p><p>A와 B가 같은 날 함께 관측된 적이 없습니다.</p></>}</div></Readout>
+    <Readout><div className="reading">{last ? <><p className="big"><strong>{signed(change!)}</strong><span>mm</span></p><p>{last.date}까지 B와 비교해 A가 {change ? change < 0 ? '내려갔습니다' : '올라갔습니다' : '움직이지 않았습니다'}</p></>
+      : <><p className="big void"><strong>값 없음</strong></p><p>A와 B가 같은 날 함께 관측한 적이 없습니다.</p></>}</div></Readout>
     {last && <>{long && !plot && <Segmented label="그래프" value={view} options={[{ value: 'date', label: '날짜별' }, { value: 'profile', label: '위치별' }]} onChange={(next) => morph(() => setView(next))} />}
       {(plot > 0 || !long || view === 'date') && <DatePlot taking title="B를 기준으로 본 A의 높이 변화 (mm)">{(frame) => <Lines {...frame} label={`B를 기준으로 본 A의 날짜별 높이 변화 ${strip.epochs.length}개`} axis={[strip.epochs[0]!.date, strip.epochs.at(-1)!.date]} says={(x) => new Date(x).toISOString().slice(0, 10)} tracks={[{ name: '높이 변화', points: strip.epochs.map((epoch) => ({ x: ms(epoch.date), y: epoch.metrics ? epoch.metrics.heightChangeMeters * 1000 : null })) }]} />}</DatePlot>}
       {long && (plot > 0 || view === 'profile') && <div className="plot"><p className="axis-name"><strong>{last.date}의 수직 변위 (mm)</strong></p><Lines label={`A에서 B까지 ${strip.centerline.length}칸의 수직 변위${none ? `, 그날 값이 없는 칸 ${none}` : ''}`} axis={['A', 'B']} says={(x) => `A에서 ${num(x, 0)} m`} tracks={[{ name: '수직 변위', points: last.samples.map((sample, at) => ({ x: strip.centerline[at]!.baseline.alongMeters ?? 0, y: up(sample) === null ? null : up(sample)! * 1000 })) }]} />{none > 0 && <p className="note">{none}칸은 그날 값이 없어 비워 둡니다.</p>}</div>}</>}
     <div className="lines">
       <p className="line"><span>수평거리</span><b>{num(strip.initialDistanceMeters)} m</b></p>
-      <Popover className="line" label="경사각" trigger={<><span>경사각</span><b>{num(strip.initialAngleDegrees, 2)}°</b></>}>{() => <div className="prose"><p>{result.distanceOverridden ? '적어 준 실측 거리와 높이차로 구한 각입니다.' : '적어 준 경사비로 정한 각이며 실측한 값이 아닙니다.'}</p>{last && <p>{last.date}까지 {last.metrics!.angleChangeDegrees ? `${num(Math.abs(last.metrics!.angleChangeDegrees), 4)}° ${last.metrics!.angleChangeDegrees < 0 ? '완만해졌습니다' : '가팔라졌습니다'}` : '달라지지 않았습니다'}.</p>}</div>}</Popover>
-      <Basis list={['높이차가 얼마나 달라졌는지만 알려줍니다. 사면이 안전한지는 판단하지 않습니다.', ...assumptions, ...limitations]} />
+      <Popover className="line" label="경사각" trigger={<><span>경사각</span><b>{num(strip.initialAngleDegrees, 2)}°</b></>}>{() => <div className="prose"><p>{result.distanceOverridden ? '적어 준 거리와 높이차로 구한 각입니다.' : '적어 준 경사비로 정한 각입니다. 직접 잰 값이 아닙니다.'}</p>{last && <p>{last.date}까지 {last.metrics!.angleChangeDegrees ? `${num(Math.abs(last.metrics!.angleChangeDegrees), 4)}° ${last.metrics!.angleChangeDegrees < 0 ? '완만해졌습니다' : '가팔라졌습니다'}` : '달라지지 않았습니다'}.</p>}</div>}</Popover>
+      <Basis list={['높이차가 얼마나 달라졌는지만 알려줍니다. 비탈면이 안전한지는 판단하지 않습니다.', ...assumptions, ...limitations]} />
     </div>
     <div className="save">{again()}<Files job={job} schema={found!.schema} /></div>
   </>
@@ -145,17 +148,23 @@ function SlopeResult({ job, again }: { job: JobRecord; again: Again }) {
 type Quantity = 'change' | 'cumulative' | 'rate' | 'ols'
 export const RegionsPanel = (props: { item: Dataset; conditions: Conditions; drawn: Drawn | null }) => props.item.dates.length < 2 ? <><ToolHead title="구역" /><p>관측일이 두 개 이상인 자료에서만 나눌 수 있습니다.</p></> : <Tool {...props} whole title="구역" process="analysis.regions" method="result.regions" form={RegionsForm} result={RegionsResult} />
 
-function RegionsForm({ item, conditions, job, failure, onDone, back }: FormProps) {
+function RegionsForm({ item, conditions, before, job, failure, onDone, onHold, back }: FormProps) {
   const start = conditions.measure === 'epoch' ? item.dates[0]! : conditions.start, end = conditions.measure === 'epoch' ? item.dates.at(-1)! : conditions.end
-  const [quantity, setQuantity] = useState<Quantity>('change'), [period, setPeriod] = useState<'total' | 'annual' | 'quarterly' | 'monthly' | 'observed'>('total'), limit = useApp((state) => state.limits!.regionMaxK), [most, setMost] = useState<number | null>(Math.min(7, limit)), [corners, setCorners] = useState(false), [gap, setGap] = useState<number | null>(0)
+  const was = (before?.parameters as Methods['analysis.regions']['params'] | undefined)?.options
+  const [quantity, setQuantity] = useState((was?.network ?? 'change') as Quantity), [period, setPeriod] = useState((was?.period ?? 'total') as 'total' | 'annual' | 'quarterly' | 'monthly' | 'observed'), limit = useApp((state) => state.limits!.regionMaxK), [most, setMost] = useState<number | null>(Math.min(was?.maxK ?? 7, limit)), [corners, setCorners] = useState(was?.adjacency === 'queen'), [gap, setGap] = useState<number | null>(was?.maxGapDays ?? 0)
   // 직선은 구간마다 관측이 세 번 이상 있어야 맞춘다. 관측 간격 하나에는 두 번뿐이다.
   const few = quantity === 'ols' && (period === 'observed' || item.dates.filter((date) => date >= start && date <= end).length < 3)
   const run = async () => {
     const done = await submit('analysis.regions', { datasetId: item.id, options: { start, end, period, network: quantity, cut: quantity, maxK: most!, adjacency: corners ? 'queen' : 'rook', includePartial: true, maxGapDays: gap! } }, 'regions', '구역')
-    if (done?.status === 'successful') onDone()
+    if (done?.status !== 'successful') return
+    // 비교가 끝나면 그래프가 꺾이는 곳으로 바로 나누고, 그 결과를 한 번에 보인다. 다른 구역 수는 결과에서 고른다.
+    onHold(true)
+    const found = await call('result.regions', { projectId: done.projectId, jobId: done.id }).catch(() => null), now = useStudy.getState()
+    if (found?.scores.length && now.project?.id === done.projectId && now.panel === 'regions' && now.datasetId === item.id) await submit('analysis.regions', { datasetId: item.id, options: found.options, sectors: null, k: elbow(found.scores) }, 'regions', '구역')
+    onHold(false); onDone()
   }
   return <>
-    <p>이웃한 칸 가운데 비슷하게 움직인 것끼리 묶습니다.</p>
+    <p>비슷하게 움직인 이웃 칸끼리 묶습니다.</p>
     <div className="lines"><p className="line"><span>기간</span><b>{start} – {end}</b></p>
       <Popover className="line" label="세부 조건" trigger={<><span>세부 조건</span><b>{most ?? ''}구역까지</b></>}>{() => <>
         <Field label="가장 많이 나눌 구역 수"><NumberInput value={most} min={2} max={limit} step={1} unit="개" onChange={setMost} /></Field>
@@ -164,7 +173,7 @@ function RegionsForm({ item, conditions, job, failure, onDone, back }: FormProps
         <Field label="관측 사이를 이어 볼 최대 간격"><NumberInput value={gap} min={0} step={1} unit="일" onChange={setGap} /></Field>
         <Check checked={corners} onChange={setCorners}>모서리만 닿은 칸도 이웃으로 봅니다.</Check></>}</Popover></div>
     {conditions.measure === 'velocity' && conditions.exclude.length > 0 && (quantity === 'ols' || period !== 'total') && <p className="note">지도에서 뺀 관측일도 이 계산에는 들어갑니다.</p>}
-    <Go job={job} failure={failure} back={back} blocked={most === null ? `구역 수를 2에서 ${limit} 사이로 적으세요.` : gap === null ? '간격을 적으세요.' : few ? '직선을 맞추려면 구간마다 관측일이 세 번 이상 필요합니다. 기간이나 나누는 단위를 바꾸세요.' : null} onClick={() => void run()}>구역 수 비교하기</Go>
+    <Go job={job} failure={failure} back={back} blocked={most === null ? `구역 수를 2에서 ${limit} 사이로 적으세요.` : gap === null ? '간격을 적으세요.' : few ? '직선을 맞추려면 구간마다 관측일이 세 번 이상 필요합니다. 기간이나 나누는 단위를 바꾸세요.' : null} onClick={() => void run()}>구역 나누기</Go>
   </>
 }
 
@@ -200,8 +209,8 @@ function Apart({ options, regions, drawn, after }: { options: RegionReport['opti
   </p>
 }
 
-const basisOf = ({ start, end, period, network, minimumSamples = 3 }: RegionReport['options']) => network === 'ols' ? `${start}부터 ${end}까지 ${period === 'total' ? '' : '나눈 기간마다 '}${minimumSamples}번 이상 관측된`
-  : period === 'total' ? `${start}과 ${end}에 모두 관측된` : `${start}부터 ${end}까지 나눈 기간마다 값이 모두 있는`
+const basisOf = ({ start, end, period, network, minimumSamples = 3 }: RegionReport['options']) => network === 'ols' ? `${start}부터 ${end}까지 ${period === 'total' ? '' : '나눈 기간마다 '}${minimumSamples}번 이상 관측한`
+  : period === 'total' ? `${start}과 ${end}에 모두 관측한` : `${start}부터 ${end}까지 나눈 기간마다 값이 모두 있는`
 
 function RegionsResult({ item, job, active, again, drawn }: ResultProps) {
   const report = useReport('result.regions', job), last = useRef<RegionReport | null>(null)
@@ -210,8 +219,8 @@ function RegionsResult({ item, job, active, again, drawn }: ResultProps) {
   const found = report.state === 'error' ? null : last.current, regions = useGridFile(report.state === 'ready' && report.value.selected ? job : null, 'regions.tif', item.grid)
   const plates = usePlates(item, job), { layout } = plates, [second, setSecond] = useState(() => plates.opened ? job.id : null), inside = second === job.id && !!layout
   useEffect(() => { if (!inside && regions !== undefined && report.state !== 'loading') setStudy({ labels: regions ? { regions } : {}, overlay: {} }) }, [regions, inside, report.state])
-  if (report.state === 'error') return <><ToolHead title="구역" /><Trouble error={report.error}>{again(true)}</Trouble></>
-  if (!found) return <><ToolHead title="구역" /><p role="status">결과를 읽는 중</p></>
+  if (report.state === 'error') return <><ToolHead title="구역" /><Trouble error={report.error}>{again()}</Trouble></>
+  if (!found) return <><ToolHead title="구역" /><p role="status">결과를 읽고 있습니다</p></>
   const { scores, selected, options } = found, most = scores[0]!.sse, asked = (active?.parameters as { k?: number } | undefined)?.k ?? selected?.k ?? null
   const choose = (k: number) => { if (k !== asked) void submit('analysis.regions', { datasetId: item.id, options, sectors: null, k }, 'regions', '구역') }
   if (inside) return <PlatesResult item={item} regions={regions} options={options} drawn={drawn} plates={plates} onBack={() => morph(() => setSecond(null))} />
@@ -219,20 +228,20 @@ function RegionsResult({ item, job, active, again, drawn }: ResultProps) {
   const next = !!selected && !layout && !isGeographic(item.grid)
   const groups = selected?.blocks.flatMap((block) => block.groupSizes) ?? [], [least, largest] = [Math.min(...groups), Math.max(...groups)]
   return <><ToolHead title="구역" />
-    <Readout><p>{selected ? `${basisOf(options)} ${count(found.validCells)}칸을 ${selected.k}구역으로 나눔` : '몇 구역으로 나눌까요? 그래프가 꺾여 완만해지는 곳이 알맞은 경우가 많습니다.'}</p>
+    <Readout><p>{selected ? `${basisOf(options)} ${count(found.validCells)}칸을 ${selected.k}구역으로 나눴습니다` : '나눌 구역 수를 고르세요.'}</p>
     {selected && <Apart after options={options} regions={regions} drawn={drawn} />}</Readout>
-    <div className="plot"><p className="axis-name"><strong>구역 안에 남은 차이 ({scores[0]!.k}구역일 때를 100%로)</strong></p>
+    <div className="plot"><p className="axis-name"><strong>구역 안에 남은 차이 (%)</strong></p>
       <Lines height={selected ? 112 : 152} label={`구역 수에 따라 남는 차이 ${scores.length}개`} axis={[`${scores[0]!.k}구역`, `${scores.at(-1)!.k}구역`]} says={(k) => `${k}구역`} marked={asked} onPick={choose} tracks={[{ name: '남은 차이', points: scores.map((score) => ({ x: score.k, y: most ? score.sse / most * 100 : 0 })) }]} />
-      <div className="counts" role="radiogroup" aria-label="구역 수">{scores.map(({ k }) => <button key={k} type="button" role="radio" aria-checked={k === asked} aria-label={`${k}구역`} onClick={() => choose(k)}>{k}</button>)}</div></div>
+      <div className="counts" role="radiogroup" aria-label="구역 수">{scores.map(({ k }) => <button key={k} type="button" role="radio" aria-checked={k === asked} aria-label={`${k}구역`} data-tip={k === elbow(scores) ? '그래프가 꺾이는 곳' : undefined} onClick={() => choose(k)}>{k}</button>)}</div></div>
     {selected && <div className="lines" onChange={plates.forget}>
       <Popover className="line" label="구역별 칸 수" trigger={<><span>구역별 칸 수</span><b>{least === largest ? `모두 ${count(least)}` : `최소 ${count(least)}, 최대 ${count(largest)}`}</b></>}>{() => <dl className="facts">{groups.map((size, index) => <div key={index}><dt>{index + 1}구역</dt><dd>{count(size)}</dd></div>)}</dl>}</Popover>
       {layout && <button type="button" className="line" onClick={() => morph(() => setSecond(job.id))}><span>침하판 자리</span><b>{count(layout.stations.length)}곳</b><ChevronDown size={15} aria-hidden /></button>}
       {next && plates.form}
     </div>}
     {selected && isGeographic(item.grid) && <p className="note">침하판 자리는 미터 단위 좌표계의 자료에서만 찾을 수 있습니다.</p>}
-    {active ? <Running job={active} /> : next && plates.reading ? <div className="save busy" role="status"><span>결과를 읽는 중</span></div>
-      : next ? <Go job={plates.active} failure={plates.failure} blocked={plates.blocked} back={<>{again()}<Files brief job={job} schema={found.schema} /></>} onClick={() => void plates.run().then((done) => { if (done?.status === 'successful') setSecond(job.id) })}>침하판 자리 찾기</Go>
-      : <div className="save">{again(!selected)}{selected && <Files job={job} schema={found.schema} />}</div>}
+    <Swap id={active || next && plates.reading ? 'busy' : next ? 'next' : 'done'}>{active ? <Running job={active} /> : next && plates.reading ? <div className="save busy" role="status"><span>결과를 읽고 있습니다</span></div>
+      : next ? <Go words job={plates.active} failure={plates.failure} blocked={plates.blocked} back={<>{again()}<Files job={job} schema={found.schema} /></>} onClick={() => void plates.run().then((done) => { if (done?.status === 'successful') setSecond(job.id) })}>침하판 자리 찾기</Go>
+      : <div className="save">{again()}{selected && <Files job={job} schema={found.schema} />}</div>}</Swap>
   </>
 }
 
@@ -259,41 +268,46 @@ function PlatesResult({ item, regions, options, drawn, plates, onBack }: { item:
   useEffect(() => { setStudy({ labels: regions ? covered ? { regions, covered } : { regions } : {}, overlay: { plates: layout.stations } }) }, [layout, covered, regions])
   const cellOf = (index: number): Cell => ({ row: Math.floor(index / item.grid.width), column: index % item.grid.width })
   return <><ToolHead title="침하판 자리" back={<Button kind="quiet" label="구역으로 돌아가기" icon={<ArrowLeft size={16} />} onClick={onBack} />} />
-    <Readout><div className="reading"><p className="big"><strong>{count(layout.stations.length)}</strong><span>곳</span></p><p>{layout.coverageComplete ? `${count(layout.cells)}칸을 모두` : `${count(layout.cells)}칸 가운데 ${count(layout.coveredCount)}칸을`} {count(layout.radiusMeters)} m 안에 둡니다.{!layout.coverageComplete && ' ×는 닿지 않는 칸입니다.'}</p></div>
+    <Readout><div className="reading"><p className="big"><strong>{count(layout.stations.length)}</strong><span>곳</span></p><p>{layout.coverageComplete ? `${count(layout.cells)}칸을 모두` : `${count(layout.cells)}칸 가운데 ${count(layout.coveredCount)}칸을`} {count(layout.radiusMeters)} m 안에 담습니다.{!layout.coverageComplete && ' ×는 닿지 않는 칸입니다.'}</p></div>
     <Apart options={options} regions={regions} drawn={drawn} />
     {!layout.minimumProven && <p className="note">더 줄일 수 있는지는 확인하지 못했습니다. 필요한 수는 {layout.lowerBound}곳에서 {layout.upperBound}곳 사이입니다.</p>}</Readout>
     <div className="lines" onChange={forget}>
       <Popover wide className="line" label="침하판을 둘 칸" trigger={<><span>둘 칸</span><b>{place(cellOf(layout.stations[0]!.cell))}{layout.stations.length > 1 && ` 외 ${layout.stations.length - 1}`}</b></>}>{() => <ul className="maps">{layout.stations.map((station) => <li key={station.cell}><button type="button" onClick={() => select(cellOf(station.cell))}><strong>{place(cellOf(station.cell))}</strong><span>X {num(station.eastingMeters, 1)} Y {num(station.northingMeters, 1)}</span></button></li>)}</ul>}</Popover>
       {form}</div>
-    <Go kind="plain" job={active} failure={failure} blocked={blocked} back={<Files job={done!} schema={schema} />} onClick={() => void run()}>다시 찾기</Go>
+    <Go kind="plain" icon={<RotateCw size={16} />} job={active} failure={failure} blocked={blocked} back={<Files job={done!} schema={schema} />} onClick={() => void run()}>다시 찾기</Go>
   </>
 }
 
 
 const orbitOf = (item: Dataset) => { const way = item.reference?.orbitDirection?.toLowerCase() ?? ''; return way.startsWith('a') ? 'up' as const : way.startsWith('d') ? 'down' as const : null }
-export const DecomposePanel = (props: { item: Dataset; conditions: Conditions }) => <Tool {...props} title="방향 분해" process="analysis.decompose" method="result.analysis" form={DecomposeForm} result={DecomposeResult} />
+export const DecomposePanel = (props: { item: Dataset; conditions: Conditions }) => <Tool {...props} title="방향 나누기" process="analysis.decompose" method="result.analysis" form={DecomposeForm} result={DecomposeResult} />
 
-function DecomposeForm({ item, conditions, job, failure, onDone, back }: FormProps) {
-  const datasets = useStudy((state) => state.project!.datasets), los = datasets.filter((entry) => entry.component === 'los')
-  const [ids, setIds] = useState({ up: los.find((entry) => orbitOf(entry) === 'up')?.id ?? '', down: los.find((entry) => orbitOf(entry) === 'down')?.id ?? '' }), [angles, setAngles] = useState<Record<'upIn' | 'upAz' | 'downIn' | 'downAz', number | null>>({ upIn: null, upAz: null, downIn: null, downAz: null })
-  const [cell, setCell] = useState<Cell | null>(() => { const native = nativeOf(item); return conditions.referencePoint ?? (native === 'outside' ? null : native) }), [picked, setPicked] = useState(''), [north, setNorth] = useState(false), [margin, setMargin] = useState<number | null>(1), [condition, setCondition] = useState<number | null>(100)
+function DecomposeForm({ item, conditions, before, job, failure, onDone, back }: FormProps) {
+  const datasets = useStudy((state) => state.project!.datasets), los = datasets.filter((entry) => entry.component === 'los'), last = before?.parameters as Methods['analysis.decompose']['params'] | undefined, was = last?.options
+  const [ids, setIds] = useState(() => {
+    if (last) return { up: last.ascendingId, down: last.descendingId }
+    const up = los.find((entry) => orbitOf(entry) === 'up')?.id, down = los.find((entry) => orbitOf(entry) === 'down')?.id, other = (id: string) => los.length === 2 ? los.find((entry) => entry.id !== id && !orbitOf(entry))?.id : undefined
+    return { up: up ?? (down && other(down)) ?? '', down: down ?? (up && other(up)) ?? '' }
+  })
+  const known = (id: string) => anglesOf(useStudy.getState().jobs, id), [angles, setAngles] = useState<Record<'upIn' | 'upAz' | 'downIn' | 'downAz', number | null>>(() => { const [up, down] = [known(ids.up), known(ids.down)]; return { upIn: up.incidence, upAz: up.azimuth, downIn: down.incidence, downAz: down.azimuth } })
+  const [cell, setCell] = useState<Cell | null>(() => { if (was) return { row: was.referenceRow, column: was.referenceColumn }; const native = nativeOf(item); return conditions.referencePoint ?? (native === 'outside' ? null : native) }), [picked, setPicked] = useState(was?.referenceDate ?? ''), [north, setNorth] = useState(was?.assumeZeroNorth ?? false), [margin, setMargin] = useState<number | null>(was?.margin ?? 1), [condition, setCondition] = useState<number | null>(was?.maximumCondition ?? 100)
   const [up, down] = [los.find((entry) => entry.id === ids.up), los.find((entry) => entry.id === ids.down)], common = up && down ? up.dates.filter((date) => down.dates.includes(date)) : [], date = common.includes(picked) ? picked : common[0]
   const apart = up && down && (['height', 'width', 'epsg', 'xFirst', 'yFirst', 'xStep', 'yStep'] as const).some((key) => up.grid[key] !== down.grid[key])
-  const blocked = !up || !down ? '상행과 하행 자료를 고르세요.' : up === down ? '서로 다른 자료를 고르세요.' : apart ? '두 자료의 격자가 다릅니다.' : common.length < 2 ? '두 자료에 함께 있는 관측일이 두 개 이상 필요합니다.'
-    : Object.values(angles).includes(null) ? '입사각과 방위각을 모두 적으세요.' : !cell ? '기준점을 고르세요.' : !north ? '남북 이동이 없었는지 확인하세요.' : margin === null || condition === null ? '세부 조건을 확인하세요.' : null
+  const blocked = !up || !down ? '상행과 하행 자료를 고르세요.' : up === down ? '서로 다른 자료를 고르세요.' : apart ? '두 자료의 격자가 다릅니다.' : common.length < 2 ? '두 자료를 함께 관측한 날이 이틀 이상 있어야 합니다.'
+    : Object.values(angles).includes(null) ? '입사각과 방위각을 모두 적으세요.' : !cell ? '기준점을 고르세요.' : !north ? '땅이 남북으로 움직이지 않았는지 확인하세요.' : margin === null || condition === null ? '세부 조건을 확인하세요.' : null
   const run = async () => {
     const done = await submit('analysis.decompose', { ascendingId: ids.up, descendingId: ids.down, period: { measure: common.length > 2 ? 'velocity' : 'change', start: common[0]!, end: common.at(-1)!, minimumSamples: Math.min(3, common.length) },
-      options: { ascending: { incidenceDegrees: angles.upIn!, azimuthDegrees: angles.upAz! }, descending: { incidenceDegrees: angles.downIn!, azimuthDegrees: angles.downAz! }, referenceRow: cell!.row, referenceColumn: cell!.column, referenceDate: date!, assumeZeroNorth: north, maximumCondition: condition!, margin: margin! } }, 'decompose', '방향 분해')
+      options: { ascending: { incidenceDegrees: angles.upIn!, azimuthDegrees: angles.upAz! }, descending: { incidenceDegrees: angles.downIn!, azimuthDegrees: angles.downAz! }, referenceRow: cell!.row, referenceColumn: cell!.column, referenceDate: date!, assumeZeroNorth: north, maximumCondition: condition!, margin: margin! } }, 'decompose', '방향 나누기')
     if (done?.status === 'successful') onDone()
   }
   const side = (key: 'up' | 'down', label: string) => <>
-    <label className="pick"><span>{label}</span><select aria-label={`${label} 자료`} value={ids[key]} onChange={(event) => setIds({ ...ids, [key]: event.target.value })}><option value="">고르세요</option>{los.map((entry) => <option key={entry.id} value={entry.id}>{fileName(entry.input.path)}</option>)}</select></label>
+    <label className="pick"><span>{label}</span><select aria-label={`${label} 자료`} value={ids[key]} onChange={(event) => { const id = event.target.value, found = known(id); setIds({ ...ids, [key]: id }); setAngles({ ...angles, [`${key}In`]: found.incidence, [`${key}Az`]: found.azimuth }) }}><option value="">고르세요</option>{los.map((entry) => <option key={entry.id} value={entry.id}>{fileName(entry.input.path)}</option>)}</select></label>
     <div className="pair"><Field label={`${label} 입사각`}><NumberInput value={angles[`${key}In`]} min={0.1} max={89.9} unit="°" onChange={(value) => setAngles({ ...angles, [`${key}In`]: value })} /></Field><Field label={`${label} 방위각`}><NumberInput value={angles[`${key}Az`]} min={-360} max={360} unit="°" onChange={(value) => setAngles({ ...angles, [`${key}Az`]: value })} /></Field></div></>
   return <>
     {side('up', '상행')}{side('down', '하행')}
-    <p className="note">방위각은 위성이 땅을 바라보는 방향이고 북쪽에서 시계 방향으로 잽니다.</p>
+    <p className="note">위성이 보는 방향을 북쪽에서 시계 방향으로 잰 각도입니다.</p>
     <Pick label="기준점" value={cell && place(cell)} prompt="두 자료를 함께 맞출 칸을 누르세요" onPick={setCell} />
-    <Check checked={north} onChange={setNorth}>땅이 남북으로는 움직이지 않았습니다. 위성은 남북 이동을 거의 보지 못합니다.</Check>
+    <Check checked={north} onChange={setNorth}>땅이 남북으로는 움직이지 않았습니다.</Check>
     <div className="lines">{common.length > 1 && <p className="line"><span>함께 관측한 기간</span><b>{common[0]} – {common.at(-1)}</b></p>}
       <Popover className="line" label="세부 조건" trigger={<><span>0으로 볼 날짜</span><b>{date ?? '자료를 고르세요'}</b></>}>{() => <>
       <Field label="0으로 볼 날짜"><select value={date ?? ''} onChange={(event) => setPicked(event.target.value)}>{common.map((entry) => <option key={entry}>{entry}</option>)}</select></Field>
@@ -305,16 +319,15 @@ function DecomposeForm({ item, conditions, job, failure, onDone, back }: FormPro
 
 function DecomposeResult({ job, again }: { job: JobRecord; again: Again }) {
   const report = useReport('result.analysis', job), datasets = useStudy((state) => state.project!.datasets), [busy, setBusy] = useState<string | null>(null)
-  if (report.state === 'error') return <Trouble error={report.error}>{again(true)}</Trouble>
-  if (report.state !== 'ready') return <p role="status">결과를 읽는 중</p>
+  if (report.state === 'error') return <Trouble error={report.error}>{again()}</Trouble>
+  if (report.state !== 'ready') return <p role="status">결과를 읽고 있습니다</p>
   const { schema, maps, assumptions, limitations, conditionNumber } = report.value
   return <>
-    <p>동서와 수직 움직임으로 나눴습니다. 각각 지도로 열 수 있습니다.</p>
     <div className="stack">{maps.map((map) => {
       const file = `${map.component}.h5`, open = datasets.find((entry) => entry.input.path.includes(job.id) && entry.input.path.endsWith(file))
-      return <Button key={map.component} blocked={busy ? '지도를 여는 중입니다.' : null} onClick={() => { setBusy(file); void attachResult(job, file, open?.id).finally(() => setBusy(null)) }}>{busy === file ? '여는 중' : `${component(map.component).name} 지도 열기`}</Button>
+      return <Button key={map.component} label={`${component(map.component).name} 지도 열기`} icon={<MapIcon size={16} />} busy={busy === file} blocked={busy ? '지도를 열고 있습니다.' : null} onClick={() => { setBusy(file); void attachResult(job, file, open?.id).finally(() => setBusy(null)) }}>{component(map.component).name}</Button>
     })}</div>
-    <div className="lines">{conditionNumber != null && <Popover className="line" label="조건수" trigger={<><span>조건수</span><b>{num(conditionNumber, 2)}</b></>}>{() => <p>두 관측 방향이 비슷할수록 커지고, 클수록 작은 오차가 크게 번집니다.</p>}</Popover>}<Basis list={[...assumptions, ...limitations]} /></div>
+    <div className="lines">{conditionNumber != null && <Popover className="line" label="조건수" trigger={<><span>조건수</span><b>{num(conditionNumber, 2)}</b></>}>{() => <p>두 위성이 본 방향이 비슷할수록 커집니다. 값이 클수록 작은 오차도 결과를 크게 바꿉니다.</p>}</Popover>}<Basis list={[...assumptions, ...limitations]} /></div>
     <div className="save">{again()}<Files job={job} schema={schema} /></div>
   </>
 }
@@ -326,7 +339,7 @@ export function Compared({ item, conditions }: { item: Dataset; conditions: Cond
     <Readout><header><h2>칸 비교</h2><Button kind="quiet" label="칸 비교 닫기" icon={<X size={16} />} onClick={() => morph(() => select(pins[0]!))} /></header>
     <table aria-label="비교하는 칸"><tbody>{pins.map((cell, index) => { const value = found.values?.[index]; return <tr key={place(cell)}><th><i className={cx('pin', `p${index + 1}`)}>{'ABC'[index]}</i>{place(cell)}</th><td className={cx(value == null || value === 0 ? null : value < 0 ? 'less' : 'more')}>{found.values ? value == null ? '값 없음' : `${value > 0 ? '+' : ''}${num(value)} ${conditions.measure === 'velocity' ? 'mm/년' : 'mm'}` : ' '}</td>
       <td className="act"><Button kind="quiet" label={`${place(cell)} 빼기`} icon={<X size={14} />} onClick={() => morph(() => { const rest = pins.filter((_, at) => at !== index); if (rest.length > 1) setStudy({ pins: rest }); else select(rest[0]!) })} /></td></tr> })}</tbody></table>
-    {pins.length < 3 && <Button icon={<Crosshair size={16} />} onClick={() => morph(addPin)}>칸 더하기</Button>}</Readout>
+    {pins.length < 3 && <Button label="칸 더하기" icon={<Plus size={16} />} onClick={() => morph(addPin)} />}</Readout>
     <DatePlot title="날짜별 변위 (mm)">{(frame) => found.series ? <Lines {...frame} label={`${pins.map(place).join(', ')}의 날짜별 변위`} axis={[item.dates[0]!, item.dates.at(-1)!]} says={(x) => new Date(x).toISOString().slice(0, 10)} tracks={found.series.map((values, index) => ({ name: 'ABC'[index]!, tone: `p${index + 1}`, points: item.dates.map((date, at) => ({ x: ms(date), y: values[at] ?? null })) }))} />
       : <div className="series" style={{ height: frame.height ?? 152 }} role="status">{found.error ? explain(found.error).title : null}</div>}</DatePlot>
   </>

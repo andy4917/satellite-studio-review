@@ -12,8 +12,8 @@ plan([
   'GeoTIFF를 고른 자리에 저장하고 알림', 'ZIP을 고른 자리에 저장하고 알림', 'CSV를 고른 자리에 저장하고 알림',
   '내보낸 GeoTIFF의 모든 칸이 화면의 표와 같음', '내보낸 GeoTIFF의 좌표계와 크기가 자료와 같음', '저장한 결과와 같은 바이트의 GeoTIFF',
   'ZIP 안에 지도, 조건, 근거가 있음', 'ZIP 안의 GeoTIFF가 따로 내보낸 것과 같은 바이트', 'ZIP에 적힌 조건이 화면의 조건과 같음', 'ZIP에 이 PC의 사용자 경로가 없음', '엔진의 확인을 통과하는 ZIP',
-  'CSV의 날짜와 값이 화면의 표와 같음', 'CSV에 이 PC의 사용자 경로가 없음', '내보낸 사면 결과가 화면과 같음', '내보낸 사면 결과에 이 PC의 사용자 경로가 없고, 있다는 말도 하지 않음', '저장한 뒤 다른 칸을 고르고 내보낸 ZIP에는 지금 고른 칸과 화면의 값이 적힘', '칸을 닫고 내보낸 ZIP에는 어느 칸도 적히지 않음', '칸이 달라도 ZIP 안의 지도는 같은 바이트', '같은 칸으로 다시 내보낼 때는 지도도 ZIP도 새로 만들지 않음', '기록의 ZIP마다 어느 칸이 적혔는지 보임',
-  '내보낸 GeoTIFF를 다시 열면 같은 값', '내보낸 ZIP을 다시 열면 기록과 같다고 확인', '내용이 바뀐 ZIP은 기록과 다르다고 거절', '화면 오류 없음', '저장된 결과 파일은 내보낸 뒤에도 그대로'
+  'CSV의 날짜와 값이 화면의 표와 같음', 'CSV에 이 PC의 사용자 경로가 없음', '내보낸 비탈면 결과가 화면과 같음', '내보낸 비탈면 결과에 이 PC의 사용자 경로가 없고, 있다는 말도 하지 않음', '저장한 뒤 다른 칸을 고르고 내보낸 ZIP에는 지금 고른 칸과 화면의 값이 적힘', '칸을 닫고 내보낸 ZIP에는 어느 칸도 적히지 않음', '칸이 달라도 ZIP 안의 지도는 같은 바이트', '같은 칸으로 다시 내보낼 때는 지도도 ZIP도 새로 만들지 않음', '기록의 ZIP마다 어느 칸이 적혔는지 보임',
+  '내보낸 GeoTIFF를 다시 열면 같은 값', '내보낸 ZIP을 다시 열면 처음과 같다고 확인', '내용이 바뀐 ZIP은 처음과 다르다고 거절', '화면 오류 없음', '저장된 결과 파일은 내보낸 뒤에도 그대로'
 ])
 const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 /** ZIP의 목차를 읽어 파일을 꺼낸다. 앱이나 엔진을 거치지 않고 따로 읽는다. */
@@ -29,20 +29,20 @@ function unzip(path) {
 const personal = (bytes) => { const text = bytes.toString('utf8'); return /[A-Za-z]:\\{1,2}Users\\/i.test(text) || (process.env.USERNAME && text.includes(`\\${process.env.USERNAME}\\`)) }
 const data = folder(), app = await launch({ data }), h = hands(app), { page, button, nav, summary, flat, cell, step } = h
 const kept = () => readdirSync(app.out).sort(), toasts = () => page.locator('.toast').allInnerTexts(), shown = {}, example = () => readdirSync(join(data, 'examples', '1'), { recursive: true }).sort().join()
-const tif = join(app.out, '속도 지도.tif'), zip = join(app.out, '조건과 근거.zip'), csv = join(app.out, '현장 대조.csv'), slope = join(app.out, '사면 결과.json')
+const tif = join(app.out, '속도 지도.tif'), zip = join(app.out, '조건과 근거.zip'), csv = join(app.out, '현장 대조.csv'), slope = join(app.out, '비탈면 결과.json')
 try {
   await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 })
   await step('지도 내보내기', async () => {
-    await button('합성 자료로 해 보기').click(); await h.settled(); await cell(0, 3); await button('표로 보기').click(); shown.table = await page.getByRole('table').locator('tbody tr').allInnerTexts(); await button('지도로 보기').click(); const source = example()
-    await h.save(); const same = async (name) => check(`${name}: 취소하면 파일이 생기지 않고 화면도 그대로`, kept().length === 0 && (await toasts()).length === 0 && await page.locator('.opener.saved').isVisible() && await page.locator('.trouble').count() === 0, (await toasts()).join())
-    await h.exported('GeoTIFF로 내보내기', null); await same('GeoTIFF')
-    await h.exported('조건과 근거까지 ZIP으로', null); await same('ZIP')
-    await h.exported('GeoTIFF로 내보내기', '속도 지도.tif'); await page.locator('.toast', { hasText: '속도 지도.tif 파일로 내보냈습니다' }).waitFor({ timeout: 15_000 }); check('GeoTIFF를 고른 자리에 저장하고 알림', existsSync(tif) && h.plain((await toasts()).join()), (await toasts()).join().replace(/\n/g, ' '))
+    await button('가상 자료로 해 보기').click(); await h.settled(); await cell(0, 3); await button('표로 보기').click(); shown.table = await page.getByRole('table').locator('tbody tr').allInnerTexts(); await button('지도로 보기').click(); const source = example()
+    await h.save(); const same = async (name) => check(`${name}: 취소하면 파일이 생기지 않고 화면도 그대로`, kept().length === 0 && (await toasts()).length === 0 && await page.locator('[aria-label=저장됨]').isVisible() && await page.locator('.trouble').count() === 0, (await toasts()).join())
+    await h.exported('GeoTIFF', null); await same('GeoTIFF')
+    await h.exported('ZIP', null); await same('ZIP')
+    await h.exported('GeoTIFF', '속도 지도.tif'); await page.locator('.toast', { hasText: '속도 지도.tif 파일로 내보냈습니다' }).waitFor({ timeout: 15_000 }); check('GeoTIFF를 고른 자리에 저장하고 알림', existsSync(tif) && h.plain((await toasts()).join()), (await toasts()).join().replace(/\n/g, ' '))
     check('저장 창이 기억한 폴더에서 열리고 원본 폴더에는 아무것도 생기지 않음', kept().join() === '속도 지도.tif' && example() === source, kept().join())
-    await h.exported('조건과 근거까지 ZIP으로', '조건과 근거.zip'); await page.locator('.toast', { hasText: '조건과 근거.zip 파일로 내보냈습니다' }).waitFor({ timeout: 15_000 }); check('ZIP을 고른 자리에 저장하고 알림', existsSync(zip)); await page.keyboard.press('Escape')
+    await h.exported('ZIP', '조건과 근거.zip'); await page.locator('.toast', { hasText: '조건과 근거.zip 파일로 내보냈습니다' }).waitFor({ timeout: 15_000 }); check('ZIP을 고른 자리에 저장하고 알림', existsSync(zip)); await page.keyboard.press('Escape')
   })
   await step('다른 칸을 고른 ZIP', async () => {
-    const packed = async (name) => { const list = page.locator('.opener.saved'); if (!await button('조건과 근거까지 ZIP으로').isVisible()) await list.click(); await h.dialog(() => button('조건과 근거까지 ZIP으로').click(), name); await page.locator('.toast', { hasText: `${name} 파일로 내보냈습니다` }).waitFor({ timeout: 30_000 }); await page.keyboard.press('Escape'); const inside = unzip(join(app.out, name)), names = Object.keys(inside); return { map: hash(inside[names.find((entry) => entry.endsWith('map.tif'))]), focus: JSON.parse(inside[names.find((entry) => entry.endsWith('study.json'))].toString('utf8').replace(/^\uFEFF/, '')) } }
+    const packed = async (name) => { await h.exported('ZIP', name); await page.locator('.toast', { hasText: `${name} 파일로 내보냈습니다` }).waitFor({ timeout: 30_000 }); await page.keyboard.press('Escape'); const inside = unzip(join(app.out, name)), names = Object.keys(inside); return { map: hash(inside[names.find((entry) => entry.endsWith('map.tif'))]), focus: JSON.parse(inside[names.find((entry) => entry.endsWith('study.json'))].toString('utf8').replace(/^\uFEFF/, '')) } }
     const focus = ({ focus }) => { const plan = focus.plan ?? focus; return plan.focus ? [plan.focus.series.row, plan.focus.series.column, plan.focus.value] : null }, records = async () => { await nav('기록'); await page.locator('.records li').first().waitFor(); const all = await page.locator('.records li strong').allInnerTexts(); await button('기록 닫기').click(); await h.settled(); return all }
     const value = await cell(1, 2), other = await packed('다른 칸.zip'), wrote = focus(other); await page.keyboard.press('Escape'); await button('고른 칸 닫기').click(); await h.settled(); const none = await packed('칸 없음.zip'); await cell(0, 3); const before = await records(), again = await packed('앞의 칸.zip'), after = await records()
     check('저장한 뒤 다른 칸을 고르고 내보낸 ZIP에는 지금 고른 칸과 화면의 값이 적힘', wrote?.[0] === 1 && wrote[1] === 2 && Math.abs(wrote[2] - Number(value.split(' ')[0].replace('−', '-').replaceAll(',', ''))) < 0.0501, `화면 ${value}, ZIP ${JSON.stringify(wrote)}`)
@@ -55,17 +55,17 @@ try {
     const before = kept().length; await h.dialog(() => button('CSV로 내보내기').click(), null); await sleep(500); check('CSV: 취소하면 파일이 생기지 않고 화면도 그대로', kept().length === before && await button('CSV로 내보내기').isVisible() && await summary.locator('.trouble').count() === 0)
     await h.dialog(() => button('CSV로 내보내기').click(), '현장 대조.csv'); await page.locator('.toast', { hasText: '현장 대조.csv 파일로 내보냈습니다' }).waitFor({ timeout: 15_000 }); check('CSV를 고른 자리에 저장하고 알림', existsSync(csv))
   })
-  await step('사면 내보내기', async () => {
-    await nav('사면'); await h.pick('A', [0, 3]); await h.pick('B', [0, 0]); await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check(); await button('사면 계산하기').click(); await summary.locator('.big').waitFor({ timeout: 30_000 })
-    const seen = (await flat(summary.locator('.big strong'))).replace('−', '-'); await h.dialog(() => button('파일로 내보내기').click(), '사면 결과.json'); await page.locator('.toast', { hasText: '사면 결과.json 파일로 내보냈습니다' }).waitFor({ timeout: 15_000 }); const change = JSON.stringify(JSON.parse(readFileSync(slope, 'utf8').replace(/^\uFEFF/, ''))).match(/"heightChangeMeters":(-?[\d.eE+-]+)/gi)?.map((entry) => Number(entry.split(':')[1]) * 1000).at(-1)
-    check('내보낸 사면 결과가 화면과 같음', Math.abs(change - Number(seen)) < 0.0501, `${seen} mm, ${change}`)
-    const says = await button('파일로 내보내기').getAttribute('data-tip'); check('내보낸 사면 결과에 이 PC의 사용자 경로가 없고, 있다는 말도 하지 않음', !personal(readFileSync(slope)) && !says, says ?? '')
+  await step('비탈면 내보내기', async () => {
+    await nav('비탈면'); await h.pick('A', [0, 3]); await h.pick('B', [0, 0]); await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check(); await button('비탈면 계산하기').click(); await summary.locator('.big').waitFor({ timeout: 30_000 })
+    const seen = (await flat(summary.locator('.big strong'))).replace('−', '-'); await h.dialog(() => button('내보내기').click(), '비탈면 결과.json'); await page.locator('.toast', { hasText: '비탈면 결과.json 파일로 내보냈습니다' }).waitFor({ timeout: 15_000 }); const change = JSON.stringify(JSON.parse(readFileSync(slope, 'utf8').replace(/^\uFEFF/, ''))).match(/"heightChangeMeters":(-?[\d.eE+-]+)/gi)?.map((entry) => Number(entry.split(':')[1]) * 1000).at(-1)
+    check('내보낸 비탈면 결과가 화면과 같음', Math.abs(change - Number(seen)) < 0.0501, `${seen} mm, ${change}`)
+    const says = await button('내보내기').getAttribute('data-tip'); check('내보낸 비탈면 결과에 이 PC의 사용자 경로가 없고, 있다는 말도 하지 않음', !personal(readFileSync(slope)) && says === '내보내기', says ?? '')
   })
   await step('다시 열기', async () => {
     await h.drop(tif); await page.locator('.name', { hasText: '속도 지도.tif' }).waitFor({ timeout: 15_000 }); await h.settled(); const value = await cell(0, 3); check('내보낸 GeoTIFF를 다시 열면 같은 값', value.startsWith('−304.38 mm/년'), value); await app.shot('내보낸-GeoTIFF')
-    await h.drop(zip); await page.getByRole('table', { name: '묶음에 든 파일' }).waitFor({ timeout: 15_000 }); const text = await flat(page.locator('.pane')); check('내보낸 ZIP을 다시 열면 기록과 같다고 확인', text.includes('기록과 같습니다') && text.includes('map.tif'), text.slice(0, 160))
+    await h.drop(zip); await page.getByRole('table', { name: 'ZIP에 든 파일' }).waitFor({ timeout: 15_000 }); const text = await flat(page.locator('.pane')); check('내보낸 ZIP을 다시 열면 처음과 같다고 확인', text.includes('처음 만들 때와 같습니다') && text.includes('map.tif'), text.slice(0, 160))
     const bytes = Buffer.from(readFileSync(zip)), local = bytes.indexOf(Buffer.from('study.json')), start = local + 10 + bytes.readUInt16LE(local - 2); bytes[start + 12] ^= 0x55; const wrong = join(data, '바뀐 묶음.zip'); writeFileSync(wrong, bytes)
-    await h.drop(wrong); const box = page.locator('.ask .trouble'); await box.waitFor({ timeout: 15_000 }); const why = await flat(box); check('내용이 바뀐 ZIP은 기록과 다르다고 거절', why.includes('기록과 다릅니다') && h.plain(why), why)
+    await h.drop(wrong); const box = page.locator('.ask .trouble'); await box.waitFor({ timeout: 15_000 }); const why = await flat(box); check('내용이 바뀐 ZIP은 처음과 다르다고 거절', why.includes('처음 만들 때와 다릅니다') && h.plain(why), why)
   })
   check('화면 오류 없음', app.errors.length === 0, app.errors.join(' | ').slice(0, 300))
 } finally { await app.close() }

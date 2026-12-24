@@ -9,7 +9,7 @@ import { inputs } from './inputs.mjs'
 
 plan([
   '기간을 좁혔다 넓혀도 뺀 관측일은 빠진 채로 남음', '기간을 좁혔다 넓혀도 최소 관측일 수가 그대로', '기간을 좁혔다 넓히면 값도 처음과 같음',
-  '일부 영역: 원본의 기준점을 연 영역의 칸 번호로 보임', '일부 영역: 원본 번호와 같은 숫자의 칸도 기준점으로 고를 수 있음', '일부 영역: 방향 분해의 기준점도 연 영역의 칸 번호로 시작', '영역 밖의 기준점을 원본에 없다고 하지 않음',
+  '일부 영역: 원본의 기준점을 연 영역의 칸 번호로 보임', '일부 영역: 원본 번호와 같은 숫자의 칸도 기준점으로 고를 수 있음', '일부 영역: 방향 나누기의 기준점도 연 영역의 칸 번호로 시작', '영역 밖의 기준점을 원본에 없다고 하지 않음',
   '기준을 바꿔도 날짜별 변위가 엔진의 답과 같음', '기준을 바꾼 날짜별 변위를 읽느라 지도 전체를 계산하지 않음',
   '현장값의 + 방향을 고른 뒤에도 고칠 수 있음', '다른 현장 기록을 놓으면 + 방향을 다시 물음', '키보드만으로 + 방향을 고름', '실측으로 표시된 값이 없으면 대조를 막고 이유를 말함',
   '관측 간격마다 직선을 맞추는 구역은 엔진도 계산하지 못함 (대조군)', '관측 간격마다 직선을 맞추는 구역은 막고 이유를 말함',
@@ -39,7 +39,7 @@ const line = (name) => h.controls.locator('.line', { hasText: name })
 /** 화면이 엔진에 보내는 요청과 받은 답을 적는다. 바꾸지는 않는다. */
 const listen = () => app.page.evaluate(() => { const view = window.chrome.webview, send = view.postMessage.bind(view); window.__asked = []; window.__heard = {}; view.postMessage = (message) => { if (message[0] === 'L') window.__asked.push(JSON.parse(message.slice(message.indexOf('\t') + 1))); send(message) }; view.addEventListener('message', ({ data }) => { if (data[0] === 'L') { const answer = JSON.parse(data.slice(data.indexOf('\t') + 1)); window.__heard[answer.id] = answer.result } }) })
 try {
-  await start(); await h.button('합성 자료로 해 보기').click(); await h.settled()
+  await start(); await h.button('가상 자료로 해 보기').click(); await h.settled()
   await h.step('기간을 좁혔다 넓힘', async () => {
     const { page } = app, end = page.getByRole('slider', { name: '종료일' }), days = () => page.evaluate(() => [...document.querySelectorAll('.day')].map((e) => e.classList.contains('left-out') ? '뺌' : e.classList.contains('on') ? '씀' : '밖').join(' '))
     const least = async () => { await h.button('기간과 날짜').click(); const value = await page.getByLabel('계산에 필요한 최소 관측일 수').inputValue(); await page.keyboard.press('Escape'); await sleep(200); return value }
@@ -56,7 +56,7 @@ try {
     check('기준을 바꾼 날짜별 변위를 읽느라 지도 전체를 계산하지 않음', reads.length > 0 && reads.every(({ params }) => params.relativeTo?.point?.row === NATIVE.row) && plans.length === 0, `dataset.profiles ${reads.length}번, study.plan ${plans.length}번`)
     asked = last && { params: last.params, series: heard[last.id][0] }
     await line('기준점').click(); await page.getByRole('button', { name: `원래 기준점 ${OWN}로` }).click(); await h.settled()
-    await h.nav('방향 분해'); await sleep(500); const pick = await h.summary.getByRole('button', { name: /^기준점 / }).getAttribute('aria-label'); check('일부 영역: 방향 분해의 기준점도 연 영역의 칸 번호로 시작', pick.includes(OWN), pick)
+    await h.nav('방향 나누기'); await sleep(500); const pick = await h.summary.getByRole('button', { name: /^기준점 / }).getAttribute('aria-label'); check('일부 영역: 방향 나누기의 기준점도 연 영역의 칸 번호로 시작', pick.includes(OWN), pick)
   })
   await h.step('영역 밖의 기준점', async () => { await open('기준점 밖'); const text = await h.flat(line('기준점')); check('영역 밖의 기준점을 원본에 없다고 하지 않음', !text.includes('원본에 없음') && text.includes('영역 밖'), text) })
   await h.step('좌표로 찾기', async () => {
@@ -67,18 +67,18 @@ try {
   await h.step('현장 기록의 부호', async () => {
     const { page } = app, dir = join(work, '현장'), text = (id, extra = ['', '']) => `gauge_id,date,ground_mm,row,col${extra[0]}\n${id},20240101,0,0,3${extra[1]}\n${id},20240113,10,0,3${extra[1]}\n${id},20240206,59,0,3${extra[1]}\n`
     mkdirSync(dir); const [a, b, none] = ['부호 없음 가.csv', '부호 없음 나.csv', '표시 없음.csv'].map((name) => join(dir, name)); writeFileSync(a, text('A', [',is_actual', ',1'])); writeFileSync(b, text('B', [',is_actual', ',1'])); writeFileSync(none, text('C', [',input_positive', ',down']))
-    await open('합성 예제'); await h.radio('기간 변화').click(); await h.settled(); await h.drop(a); await h.radio('올라간 양').click({ timeout: 15_000 }); await sleep(900); const stays = await h.radio('내려간 양').count(); check('현장값의 + 방향을 고른 뒤에도 고칠 수 있음', stays === 1 && await h.radio('올라간 양').getAttribute('aria-checked') === 'true', `방향 단추 ${stays}개`)
+    await open('가상 예제'); await h.radio('기간 변화').click(); await h.settled(); await h.drop(a); await h.radio('올라간 양').click({ timeout: 15_000 }); await sleep(900); const stays = await h.radio('내려간 양').count(); check('현장값의 + 방향을 고른 뒤에도 고칠 수 있음', stays === 1 && await h.radio('올라간 양').getAttribute('aria-checked') === 'true', `방향 단추 ${stays}개`)
     await h.drop(b); await page.waitForFunction(() => [...document.querySelectorAll('.summary input')].some((e) => e.value === '부호 없음 나.csv')); await sleep(1200); const asks = await h.radio('올라간 양').count() ? await h.radio('올라간 양').getAttribute('aria-checked') : null, why = await page.getByRole('button', { name: /대조하기$/ }).getAttribute('data-tip')
     check('다른 현장 기록을 놓으면 + 방향을 다시 물음', asks === 'false' && /방향/.test(why ?? ''), `고름 ${asks}, 막힌 이유 ${why}`)
     await page.getByRole('button', { name: '현장 기록 찾기' }).focus(); await page.keyboard.press('Tab'); await page.keyboard.press('Space'); await sleep(300); const chosen = await page.evaluate(() => document.activeElement.getAttribute('role') === 'radio' && document.activeElement.getAttribute('aria-checked')); check('키보드만으로 + 방향을 고름', chosen === 'true', await page.evaluate(() => document.activeElement.textContent || document.activeElement.tagName))
-    await h.drop(none); await sleep(1500); await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check(); await sleep(300); const go = page.getByRole('button', { name: /대조하기$/ }), tip = await go.getAttribute('data-tip'); check('실측으로 표시된 값이 없으면 대조를 막고 이유를 말함', await go.getAttribute('aria-disabled') === 'true' && /실측/.test(tip ?? ''), tip ?? '막지 않음'); await h.button('현장 대조 닫기').click()
+    await h.drop(none); await sleep(1500); await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check(); await sleep(300); const go = page.getByRole('button', { name: /대조하기$/ }), tip = await go.getAttribute('data-tip'); check('실측으로 표시된 값이 없으면 대조를 막고 이유를 말함', await go.getAttribute('aria-disabled') === 'true' && /직접 쟀다고/.test(tip ?? ''), tip ?? '막지 않음'); await h.button('현장 대조 닫기').click()
   })
   await h.step('맞지 않는 구역 조건', async () => {
-    const { page } = app; await h.nav('구역'); await h.summary.locator('.line', { hasText: '세부 조건' }).click(); await page.getByLabel('비교할 값').selectOption('ols'); await page.getByLabel('기간을 나누는 단위').selectOption('observed'); await page.keyboard.press('Escape'); await sleep(250); const go = h.button('구역 수 비교하기'), why = await go.getAttribute('data-tip')
+    const { page } = app; await h.nav('구역'); await h.summary.locator('.line', { hasText: '세부 조건' }).click(); await page.getByLabel('비교할 값').selectOption('ols'); await page.getByLabel('기간을 나누는 단위').selectOption('observed'); await page.keyboard.press('Escape'); await sleep(250); const go = h.button('구역 나누기'), why = await go.getAttribute('data-tip')
     check('관측 간격마다 직선을 맞추는 구역은 막고 이유를 말함', await go.getAttribute('aria-disabled') === 'true' && /세 번/.test(why ?? ''), why ?? '막지 않음')
   })
   await h.step('다른 자료의 침하판', async () => {
-    const { page } = app; await open('두 자료'); const before = await h.flat(page.locator('.which-file')); await h.nav('기록'); await page.locator('.records button', { hasText: '침하판 자리' }).first().click(); await page.waitForFunction(() => /다시 찾기|구역 수 비교하기/.test(document.querySelector('.summary')?.innerText ?? ''), null, { timeout: 15_000 }).catch(() => {}); await sleep(600); const after = await h.flat(page.locator('.which-file')), text = await h.flat(h.summary)
+    const { page } = app; await open('두 자료'); const before = await h.flat(page.locator('.which-file')); await h.nav('기록'); await page.locator('.records button', { hasText: '침하판 자리' }).first().click(); await page.waitForFunction(() => /다시 찾기|구역 나누기/.test(document.querySelector('.summary')?.innerText ?? ''), null, { timeout: 15_000 }).catch(() => {}); await sleep(600); const after = await h.flat(page.locator('.which-file')), text = await h.flat(h.summary)
     check('다른 자료의 침하판 자리를 기록에서 열면 그 자료로 옮겨 감', before === '둘째 자료.h5' && after === '첫 자료.h5' && text.startsWith('침하판 자리') && await h.button('다시 찾기').count() === 1, `${before} → ${after}, ${text.slice(0, 60)}`)
   })
   await h.step('저장할 수 없는 크기', async () => {
@@ -91,10 +91,10 @@ try {
   await h.step('대조하며 저장', async () => {
     const { page } = app, csv = join(work, '큰 지도의 기록.csv'), go = page.getByRole('button', { name: /대조하기$/ }), cancel = h.summary.getByRole('button', { name: '취소', exact: true }); writeFileSync(csv, 'gauge_id,date,ground_mm,row,col,is_actual,input_positive\n' + ['20220103,0', '20220115,3', '20220127,5'].map((line) => `A,${line},100,100,1,down\n`).join(''))
     await h.drop(csv); await page.getByLabel('위성 입사각').fill('40'); await page.getByRole('checkbox', { name: /옆으로는/ }).check(); await go.click(); const seen = await cancel.waitFor({ timeout: 5000 }).then(() => h.flat(h.summary.locator('.busy')), () => ''); if (seen) await cancel.click(); const back = await go.waitFor({ timeout: 30_000 }).then(() => true, () => false)
-    check('대조하려고 저장하는 동안 그렇게 말하고 취소할 수 있음', /확인 중|저장하는 중/.test(seen) && back && await h.summary.locator('.trouble').count() === 0, seen || '취소할 단추가 없음')
+    check('대조하려고 저장하는 동안 그렇게 말하고 취소할 수 있음', /확인하고|저장하고 있습니다/.test(seen) && back && await h.summary.locator('.trouble').count() === 0, seen || '취소할 단추가 없음')
     const { size } = statSync(large); appendFileSync(large, 'x'); await go.click(); const wrong = h.summary.locator('.trouble'), why = await wrong.waitFor({ timeout: 60_000 }).then(() => h.flat(wrong), () => ''); await app.shot('conditions-대조하려다 저장 실패'); truncateSync(large, size)
-    check('대조하려고 저장하다 실패하면 그 까닭을 말함', why.includes('원본 파일이 등록할 때와 다릅니다') && h.plain(why), why || '아무 말도 없음')
-    await open('두 자료'); await h.nav('지도'); await h.radio('관측일 변위').click(); await h.settled(); await h.nav('사면'); await h.still(); await page.keyboard.press('Control+s'); const told = page.locator('.toasts', { hasText: '지도를 저장했습니다' }); check('도구를 펼친 채 저장한 결과도 알려 줌', await told.waitFor({ timeout: 20_000 }).then(() => true, () => false)); await h.nav('지도')
+    check('대조하려고 저장하다 실패하면 그 까닭을 말함', why.includes('원본 파일이 처음 열었을 때와 다릅니다') && h.plain(why), why || '아무 말도 없음')
+    await open('두 자료'); await h.nav('지도'); await h.radio('관측일 변위').click(); await h.settled(); await h.nav('비탈면'); await h.still(); await page.keyboard.press('Control+s'); const told = page.locator('.toasts', { hasText: '지도를 저장했습니다' }); check('도구를 펼친 채 저장한 결과도 알려 줌', await told.waitFor({ timeout: 20_000 }).then(() => true, () => false)); await h.nav('지도')
   })
   await h.step('한 덩어리가 큰 파일', async () => {
     const { page } = app, card = page.locator('.ask .trouble'), right = (text) => /청크/.test(text) && /영역을 줄여도 읽을 수 없/.test(text) && !/영역을 정해|다시 시도/.test(text) && h.plain(text); check('한 덩어리가 읽기 한도를 넘으면 엔진이 그 코드로 거절함 (대조군)', chunky?.code === 'raster_memory_limit', `${chunky?.code} ${chunky?.message}`)
@@ -105,8 +105,8 @@ try {
   await h.step('달라진 저장본', async () => {
     await open('두 자료'); await h.nav('지도').catch(() => {}); await h.radio('연간 속도').click(); await h.settled(); const all = () => readdirSync(store, { recursive: true }).filter((name) => /map\.tif$/.test(name)), before = all(), maps = () => all().filter((name) => !before.includes(name)); await h.save(); await h.settled()
     // ZIP은 지금 고른 칸을 적어 같은 조건의 지도를 하나 더 저장한다.
-    await h.cell(1, 2); await app.page.locator('.opener.saved').click(); await h.dialog(() => h.button('조건과 근거까지 ZIP으로').click(), join(work, '달라진 저장본.zip')); const until = Date.now() + 20_000; while (maps().length < 2 && Date.now() < until) await sleep(200); await sleep(1500); const saved = maps(); check('같은 조건으로 저장한 지도가 두 개 있음 (대조군)', saved.length === 2, `${saved.length}개`); errors.push(...app.errors); await app.close(); for (const name of saved) appendFileSync(join(store, name), 'x')
-    app = await launch({ data }); h = hands(app); await start(); await app.page.locator('.tile:not(.add)', { hasText: '두 자료' }).click(); const box = app.page.locator('.on-map .trouble'); await box.waitFor({ timeout: 15_000 }); const why = await h.flat(box), unit = await h.flat(h.controls.locator('.scale-head small')), kept = await app.page.locator('.opener.saved').count(); check('저장한 파일이 달라진 동안 단위를 바꿔 적거나 저장됐다고 하지 않음', unit === 'mm/년' && kept === 0, `${unit}, 저장됨 ${kept}개`)
+    await h.cell(1, 2); await h.exported('ZIP', join(work, '달라진 저장본.zip')); const until = Date.now() + 20_000; while (maps().length < 2 && Date.now() < until) await sleep(200); await sleep(1500); const saved = maps(); check('같은 조건으로 저장한 지도가 두 개 있음 (대조군)', saved.length === 2, `${saved.length}개`); errors.push(...app.errors); await app.close(); for (const name of saved) appendFileSync(join(store, name), 'x')
+    app = await launch({ data }); h = hands(app); await start(); await app.page.locator('.tile:not(.add)', { hasText: '두 자료' }).click(); const box = app.page.locator('.on-map .trouble'); await box.waitFor({ timeout: 15_000 }); const why = await h.flat(box), unit = await h.flat(h.controls.locator('.scale-head small')), kept = await app.page.locator('[aria-label=저장됨]').count(); check('저장한 파일이 달라진 동안 단위를 바꿔 적거나 저장됐다고 하지 않음', unit === 'mm/년' && kept === 0, `${unit}, 저장됨 ${kept}개`)
     await h.button('다시 계산하기').click({ timeout: 5000 }); await h.settled(); const once = await box.count() === 0; if (once) { await h.save(); await h.settled() }
     check('저장한 파일이 모두 달라져도 한 번에 다시 계산해 저장할 수 있음', why.includes('저장할 때와 다릅니다') && once && maps().length === 3, `${why}, ${once ? '' : '같은 안내가 다시 나옴, '}지도 파일 ${maps().length}개`)
   })

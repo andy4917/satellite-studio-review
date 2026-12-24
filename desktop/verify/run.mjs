@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { assemble, discard, enginePath } from './assemble.mjs'
 
-const ALL = ['parity', 'flow', 'results', 'conditions', 'layout', 'order', 'exports', 'velocity', 'forms', 'p0', 'errors', 'reading', 'window', 'look', 'keyboard']
+const ALL = ['parity', 'flow', 'results', 'conditions', 'layout', 'order', 'exports', 'velocity', 'forms', 'p0', 'errors', 'reading', 'window', 'motion', 'look', 'keyboard']
 const names = process.argv.length > 2 ? process.argv.slice(2) : ALL
 const unknown = names.find((name) => !ALL.includes(name))
 let made = null, code = 0

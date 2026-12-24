@@ -1,11 +1,11 @@
-import { Axis3d, Hexagon, History, LayoutGrid, Map as MapIcon, Maximize2, Minimize2, PanelLeft, Plus, Satellite, Search, Settings, Triangle, TriangleRight } from 'lucide-react'
+import { Axis3d, ChevronRight, Hexagon, History, LayoutGrid, Map as MapIcon, Maximize2, Minimize2, PanelLeft, Plus, Satellite, Search, Settings, Triangle, TriangleRight } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { fileName } from '../engine/text'
 import { fill, go, updateSettings, useApp } from '../state/app'
 import { browse, openPath, useOpen } from '../state/open'
 import { openProject, show, useStudy } from '../state/study'
 import { readThumb, useKept } from '../state/thumbs'
-import { cx, useLayout, useScheme } from '../ui/env'
+import { cx, useLayout, useLinger, useScheme } from '../ui/env'
 import { Mark } from '../ui/kit'
 import { morph } from '../ui/morph'
 import { goHome, TOOLS } from './Study'
@@ -25,9 +25,11 @@ const ICONS = { compare: Triangle, slope: TriangleRight, regions: Hexagon, decom
 export function Nav({ onFind }: { onFind: () => void }) {
   const { page, engine, settings, full } = useApp(), entries = useEntries(), project = useStudy((state) => state.project), panel = useStudy((state) => state.panel), velocity = useOpen((state) => state.velocity)
   const { narrow } = useLayout(), [peek, setPeek] = useState(false), open = narrow ? peek : !settings.folded, scheme = useScheme()
+  const [shut, setShut] = useState(false)
   useKept()
   useEffect(() => setPeek(false), [page, panel, narrow])
   const here = page.name === 'project' ? page.id : page.name === 'velocity' && velocity ? `file:${velocity.path}` : null
+  useEffect(() => setShut(false), [here, panel])
   // 연 순서로 목록이 뒤바뀌면 방금 누른 자리를 놓친다. 이미 보이는 것은 그 자리에 두고 새로 연 것만 위에 더한다.
   const order = useRef<string[]>([])
   if (entries) order.current = [...entries.filter((entry) => !order.current.includes(entry.key)).map((entry) => entry.key), ...order.current.filter((key) => entries.some((entry) => entry.key === key))]
@@ -42,13 +44,14 @@ export function Nav({ onFind }: { onFind: () => void }) {
       <Item icon={<Search size={18} />} label="검색" folded={!open} hint="Ctrl+K" onClick={onFind} />
       <Item icon={<LayoutGrid size={18} />} label="모든 지도" folded={!open} current={page.name === 'home'} onClick={() => here ? goHome(here) : go({ name: 'home' })} />
       {recent.length > 0 && <ul aria-label="최근 지도">{recent.map((entry) => {
-        const thumb = readThumb(entry.key), active = entry.key === here
+        const thumb = readThumb(entry.key), active = entry.key === here, grown = active && page.name === 'project' && !!project && !shut
         return <li key={entry.key}>
-          <Item icon={thumb ? <img src={thumb.src[scheme]} alt="" className={thumb.coarse ? 'coarse' : undefined} /> : <i className="hatch" />} label={entry.name} folded={!open} current={active && page.name === 'velocity'} within={active && page.name === 'project'} onClick={() => { if (!active) entry.open(); else morph(() => show(null)) }} />
-          {active && page.name === 'project' && project && <ul>
+          <Item icon={thumb ? <img src={thumb.src[scheme]} alt="" className={thumb.coarse ? 'coarse' : undefined} /> : <i className="hatch" />} label={entry.name} folded={!open} current={active && !grown} branch={entry.key.startsWith('file:') ? undefined : grown}
+            onClick={() => { if (!active) entry.open(); else if (panel) morph(() => show(null)); else if (page.name === 'project') setShut(!shut) }} />
+          <Branch>{grown && <>
             <li><Item icon={<MapIcon size={17} />} label="지도" folded={!open} current={!panel} onClick={() => morph(() => show(null))} /></li>
             {tools.map((tool) => { const Icon = ICONS[tool]; return <li key={tool}><Item icon={<Icon size={17} />} label={TOOLS[tool]} folded={!open} current={panel === tool} onClick={() => morph(() => show(tool))} /></li> })}
-          </ul>}
+          </>}</Branch>
         </li>
       })}</ul>}
       <span className="grow" />
@@ -59,6 +62,12 @@ export function Nav({ onFind }: { onFind: () => void }) {
   )
 }
 
-function Item({ icon, label, folded, current, within, hint, disabled, onClick }: { icon: React.ReactNode; label: string; folded: boolean; current?: boolean; within?: boolean; hint?: string; disabled?: boolean; onClick: () => void }) {
-  return <button type="button" className={cx('item', within && 'within')} aria-current={current ? 'page' : undefined} aria-label={label} aria-disabled={disabled || undefined} data-tip={folded ? label : hint} onClick={() => { if (!disabled) onClick() }}><span className="icon">{icon}</span><b>{label}</b></button>
+/** 연 지도의 화면들. 가지가 위에서부터 뻗어 나오고, 닫히면 끝에서부터 거둬진다. */
+function Branch({ children }: { children: React.ReactNode }) {
+  const [shown, leaving] = useLinger(children, 300)
+  return shown ? <div className={cx('tree', leaving && 'leaving')} inert={leaving}><ul>{shown}</ul></div> : null
+}
+
+function Item({ icon, label, folded, current, branch, hint, disabled, onClick }: { icon: React.ReactNode; label: string; folded: boolean; current?: boolean; /** 아래에 가지가 있는 줄. 펼쳐져 있으면 참이다. */ branch?: boolean; hint?: string; disabled?: boolean; onClick: () => void }) {
+  return <button type="button" className="item" aria-expanded={branch} aria-current={current ? 'page' : undefined} aria-label={label} aria-disabled={disabled || undefined} data-tip={folded ? label : hint} onClick={() => { if (!disabled) onClick() }}><span className="icon">{icon}</span><b>{label}</b>{branch !== undefined && <ChevronRight size={14} className="twig" aria-hidden />}</button>
 }

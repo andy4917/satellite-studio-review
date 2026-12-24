@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
+import { fitIn, roomOf, shapeOf, type Shape } from '../map/grid'
 import { useApp } from '../state/app'
+import { dataset, useStudy } from '../state/study'
 import { morph } from './morph'
 
 const dark = matchMedia('(prefers-color-scheme: dark)'), still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -31,21 +33,36 @@ export interface Layout {
   side: number
   plot: number
   dock: number
+  /** 그래프가 아래로 내려가지 않을 때 카드 안에서 쓰는 높이(놓을 수 없으면 0), 고른 칸이 없어도 놓을 만큼 창이 높은지. */
+  inset: number
+  roomy: boolean
 }
+/** 지도를 가리는 조각들이 차지하는 자리. */
+export const insetsOf = (side: number, rise: number) => ({ left: 8, top: 52, right: side + 20, bottom: rise + (rise ? 64 : 56) })
+const BARE = 60, HEAD = 116, LEAST = 0.9
 const plotOf = (height: number) => height >= 1000 ? 208 : height >= 880 ? 160 : height >= 740 ? 132 : 96
-function layoutOf(width: number, height: number, merged: boolean): Layout {
-  const narrow = width <= 1000, plot = (merged ? height >= 640 : width >= 1200 && height >= 800) ? plotOf(height) : 0
+/** 그래프는 지도가 거의 작아지지 않을 때만 아래로 내려간다. 옆으로 긴 지도는 아래가 남고, 정사각형이나 세로로 긴 지도는 높이가 모자란다. */
+function layoutOf(width: number, height: number, merged: boolean, folded: boolean, shape: Shape | null): Layout {
+  const narrow = width <= 1000
   const panel = narrow ? 268 : Math.round(Math.min(400, Math.max(320, width * 0.2)) / 4) * 4, side = !merged ? panel : narrow ? 264 : 296
-  return { narrow, merged, panel, side, plot, dock: plot ? plot + 116 : 60 }
+  const scale = (rise: number) => shape ? fitIn(roomOf(width - (narrow || folded ? 56 : 216), height, insetsOf(side, rise)), shape) : 1
+  const deep = plotOf(height), plot = (merged ? height >= 640 : width >= 1200 && height >= 700) && scale(deep + HEAD) >= scale(BARE) * LEAST ? deep : 0
+  return { narrow, merged, panel, side, plot, dock: plot ? plot + HEAD : BARE, inset: merged && height < 640 ? 0 : height >= 880 ? 224 : 160, roomy: height >= 740 }
 }
-const measure = () => ({ split: layoutOf(innerWidth, innerHeight, false), merged: layoutOf(innerWidth, innerHeight, true) })
+const gridOf = () => dataset()?.grid ?? null
+let grid = gridOf()
+const measure = () => { const { folded } = useApp.getState().settings, shape = grid && shapeOf(grid); return { split: layoutOf(innerWidth, innerHeight, false, folded, shape), merged: layoutOf(innerWidth, innerHeight, true, folded, shape) } }
 const useLayouts = create(measure)
-addEventListener('resize', () => {
+function arrange(joined = true) {
   const now = useLayouts.getState(), next = measure(), way = useApp.getState().settings.merged ? 'merged' : 'split'
   if (JSON.stringify(next) === JSON.stringify(now)) return
   const put = () => useLayouts.setState(next)
-  if (next[way].plot !== now[way].plot || next[way].narrow !== now[way].narrow) morph(put); else put()
-})
+  if (joined && (['plot', 'narrow', 'inset', 'roomy'] as const).some((key) => next[way][key] !== now[way][key])) morph(put); else put()
+}
+addEventListener('resize', () => arrange())
+useApp.subscribe((state, before) => { if (state.settings.folded !== before.settings.folded) arrange() })
+// 지도를 여는 전환은 여는 쪽이 이미 시작했다.
+useStudy.subscribe(() => { const next = gridOf(); if (next !== grid) { grid = next; arrange(false) } })
 export function useLayout() {
   const merged = useApp((state) => state.settings.merged)
   return useLayouts((state) => merged ? state.merged : state.split)
@@ -57,6 +74,13 @@ export function useLate(on: boolean, ms: number): boolean {
   const [late, setLate] = useState(false)
   useEffect(() => { if (!on) return setLate(false); const timer = setTimeout(() => setLate(true), ms); return () => clearTimeout(timer) }, [on])
   return on && late
+}
+/** 사라진 것을 물러날 동안만 더 붙들어 둔다. 그사이 다시 나타나면 하던 자리에서 되돌아온다. */
+export function useLinger<T>(now: T, ms: number): [shown: T, leaving: boolean] {
+  const last = useRef(now), [kept, setKept] = useState(!!now)
+  if (now) last.current = now
+  useEffect(() => { if (now) return setKept(true); const timer = setTimeout(() => setKept(false), ms); return () => clearTimeout(timer) }, [!!now])
+  return now ? [now, false] : kept ? [last.current, true] : [now, false]
 }
 export const cx = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).join(' ')
 

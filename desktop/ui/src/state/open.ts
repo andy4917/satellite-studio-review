@@ -106,13 +106,13 @@ export async function createNamed(base: string) {
   return draft = { id, name: base, revision: project.revision }
 }
 
-/** 배포된 합성 자료로 새 프로젝트를 만든다. 앞서 만든 예제 프로젝트와 파일은 건드리지 않는다. */
+/** 배포된 가상 자료로 새 프로젝트를 만든다. 앞서 만든 예제 프로젝트와 파일은 건드리지 않는다. */
 export async function startExample() {
   if (useOpen.getState().stage === 'adding') return
   try {
     const folder = await host('examples.prepare', {})
     set({ into: null })
-    if (!await addSeries({ path: `${folder}\\network\\timeseries.h5` }, '합성 예제')) set({ stage: 'idle' })
+    if (!await addSeries({ path: `${folder}\\network\\timeseries.h5` }, '가상 예제')) set({ stage: 'idle' })
   } catch (error) { const text = explain(asError(error)); toast({ tone: 'bad', title: '예제를 준비하지 못했습니다', detail: text.detail || text.action }) }
 }
 /** 계산이 남긴 시계열을 그 프로젝트의 자료로 연다. 이미 넣었으면 그 지도로 간다. */
@@ -129,7 +129,7 @@ export async function attachResult(job: JobRecord, name: string, known?: string,
 }
 /** 원본이 등록할 때와 같은지 엔진이 내용까지 대조한다. */
 export async function verifySource(item: Dataset) {
-  try { await call('dataset.verify', { projectId: useStudy.getState().project!.id, datasetId: item.id }); toast({ tone: 'good', title: '원본이 등록할 때와 같습니다' }) }
+  try { await call('dataset.verify', { projectId: useStudy.getState().project!.id, datasetId: item.id }); toast({ tone: 'good', title: '원본이 처음 열었을 때와 같습니다' }) }
   catch (error) { const text = explain(asError(error)); toast({ tone: 'bad', title: text.title, detail: text.action }) }
 }
 export const exampleSurvey = async () => `${await host('examples.prepare', {})}\\field.csv`
@@ -140,6 +140,6 @@ export async function saveProduct(job: JobRecord, name: string, suggested = name
     const found = results.products.find((entry) => entry.artifact.name === name)
     if (!found) throw new Error(`${name} 파일이 결과에 없습니다.`)
     const saved = await host('file.save', { source: found.path, suggested: suggested.replace(/[\\/:*?"<>|]/g, '_'), sha256: found.artifact.sha256 })
-    if (saved) toast({ tone: 'good', title: `${fileName(saved)} 파일로 내보냈습니다`, action: { label: '폴더 열기', run: () => void host('file.reveal', { path: saved }) } })
+    if (saved) toast({ tone: 'good', title: `${fileName(saved)} 파일로 내보냈습니다`, action: { label: '폴더 열기', folder: true, run: () => void host('file.reveal', { path: saved }) } })
   } catch (error) { const text = explain(asError(error)); toast({ tone: 'bad', title: text.title, detail: text.detail || text.action }) }
 }

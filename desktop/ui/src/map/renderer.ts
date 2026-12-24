@@ -3,6 +3,7 @@ import { num, signed } from '../engine/text'
 import { CATEGORIES, whyEmpty, wording } from './layers'
 import { colour, inkOn, type Scale, type Scheme } from './colour'
 import { TILE, type GridSource, type Tile } from './source'
+import { fitIn, roomOf, RULER } from './grid'
 
 /** 임계 감쇠 스프링. 목표가 중간에 바뀌면 지금 위치와 속도에서 이어 간다. */
 class Spring {
@@ -51,7 +52,6 @@ export interface Labels { regions?: Int32Array; covered?: Int32Array }
 export interface Insets { left: number; top: number; right: number; bottom: number }
 interface Theme { field: string; paper: string; ink: string; muted: string; hatch: string; faint: string; pins: string[]; font: string }
 /** 지도 둘레의 번호. 위는 열, 왼쪽은 행이다. */
-const RULER = { top: 22, left: 38 }
 /** 칸에 적힌 값이 어디서 왔는지. */
 interface Voice { source: GridSource; layer: LayerName }
 /** 칸마다 보이는 색과 그 색이 나온 값의 출처. 숫자와 색이 따로 바뀌지 않도록 늘 함께 바꾼다. */
@@ -62,7 +62,6 @@ export interface Opening { x: number; y: number; width: number; height: number }
 
 const SMALL = 4096
 /** 전체 보기에서 칸 하나가 이보다 커지지 않는다. 몇 칸뿐인 자료가 화면을 덮는 색 덩어리가 되지 않게 하되, 넓은 창에서는 함께 커진다. */
-const widest = (w: number, h: number) => clamp(Math.min(w, h) * 0.5, 148, 260)
 const FRONT = 280
 const ease = (t: number) => 1 - (1 - t) ** 3
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value))
@@ -294,10 +293,10 @@ export class MapRenderer {
   private get small() { return this.rows * this.columns <= SMALL }
   /** 가려지지 않은 자리. 여러 곳이면 지도가 가장 크게 들어가는 곳이다. */
   private get clear() {
-    const rooms = this.insets.map(({ left, top, right, bottom }) => ({ x: left + RULER.left, y: top + RULER.top, w: Math.max(80, this.width - left - right - RULER.left), h: Math.max(80, this.height - top - bottom - RULER.top) }))
+    const rooms = this.insets.map((inset) => roomOf(this.width, this.height, inset))
     return rooms.reduce((best, room) => this.scaleIn(room) > this.scaleIn(best) * 1.02 ? room : best)
   }
-  private scaleIn({ w, h }: { w: number; h: number }) { return Math.min(w / this.columns, h / (this.rows * this.aspect), widest(w, h) / Math.max(1, this.aspect)) }
+  private scaleIn(room: { w: number; h: number }) { const { rows, columns, aspect } = this; return fitIn(room, { rows, columns, aspect }) }
   private get fitScale() { return this.scaleIn(this.clear) }
 
   fit(instant = false) {

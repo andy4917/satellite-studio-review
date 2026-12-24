@@ -4,7 +4,7 @@ import { NETWORK_COLOURS, STATUS_COLOURS, SUPPORT_COLOURS, type Rgb, type Scheme
 import type { GridSource } from './source'
 
 export const LAYERS: Record<LayerName, string> = {
-  value: '움직임', support: '값이 없는 이유', samples: '관측일 수', rmse: '추세 잔차', network: '관측망', status: '값이 없는 이유', std: '표준편차', coherence: '일관성'
+  value: '움직임', support: '값이 없는 이유', samples: '관측일 수', rmse: '직선과의 차이', network: '관측망', status: '값이 없는 이유', std: '표준편차', coherence: '일관성'
 }
 
 export interface Category { name: string; colours: Record<Scheme, Rgb> }
@@ -30,7 +30,7 @@ export function wording(layer: LayerName, value: number, unit: string): string {
   const category = CATEGORIES[layer]?.[value]
   if (category) return category.name
   if (layer === 'samples') return `관측일 ${value}개`
-  if (layer === 'rmse') return `잔차 ${num(value, 2)} mm`
+  if (layer === 'rmse') return `직선과 ${num(value, 2)} mm 차이`
   if (layer === 'std') return `원본 표준편차 ${num(value, 2)} ${unitName(unit)}`
   if (layer === 'coherence') return `일관성 ${num(value, 2)}`
   return `${signed(value, 2)} ${unitName(unit)}`

@@ -7,6 +7,14 @@ const middle = (grid: AnyGrid) => grid.yFirst + grid.yStep * grid.height / 2
 const squeeze = (grid: AnyGrid) => isGeographic(grid) ? Math.max(0.05, Math.cos(middle(grid) * Math.PI / 180)) : 1
 /** 칸의 세로와 가로 비. */
 export const aspectOf = (grid: AnyGrid) => Math.abs(grid.yStep / (grid.xStep * squeeze(grid)))
+/** 지도 둘레에서 행과 열의 번호가 쓰는 자리. */
+export const RULER = { top: 22, left: 38 }
+/** 가리는 것을 뺀 자리. */
+export const roomOf = (width: number, height: number, { left, top, right, bottom }: { left: number; top: number; right: number; bottom: number }) => ({ x: left + RULER.left, y: top + RULER.top, w: Math.max(80, width - left - right - RULER.left), h: Math.max(80, height - top - bottom - RULER.top) })
+export interface Shape { rows: number; columns: number; aspect: number }
+export const shapeOf = (grid: AnyGrid): Shape => ({ rows: grid.height, columns: grid.width, aspect: aspectOf(grid) })
+/** 지도 전체가 그 자리에 들어가는 칸의 너비. 칸이 몇 없는 지도도 한 칸이 자리의 절반을 넘지 않는다. */
+export const fitIn = ({ w, h }: { w: number; h: number }, { rows, columns, aspect }: Shape) => Math.min(w / columns, h / (rows * aspect), Math.min(260, Math.max(148, Math.min(w, h) * 0.5)) / Math.max(1, aspect))
 /** 좌표가 미터라고 확실히 아는 좌표계. UTM, 한국의 투영 좌표계, 유럽 UTM, 극지방이다. 피트를 쓰는 좌표계도 있어 모르는 번호는 넘겨짚지 않는다. */
 const METRES: Array<[number, number]> = [[32601, 32660], [32701, 32760], [5167, 5188], [2096, 2098], [25828, 25838], [3031, 3031], [3413, 3413]]
 /** 칸 하나의 가로 길이. 단위를 모르면 null. */

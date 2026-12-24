@@ -18,7 +18,7 @@ const RAMPS = {
   }
 }
 export type Scheme = keyof typeof RAMPS
-/** 색 범위를 넘은 값. 범위의 끝 색과 다른 색을 써서 끝값과 같은 값으로 읽히지 않게 한다. [음수, 양수, 추세 잔차] */
+/** 색 범위를 넘은 값. 범위의 끝 색과 다른 색을 써서 끝값과 같은 값으로 읽히지 않게 한다. [음수, 양수, 직선과의 차이] */
 const OVER = { light: ramp('#380f00', '#04162f', '#1b0c2b'), dark: ramp('#fff3e6', '#eef7ff', '#f8f1ff') }
 export const NETWORK_COLOURS: Record<Scheme, Rgb[]> = {
   // unknown, connected, missing, disconnected, notApplicable
