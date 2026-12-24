@@ -50,11 +50,11 @@ public sealed partial class Jobs : IAsyncDisposable
         Func<JobContext, Task<IReadOnlyList<string>>> work)
     {
         Workspace.RequireId(jobId);
-        _workspace.Open(projectId);
         var parameters = JsonSerializer.SerializeToElement(input, StudioJson.Options);
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_closing, this);
+            _workspace.Open(projectId);
             string path = RecordPath(projectId, jobId);
             if (_active.ContainsKey((projectId, jobId)) || _unwritten.ContainsKey((projectId, jobId)) ||
                 File.Exists(path) || File.Exists(FailurePath(path)))
@@ -81,6 +81,17 @@ public sealed partial class Jobs : IAsyncDisposable
             _active.Add((projectId, jobId), entry);
             entry.Completion = Task.Run(() => Run(entry, work));
             return Task.FromResult(accepted);
+        }
+    }
+
+    public T WhileIdle<T>(Guid projectId, Func<T> action)
+    {
+        lock (_gate)
+        {
+            if (_closing || _active.Keys.Any(key => key.Item1 == projectId) ||
+                _unwritten.Keys.Any(key => key.Item1 == projectId))
+                throw new DomainException("project_busy", "Wait for the project's active jobs to finish.", true);
+            return action();
         }
     }
 

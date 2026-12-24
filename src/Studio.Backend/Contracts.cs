@@ -71,7 +71,7 @@ public static class StudioJson
         }
     }
 
-    internal static void Save<T>(string path, T value, bool replace = true)
+    internal static void Save<T>(string path, T value, bool replace = true, CancellationToken token = default)
     {
         string temp = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.partial");
         try
@@ -89,6 +89,7 @@ public static class StudioJson
             {
                 try
                 {
+                    token.ThrowIfCancellationRequested();
                     File.Move(temp, path, overwrite: replace);
                     break;
                 }

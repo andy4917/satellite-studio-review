@@ -113,6 +113,20 @@ internal sealed class Protocol(Session session, Stream output)
         }
         catch (Exception ex)
         {
+            if (ex is OperationCanceledException && request.Method == "dataset.attach")
+            {
+                try
+                {
+                    if (request.Params.Deserialize<AttachDataset>(StudioJson.ReadOptions) is { } attach)
+                        session.Workspace.CancelInitialAttachment(attach);
+                }
+                catch (JsonException) { }
+                catch (Exception cleanup)
+                {
+                    Error(request, Failure.From(cleanup));
+                    return;
+                }
+            }
             var failure = Failure.From(ex);
             if (failure.Code == "internal_error")
                 Console.Error.WriteLine($"[{request.Id}] {request.Method}: {ex.GetType().Name}");

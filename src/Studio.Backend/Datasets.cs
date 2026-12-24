@@ -5,12 +5,43 @@ using Studio.Science;
 namespace Studio.Backend;
 
 public sealed record AttachDataset(Guid ProjectId, long ExpectedRevision, Guid DatasetId, DatasetInput Input);
+public sealed record ImportProject(Guid ProjectId, string Name, Guid DatasetId, DatasetInput Input);
+public sealed record RelinkDataset(Guid ProjectId, long ExpectedRevision, Guid DatasetId,
+    string Path, string? MaskPath = null, string? CoherencePath = null);
 public sealed record DatasetKey(Guid ProjectId, Guid DatasetId);
 public sealed record ProfileRequest(Guid ProjectId, Guid DatasetId, StudyPoint[] Points,
     StudyReference? RelativeTo = null);
 
 public sealed class Datasets(Workspace store)
 {
+    public Project Import(ImportProject request, CancellationToken token)
+    {
+        Workspace.RequireId(request.ProjectId);
+        Workspace.RequireId(request.DatasetId);
+        var item = Inspect(request.DatasetId, request.Input, token);
+        return store.Create(request.ProjectId, request.Name, item, token);
+    }
+
+    public Project Relink(RelinkDataset request, CancellationToken token)
+    {
+        var stored = store.Find(request.ProjectId, request.DatasetId);
+        var input = stored.Input with
+        {
+            Path = request.Path,
+            MaskPath = request.MaskPath ?? stored.Input.MaskPath,
+            CoherencePath = request.CoherencePath ?? stored.Input.CoherencePath
+        };
+        var candidate = Inspect(stored.Id, input, token);
+        if (candidate.Grid != stored.Grid || !stored.Dates.SequenceEqual(candidate.Dates) ||
+            stored.Reference != candidate.Reference || stored.Component != candidate.Component ||
+            stored.PositiveDirection != candidate.PositiveDirection || stored.SourceUnit != candidate.SourceUnit ||
+            !stored.Sources.Select(s => (s.Size, s.Sha256)).SequenceEqual(candidate.Sources.Select(s => (s.Size, s.Sha256))) ||
+            Studies.Evidence(stored) != Studies.Evidence(candidate))
+            throw new DomainException("source_changed", "The new files do not match the original observations.");
+        return store.ReplaceDataset(new(request.ProjectId, request.ExpectedRevision, request.DatasetId),
+            candidate with { AddedUtc = stored.AddedUtc }, token);
+    }
+
     public Project Attach(AttachDataset command, CancellationToken token = default)
     {
         Workspace.RequireId(command.DatasetId);
@@ -18,7 +49,7 @@ public sealed class Datasets(Workspace store)
         if (project.Revision != command.ExpectedRevision && !project.Datasets.Any(d => d.Id == command.DatasetId))
             throw new DomainException("revision_conflict", "Reload the project before changing its inputs.", true);
         var item = Inspect(command.DatasetId, command.Input, token);
-        return store.Register(command.ProjectId, command.ExpectedRevision, item);
+        return store.Register(command.ProjectId, command.ExpectedRevision, item, token);
     }
 
     private static Dataset Inspect(Guid datasetId, DatasetInput selection, CancellationToken token)

@@ -36,7 +36,10 @@ public sealed partial class Studies
                 var input = report.Inputs.Single();
                 if (review.Plan.Evidence != Evidence(input))
                     throw new InvalidDataException("The source report and the exported study do not match.");
-                MintPyReader.VerifySources(input.Sources, token);
+                var current = store.Find(command.ProjectId, input.Id);
+                if (Evidence(current) != review.Plan.Evidence)
+                    throw new DomainException("source_changed", "The registered input changed before export.");
+                MintPyReader.VerifySources(current.Sources, token);
             }
             return [path];
         });

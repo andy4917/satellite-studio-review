@@ -68,11 +68,26 @@ internal static class Operations
             catch (ObjectDisposedException) { return new(false); }
         });
         Sync<CreateProject, Project>("project.create", (s, p, _) => s.Workspace.Create(p.ProjectId, p.Name));
+        Sync<ImportProject, Project>("project.import", (s, p, t) => s.Datasets.Import(p, t), reads: true);
+        Sync<RenameProject, Project>("project.rename", (s, p, _) => s.Workspace.Rename(p));
+        Sync<CopyProject, Project>("project.copy", (s, p, t) => s.Workspace.Copy(p, t));
+        Sync<ProjectChange, ProjectSummary>("project.delete", (s, p, _) =>
+            s.Jobs.WhileIdle(p.ProjectId, () => s.Workspace.Delete(p)));
+        Sync<ProjectChange, Project>("project.restore", (s, p, _) => s.Workspace.Restore(p));
+        Sync<Empty, RemovedItems>("project.removed", (s, _, _) => s.Workspace.Removed());
+        Sync<ProjectKey, RecoveryCandidate>("project.recovery", (s, p, _) => s.Workspace.Recovery(p.ProjectId));
+        Sync<RecoverProject, RecoveryResult>("project.recover", (s, p, t) =>
+            s.Jobs.WhileIdle(p.ProjectId, () => s.Workspace.Recover(p, t)));
+        Sync<DatasetChange, Project>("dataset.delete", (s, p, _) =>
+            s.Jobs.WhileIdle(p.ProjectId, () => s.Workspace.DeleteDataset(p)));
+        Sync<DatasetChange, Project>("dataset.restore", (s, p, _) => s.Workspace.RestoreDataset(p));
+        Sync<ProjectKey, Dataset[]>("dataset.removed", (s, p, _) => s.Workspace.RemovedDatasets(p.ProjectId));
+        Sync<RelinkDataset, Project>("dataset.relink", (s, p, t) => s.Datasets.Relink(p, t), reads: true);
         Sync<Empty, ProjectIndex>("project.list", (s, _, _) => s.Workspace.List());
         Sync<ProjectKey, ProjectDetail>("project.open", (s, p, _) =>
         {
             var index = s.Jobs.List(p.ProjectId);
-            return new(s.Workspace.Open(p.ProjectId), index.Jobs, index.UnreadableJobs);
+            return new(s.Workspace.OpenForUser(p.ProjectId), index.Jobs, index.UnreadableJobs);
         });
         Sync<InspectRaster, RasterInfo>("raster.inspect", (_, p, t) =>
             MintPyReader.Inspect(LocalPaths.Absolute(p.Path), p.Dataset, t, GeoRaster.CoordinateUnit), reads: true);

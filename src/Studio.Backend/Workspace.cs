@@ -18,7 +18,7 @@ public sealed record ProjectSummary(Guid Id, string Name, DateTimeOffset Created
 public sealed record ProjectIndex(ProjectSummary[] Projects, Guid[] Unreadable);
 
 /// <summary>One local host owns a workspace. Raw source files are never part of the writable store.</summary>
-public sealed class Workspace : IDisposable
+public sealed partial class Workspace : IDisposable
 {
     private readonly FileStream _lease;
     private readonly Lock _writer = new();
@@ -45,27 +45,36 @@ public sealed class Workspace : IDisposable
 
     public void Dispose() => _lease.Dispose();
 
-    public Project Create(Guid id, string name)
+    private static void ValidateName(string name)
     {
-        RequireId(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (name.Trim() != name || name.Length > 100 || name.Any(char.IsControl))
             throw new ArgumentException("Use a project name of 1–100 characters without control or surrounding whitespace.");
+    }
+
+    public Project Create(Guid id, string name) => Create(id, name, null, default);
+
+    internal Project Create(Guid id, string name, Dataset? dataset, CancellationToken token)
+    {
+        RequireId(id);
+        ValidateName(name);
         lock (_writer)
         {
             string folder = ProjectDirectory(id);
             if (File.Exists(Path.Combine(folder, "project.json")))
             {
                 var existing = Open(id);
-                if (existing.Name == name) return existing;
+                if (existing.Name == name && (dataset is null || existing.Datasets.Any(item =>
+                    item.Id == dataset.Id && item.Input == dataset.Input && item.Sources.SequenceEqual(dataset.Sources))))
+                    return existing;
                 throw new DomainException("id_conflict", "The project identifier already refers to a different project.");
             }
             if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any())
                 throw new DomainException("id_conflict", "The project directory is not empty.");
-            EnsureDirectory(folder);
-            var project = new Project(1, id, name, DateTimeOffset.UtcNow, 1, []);
-            StudioJson.Save(Path.Combine(folder, "project.json"), project, replace: false);
-            return project;
+            var project = new ProjectState(1, id, name, DateTimeOffset.UtcNow, 1, dataset is null ? [] : [dataset]);
+            PublishNew(project, token);
+            if (dataset is null) _newProjects.Add(id);
+            return project.View();
         }
     }
 
@@ -73,12 +82,7 @@ public sealed class Workspace : IDisposable
     {
         lock (_writer)
         {
-            var project = StudioJson.Read<Project>(Path.Combine(ProjectDirectory(id), "project.json"));
-            if (project.Schema != 1 || project.Id != id || project.Revision < 1 ||
-                project.Datasets.Any(d => d is null || d.Id == Guid.Empty || d.Sources.Length == 0) ||
-                project.Datasets.Select(d => d.Id).Distinct().Count() != project.Datasets.Length)
-                throw new InvalidDataException("Unexpected project schema or identity.");
-            return project;
+            return ReadActive(id).View();
         }
     }
 
@@ -91,8 +95,12 @@ public sealed class Workspace : IDisposable
             if (!Guid.TryParseExact(Path.GetFileName(dir), "N", out var id) || id == Guid.Empty) continue;
             try
             {
-                var p = Open(id);
-                summaries.Add(new(id, p.Name, p.CreatedUtc, p.Revision, p.Datasets.Length));
+                lock (_writer)
+                {
+                    var p = ReadState(id);
+                    if (p.RemovedUtc is null && !p.CancelledImport)
+                        summaries.Add(new(id, p.Name, p.CreatedUtc, p.Revision, p.Datasets.Length));
+                }
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
             {
@@ -106,23 +114,23 @@ public sealed class Workspace : IDisposable
         Open(projectId).Datasets.SingleOrDefault(d => d.Id == datasetId)
         ?? throw new DomainException("not_found", "No such dataset in this project.");
 
-    public Project Register(Guid projectId, long expectedRevision, Dataset item)
+    public Project Register(Guid projectId, long expectedRevision, Dataset item, CancellationToken token = default)
     {
         RequireId(item.Id);
         lock (_writer)
         {
-            var project = Open(projectId);
+            var project = ReadActive(projectId);
+            if (project.Detached?.Any(d => d.Id == item.Id) == true)
+                throw new DomainException("id_conflict", "Restore the removed dataset or supply a new identifier.");
             var existing = project.Datasets.SingleOrDefault(d => d.Id == item.Id);
             if (existing is not null)
             {
-                if (existing.Input == item.Input && existing.Sources.SequenceEqual(item.Sources)) return project;
+                if (existing.Input == item.Input && existing.Sources.SequenceEqual(item.Sources)) return project.View();
                 throw new DomainException("id_conflict", "Choose a new identifier for a different dataset or source version.");
             }
             if (project.Revision != expectedRevision)
                 throw new DomainException("revision_conflict", "Reopen the project before applying this change.", true);
-            var updated = project with { Revision = checked(project.Revision + 1), Datasets = [.. project.Datasets, item] };
-            StudioJson.Save(Path.Combine(ProjectDirectory(projectId), "project.json"), updated);
-            return updated;
+            return Update(project with { Datasets = [.. project.Datasets, item], CancelledImport = false }, token);
         }
     }
 
