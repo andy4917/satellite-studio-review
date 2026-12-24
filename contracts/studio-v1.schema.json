@@ -2370,6 +2370,95 @@
           ],
           "format": "uuid",
           "default": null
+        },
+        "period": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            },
+            "end": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            },
+            "exclude": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "format": "date"
+              },
+              "default": null
+            }
+          },
+          "additionalProperties": false,
+          "default": null
+        },
+        "incidence": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "dataset": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "sourceVersion": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false,
+          "default": null
+        },
+        "sourceJobId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid",
+          "default": null
+        },
+        "planId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -2459,6 +2548,470 @@
       "required": [
         "window",
         "labels"
+      ],
+      "additionalProperties": false
+    },
+    "CatalogAreaExport": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "area": {
+          "type": "object",
+          "properties": {
+            "areaId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "revision": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "areaId",
+            "revision"
+          ],
+          "additionalProperties": false
+        },
+        "products": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "projectId",
+        "jobId",
+        "area",
+        "products"
+      ],
+      "additionalProperties": false
+    },
+    "Empty": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "CatalogAreaList": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "areaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "query": {
+            "type": "object",
+            "properties": {
+              "product": {
+                "enum": [
+                  "sentinel1Slc",
+                  "sentinel1Burst",
+                  "nisarGunw",
+                  "nisarSme2"
+                ]
+              },
+              "area": {
+                "type": "string"
+              },
+              "start": {
+                "type": "string",
+                "format": "date"
+              },
+              "end": {
+                "type": "string",
+                "format": "date"
+              },
+              "limit": {
+                "type": "integer",
+                "default": 500
+              },
+              "relativeOrbit": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "default": null
+              },
+              "direction": {
+                "enum": [
+                  "ascending",
+                  "descending",
+                  null
+                ],
+                "default": null
+              },
+              "polarization": {
+                "enum": [
+                  "vv",
+                  "vh",
+                  "hh",
+                  "hv",
+                  "vV_VH",
+                  "hH_HV",
+                  null
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "product",
+              "area",
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          },
+          "rectangle": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "west": {
+                "type": "number"
+              },
+              "south": {
+                "type": "number"
+              },
+              "east": {
+                "type": "number"
+              },
+              "north": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "west",
+              "south",
+              "east",
+              "north"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "areaId",
+          "revision",
+          "name",
+          "query",
+          "rectangle"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "CatalogAreaKey": {
+      "type": "object",
+      "properties": {
+        "areaId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "areaId",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "CatalogArea": {
+      "type": "object",
+      "properties": {
+        "areaId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "query": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "enum": [
+                "sentinel1Slc",
+                "sentinel1Burst",
+                "nisarGunw",
+                "nisarSme2"
+              ]
+            },
+            "area": {
+              "type": "string"
+            },
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "limit": {
+              "type": "integer",
+              "default": 500
+            },
+            "relativeOrbit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "default": null
+            },
+            "direction": {
+              "enum": [
+                "ascending",
+                "descending",
+                null
+              ],
+              "default": null
+            },
+            "polarization": {
+              "enum": [
+                "vv",
+                "vh",
+                "hh",
+                "hv",
+                "vV_VH",
+                "hH_HV",
+                null
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "product",
+            "area",
+            "start",
+            "end"
+          ],
+          "additionalProperties": false
+        },
+        "rectangle": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "west": {
+              "type": "number"
+            },
+            "south": {
+              "type": "number"
+            },
+            "east": {
+              "type": "number"
+            },
+            "north": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "west",
+            "south",
+            "east",
+            "north"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "areaId",
+        "revision",
+        "name",
+        "query",
+        "rectangle"
+      ],
+      "additionalProperties": false
+    },
+    "SaveCatalogArea": {
+      "type": "object",
+      "properties": {
+        "areaId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "query": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "enum": [
+                "sentinel1Slc",
+                "sentinel1Burst",
+                "nisarGunw",
+                "nisarSme2"
+              ]
+            },
+            "area": {
+              "type": "string"
+            },
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "limit": {
+              "type": "integer",
+              "default": 500
+            },
+            "relativeOrbit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "default": null
+            },
+            "direction": {
+              "enum": [
+                "ascending",
+                "descending",
+                null
+              ],
+              "default": null
+            },
+            "polarization": {
+              "enum": [
+                "vv",
+                "vh",
+                "hh",
+                "hv",
+                "vV_VH",
+                "hH_HV",
+                null
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "product",
+            "area",
+            "start",
+            "end"
+          ],
+          "additionalProperties": false
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "default": 0
+        }
+      },
+      "required": [
+        "areaId",
+        "name",
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "CatalogDownload": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "accountId": {
+          "type": "string"
+        },
+        "query": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "enum": [
+                "sentinel1Slc",
+                "sentinel1Burst",
+                "nisarGunw",
+                "nisarSme2"
+              ]
+            },
+            "area": {
+              "type": "string"
+            },
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "limit": {
+              "type": "integer",
+              "default": 500
+            },
+            "relativeOrbit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "default": null
+            },
+            "direction": {
+              "enum": [
+                "ascending",
+                "descending",
+                null
+              ],
+              "default": null
+            },
+            "polarization": {
+              "enum": [
+                "vv",
+                "vh",
+                "hh",
+                "hv",
+                "vV_VH",
+                "hH_HV",
+                null
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "product",
+            "area",
+            "start",
+            "end"
+          ],
+          "additionalProperties": false
+        },
+        "sceneId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "jobId",
+        "accountId",
+        "query",
+        "sceneId"
       ],
       "additionalProperties": false
     },
@@ -2760,6 +3313,634 @@
         "isolated",
         "excluded",
         "rejected"
+      ],
+      "additionalProperties": false
+    },
+    "SbasRequest": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "enum": [
+                "sentinel1Slc",
+                "sentinel1Burst",
+                "nisarGunw",
+                "nisarSme2"
+              ]
+            },
+            "area": {
+              "type": "string"
+            },
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "limit": {
+              "type": "integer",
+              "default": 500
+            },
+            "relativeOrbit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "default": null
+            },
+            "direction": {
+              "enum": [
+                "ascending",
+                "descending",
+                null
+              ],
+              "default": null
+            },
+            "polarization": {
+              "enum": [
+                "vv",
+                "vh",
+                "hh",
+                "hv",
+                "vV_VH",
+                "hH_HV",
+                null
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "product",
+            "area",
+            "start",
+            "end"
+          ],
+          "additionalProperties": false
+        },
+        "reference": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "sceneName": {
+              "type": "string"
+            },
+            "product": {
+              "enum": [
+                "sentinel1Slc",
+                "sentinel1Burst",
+                "nisarGunw",
+                "nisarSme2"
+              ]
+            },
+            "acquired": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "relativeOrbit": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "direction": {
+              "enum": [
+                "ascending",
+                "descending",
+                null
+              ]
+            },
+            "polarization": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "beamMode": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "footprintWkt": {
+              "type": "string"
+            },
+            "frame": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "default": null
+            },
+            "fullBurstId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "temporalBaselineDays": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "default": null
+            },
+            "perpendicularBaselineMetres": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "default": null
+            },
+            "baselineReference": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "sizeBytes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "default": null
+            },
+            "platform": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "fileName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "collectionName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "id",
+            "sceneName",
+            "product",
+            "acquired",
+            "relativeOrbit",
+            "direction",
+            "polarization",
+            "beamMode",
+            "footprintWkt"
+          ],
+          "additionalProperties": false
+        },
+        "criteria": {
+          "type": "object",
+          "properties": {
+            "channel": {
+              "enum": [
+                "vv",
+                "vh",
+                "hh",
+                "hv",
+                "vV_VH",
+                "hH_HV"
+              ]
+            },
+            "maxDays": {
+              "type": "number"
+            },
+            "maxMetres": {
+              "type": "number"
+            },
+            "requireOverlap": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "channel",
+            "maxDays",
+            "maxMetres"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "query",
+        "reference",
+        "criteria"
+      ],
+      "additionalProperties": false
+    },
+    "SbasResult": {
+      "type": "object",
+      "properties": {
+        "stackId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "query": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "enum": [
+                "sentinel1Slc",
+                "sentinel1Burst",
+                "nisarGunw",
+                "nisarSme2"
+              ]
+            },
+            "area": {
+              "type": "string"
+            },
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "limit": {
+              "type": "integer",
+              "default": 500
+            },
+            "relativeOrbit": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "default": null
+            },
+            "direction": {
+              "enum": [
+                "ascending",
+                "descending",
+                null
+              ],
+              "default": null
+            },
+            "polarization": {
+              "enum": [
+                "vv",
+                "vh",
+                "hh",
+                "hv",
+                "vV_VH",
+                "hH_HV",
+                null
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "product",
+            "area",
+            "start",
+            "end"
+          ],
+          "additionalProperties": false
+        },
+        "referenceId": {
+          "type": "string"
+        },
+        "criteria": {
+          "type": "object",
+          "properties": {
+            "channel": {
+              "enum": [
+                "vv",
+                "vh",
+                "hh",
+                "hv",
+                "vV_VH",
+                "hH_HV"
+              ]
+            },
+            "maxDays": {
+              "type": "number"
+            },
+            "maxMetres": {
+              "type": "number"
+            },
+            "requireOverlap": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "required": [
+            "channel",
+            "maxDays",
+            "maxMetres"
+          ],
+          "additionalProperties": false
+        },
+        "stack": {
+          "type": "object",
+          "properties": {
+            "scenes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "sceneName": {
+                    "type": "string"
+                  },
+                  "product": {
+                    "enum": [
+                      "sentinel1Slc",
+                      "sentinel1Burst",
+                      "nisarGunw",
+                      "nisarSme2"
+                    ]
+                  },
+                  "acquired": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "relativeOrbit": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "direction": {
+                    "enum": [
+                      "ascending",
+                      "descending",
+                      null
+                    ]
+                  },
+                  "polarization": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "beamMode": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "footprintWkt": {
+                    "type": "string"
+                  },
+                  "frame": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "fullBurstId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "temporalBaselineDays": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "perpendicularBaselineMetres": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "baselineReference": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "sizeBytes": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "platform": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "fileName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "default": null
+                  },
+                  "collectionName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "default": null
+                  }
+                },
+                "required": [
+                  "id",
+                  "sceneName",
+                  "product",
+                  "acquired",
+                  "relativeOrbit",
+                  "direction",
+                  "polarization",
+                  "beamMode",
+                  "footprintWkt"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "excluded": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "enum": [
+                      "duplicate",
+                      "outsideDates",
+                      "outsideArea",
+                      "differentTrack",
+                      "differentDirection",
+                      "differentBeamMode",
+                      "differentBurst",
+                      "polarizationMismatch",
+                      "missingBaseline",
+                      "unsupportedProduct"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "limited": {
+              "type": "boolean"
+            },
+            "providerCount": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "scenes",
+            "excluded",
+            "limited",
+            "providerCount"
+          ],
+          "additionalProperties": false
+        },
+        "network": {
+          "type": "object",
+          "properties": {
+            "pairs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "referenceId": {
+                    "type": "string"
+                  },
+                  "secondaryId": {
+                    "type": "string"
+                  },
+                  "days": {
+                    "type": "number"
+                  },
+                  "metres": {
+                    "type": "number"
+                  },
+                  "overlap": {
+                    "type": "boolean"
+                  },
+                  "channel": {
+                    "enum": [
+                      "vv",
+                      "vh",
+                      "hh",
+                      "hv",
+                      "vV_VH",
+                      "hH_HV"
+                    ]
+                  }
+                },
+                "required": [
+                  "referenceId",
+                  "secondaryId",
+                  "days",
+                  "metres",
+                  "overlap",
+                  "channel"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "components": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "isolated": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "excluded": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SbasResult/properties/stack/properties/excluded/items"
+              }
+            },
+            "rejected": {
+              "type": "object",
+              "properties": {
+                "incompatible": {
+                  "type": "integer"
+                },
+                "sameDay": {
+                  "type": "integer"
+                },
+                "temporalLimit": {
+                  "type": "integer"
+                },
+                "perpendicularLimit": {
+                  "type": "integer"
+                },
+                "noOverlap": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "incompatible",
+                "sameDay",
+                "temporalLimit",
+                "perpendicularLimit",
+                "noOverlap"
+              ],
+              "additionalProperties": false
+            },
+            "isConnected": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "pairs",
+            "components",
+            "isolated",
+            "excluded",
+            "rejected"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "stackId",
+        "query",
+        "referenceId",
+        "criteria",
+        "stack",
+        "network"
       ],
       "additionalProperties": false
     },
@@ -4732,10 +5913,6 @@
       ],
       "additionalProperties": false
     },
-    "Empty": {
-      "type": "object",
-      "additionalProperties": false
-    },
     "EngineInfo": {
       "type": "object",
       "properties": {
@@ -5139,6 +6316,649 @@
         "grid",
         "window",
         "values"
+      ],
+      "additionalProperties": false
+    },
+    "Hyp3Account": {
+      "type": "object",
+      "properties": {
+        "accountId": {
+          "type": "string"
+        },
+        "applicationStatus": {
+          "type": "string"
+        },
+        "remainingCredits": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "accountId",
+        "applicationStatus",
+        "remainingCredits"
+      ],
+      "additionalProperties": false
+    },
+    "EarthdataLogin": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "bearer",
+            "asfSession"
+          ],
+          "default": "bearer"
+        }
+      },
+      "required": [
+        "token"
+      ],
+      "additionalProperties": false
+    },
+    "Boolean": {
+      "type": "boolean"
+    },
+    "Hyp3Download": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "accountId": {
+          "type": "string"
+        },
+        "remoteJobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fileName": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "jobId",
+        "accountId",
+        "remoteJobId",
+        "fileName"
+      ],
+      "additionalProperties": false
+    },
+    "Hyp3History": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date",
+          "default": null
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "Hyp3RemoteJobList": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "remoteJobId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jobType": {
+            "type": "string"
+          },
+          "granules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "type": "string"
+          },
+          "submittedUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresUtc": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "credits": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "identity": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "fileName": {
+                  "type": "string"
+                },
+                "bytes": {
+                  "type": "integer"
+                },
+                "available": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "fileName",
+                "bytes",
+                "available"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "remoteJobId",
+          "name",
+          "jobType",
+          "granules",
+          "status",
+          "submittedUtc",
+          "expiresUtc",
+          "credits",
+          "identity",
+          "files"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Hyp3ReceiptList": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "reviewId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "attemptedUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "identities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "credits": {
+            "type": "number"
+          },
+          "state": {
+            "enum": [
+              "unknown",
+              "accepted",
+              "rejected"
+            ]
+          },
+          "remoteJobIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "reviewId",
+          "projectId",
+          "name",
+          "attemptedUtc",
+          "fingerprint",
+          "identities",
+          "credits",
+          "state",
+          "remoteJobIds"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Hyp3ReviewRequest": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "accountId": {
+          "type": "string"
+        },
+        "selections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pairs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stackId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "referenceId": {
+                      "type": "string"
+                    },
+                    "secondaryId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "stackId",
+                    "referenceId",
+                    "secondaryId"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "pairs"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "looks": {
+              "type": "string",
+              "default": "20x4"
+            },
+            "applyWaterMask": {
+              "type": "boolean",
+              "default": false
+            },
+            "includeGeometry": {
+              "type": "boolean",
+              "default": false
+            },
+            "includeLosDisplacement": {
+              "type": "boolean",
+              "default": false
+            },
+            "includeDisplacementMaps": {
+              "type": "boolean",
+              "default": false
+            },
+            "includeWrappedPhase": {
+              "type": "boolean",
+              "default": false
+            },
+            "phaseFilter": {
+              "type": "number",
+              "default": 0.6
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "projectId",
+        "accountId",
+        "selections",
+        "options"
+      ],
+      "additionalProperties": false
+    },
+    "Hyp3Review": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "accountId": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "jobs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "plan": {
+                "type": "object",
+                "properties": {
+                  "jobType": {
+                    "type": "string"
+                  },
+                  "reference": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "secondary": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "options": {
+                    "type": "object",
+                    "properties": {
+                      "looks": {
+                        "type": "string",
+                        "default": "20x4"
+                      },
+                      "applyWaterMask": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "includeGeometry": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "includeLosDisplacement": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "includeDisplacementMaps": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "includeWrappedPhase": {
+                        "type": "boolean",
+                        "default": false
+                      },
+                      "phaseFilter": {
+                        "type": "number",
+                        "default": 0.6
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "jobType",
+                  "reference",
+                  "secondary",
+                  "options"
+                ],
+                "additionalProperties": false
+              },
+              "credits": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "plan",
+              "credits"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "credits": {
+          "type": "number"
+        },
+        "remainingCredits": {
+          "type": "number"
+        },
+        "validUntil": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "fingerprint": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reviewId",
+        "projectId",
+        "accountId",
+        "name",
+        "jobs",
+        "credits",
+        "remainingCredits",
+        "validUntil",
+        "fingerprint"
+      ],
+      "additionalProperties": false
+    },
+    "Hyp3JobKey": {
+      "type": "object",
+      "properties": {
+        "remoteJobId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "remoteJobId"
+      ],
+      "additionalProperties": false
+    },
+    "Hyp3RemoteJob": {
+      "type": "object",
+      "properties": {
+        "remoteJobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "jobType": {
+          "type": "string"
+        },
+        "granules": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "type": "string"
+        },
+        "submittedUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expiresUtc": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "credits": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "identity": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "fileName": {
+                "type": "string"
+              },
+              "bytes": {
+                "type": "integer"
+              },
+              "available": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "fileName",
+              "bytes",
+              "available"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "remoteJobId",
+        "name",
+        "jobType",
+        "granules",
+        "status",
+        "submittedUtc",
+        "expiresUtc",
+        "credits",
+        "identity",
+        "files"
+      ],
+      "additionalProperties": false
+    },
+    "Hyp3Approval": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "accountId": {
+          "type": "string"
+        },
+        "jobCount": {
+          "type": "integer"
+        },
+        "credits": {
+          "type": "number"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "authorizeCredits": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "reviewId",
+        "projectId",
+        "accountId",
+        "jobCount",
+        "credits",
+        "fingerprint",
+        "authorizeCredits"
+      ],
+      "additionalProperties": false
+    },
+    "Hyp3Receipt": {
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "attemptedUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "identities": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "credits": {
+          "type": "number"
+        },
+        "state": {
+          "enum": [
+            "unknown",
+            "accepted",
+            "rejected"
+          ]
+        },
+        "remoteJobIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "required": [
+        "reviewId",
+        "projectId",
+        "name",
+        "attemptedUtc",
+        "fingerprint",
+        "identities",
+        "credits",
+        "state",
+        "remoteJobIds"
       ],
       "additionalProperties": false
     },
@@ -6879,6 +8699,276 @@
       ],
       "additionalProperties": false
     },
+    "ScalarBand": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "dataset": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "sourceVersion": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "ScalarInfo": {
+      "type": "object",
+      "properties": {
+        "grid": {
+          "type": "object",
+          "properties": {
+            "height": {
+              "type": "integer"
+            },
+            "width": {
+              "type": "integer"
+            },
+            "epsg": {
+              "type": "integer"
+            },
+            "xFirst": {
+              "type": "number"
+            },
+            "yFirst": {
+              "type": "number"
+            },
+            "xStep": {
+              "type": "number"
+            },
+            "yStep": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "height",
+            "width",
+            "epsg",
+            "xFirst",
+            "yFirst",
+            "xStep",
+            "yStep"
+          ],
+          "additionalProperties": false
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "string"
+        },
+        "dataset": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "grid",
+        "unit",
+        "version",
+        "dataset"
+      ],
+      "additionalProperties": false
+    },
+    "BandSelection": {
+      "type": "object",
+      "properties": {
+        "band": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "dataset": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "sourceVersion": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            },
+            "height": {
+              "type": "integer"
+            },
+            "width": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "row",
+            "column",
+            "height",
+            "width"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "band",
+        "window"
+      ],
+      "additionalProperties": false
+    },
+    "ScalarTile": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "object",
+          "properties": {
+            "grid": {
+              "type": "object",
+              "properties": {
+                "height": {
+                  "type": "integer"
+                },
+                "width": {
+                  "type": "integer"
+                },
+                "epsg": {
+                  "type": "integer"
+                },
+                "xFirst": {
+                  "type": "number"
+                },
+                "yFirst": {
+                  "type": "number"
+                },
+                "xStep": {
+                  "type": "number"
+                },
+                "yStep": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "height",
+                "width",
+                "epsg",
+                "xFirst",
+                "yFirst",
+                "xStep",
+                "yStep"
+              ],
+              "additionalProperties": false
+            },
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "version": {
+              "type": "string"
+            },
+            "dataset": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "grid",
+            "unit",
+            "version",
+            "dataset"
+          ],
+          "additionalProperties": false
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            },
+            "height": {
+              "type": "integer"
+            },
+            "width": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "row",
+            "column",
+            "height",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "required": [
+        "source",
+        "window",
+        "values"
+      ],
+      "additionalProperties": false
+    },
     "InspectRaster": {
       "type": "object",
       "properties": {
@@ -7988,6 +10078,198 @@
         "moran",
         "assumptions",
         "limitations"
+      ],
+      "additionalProperties": false
+    },
+    "CatalogAreaReport": {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "type": "integer"
+        },
+        "areaId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "requested": {
+          "type": "object",
+          "properties": {
+            "west": {
+              "type": "number"
+            },
+            "south": {
+              "type": "number"
+            },
+            "east": {
+              "type": "number"
+            },
+            "north": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "west",
+            "south",
+            "east",
+            "north"
+          ],
+          "additionalProperties": false
+        },
+        "projected": {
+          "type": "object",
+          "properties": {
+            "left": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "top": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "left",
+            "bottom",
+            "right",
+            "top"
+          ],
+          "additionalProperties": false
+        },
+        "common": {
+          "type": "object",
+          "properties": {
+            "left": {
+              "type": "number"
+            },
+            "bottom": {
+              "type": "number"
+            },
+            "right": {
+              "type": "number"
+            },
+            "top": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "left",
+            "bottom",
+            "right",
+            "top"
+          ],
+          "additionalProperties": false
+        },
+        "clipped": {
+          "type": "boolean"
+        },
+        "grid": {
+          "type": "object",
+          "properties": {
+            "height": {
+              "type": "integer"
+            },
+            "width": {
+              "type": "integer"
+            },
+            "epsg": {
+              "type": "integer"
+            },
+            "xFirst": {
+              "type": "number"
+            },
+            "yFirst": {
+              "type": "number"
+            },
+            "xStep": {
+              "type": "number"
+            },
+            "yStep": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "height",
+            "width",
+            "epsg",
+            "xFirst",
+            "yFirst",
+            "xStep",
+            "yStep"
+          ],
+          "additionalProperties": false
+        },
+        "actual": {
+          "type": "object",
+          "properties": {
+            "west": {
+              "type": "number"
+            },
+            "south": {
+              "type": "number"
+            },
+            "east": {
+              "type": "number"
+            },
+            "north": {
+              "type": "number"
+            },
+            "crossesAntimeridian": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "west",
+            "south",
+            "east",
+            "north"
+          ],
+          "additionalProperties": false
+        },
+        "pairs": {
+          "type": "integer"
+        },
+        "rasters": {
+          "type": "integer"
+        },
+        "omittedRadarLayers": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "components": {
+          "type": "integer"
+        },
+        "hasDem": {
+          "type": "boolean"
+        },
+        "orbitKnown": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema",
+        "areaId",
+        "revision",
+        "requested",
+        "projected",
+        "common",
+        "clipped",
+        "grid",
+        "actual",
+        "pairs",
+        "rasters",
+        "omittedRadarLayers",
+        "components",
+        "hasDem",
+        "orbitKnown"
       ],
       "additionalProperties": false
     },
@@ -11656,6 +13938,95 @@
               ],
               "format": "uuid",
               "default": null
+            },
+            "period": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "start": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date",
+                  "default": null
+                },
+                "end": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date",
+                  "default": null
+                },
+                "exclude": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "default": null
+                }
+              },
+              "additionalProperties": false,
+              "default": null
+            },
+            "incidence": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "dataset": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "sourceVersion": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "default": null
+                }
+              },
+              "required": [
+                "path"
+              ],
+              "additionalProperties": false,
+              "default": null
+            },
+            "sourceJobId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "default": null
+            },
+            "planId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
             }
           },
           "required": [
@@ -12115,6 +14486,275 @@
         "result",
         "assumptions",
         "limitations"
+      ],
+      "additionalProperties": false
+    },
+    "ExportProfile": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "sourceJobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "strip": {
+          "type": "integer"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "projectId",
+        "jobId",
+        "sourceJobId",
+        "strip",
+        "date"
+      ],
+      "additionalProperties": false
+    },
+    "ProfileQuery": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "strip": {
+          "type": "integer"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "projectId",
+        "jobId",
+        "strip",
+        "date"
+      ],
+      "additionalProperties": false
+    },
+    "ProfileObservation": {
+      "type": "object",
+      "properties": {
+        "strip": {
+          "type": "integer"
+        },
+        "referenceDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "centerline": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "cell": {
+                "type": "object",
+                "properties": {
+                  "row": {
+                    "type": "integer"
+                  },
+                  "column": {
+                    "type": "integer"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "sourceCell": {
+                "type": "object",
+                "properties": {
+                  "row": {
+                    "type": "integer"
+                  },
+                  "column": {
+                    "type": "integer"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "network": {
+                "enum": [
+                  "unknown",
+                  "connected",
+                  "missing",
+                  "disconnected",
+                  "notApplicable"
+                ]
+              },
+              "eastNetwork": {
+                "enum": [
+                  "unknown",
+                  "connected",
+                  "missing",
+                  "disconnected",
+                  "notApplicable",
+                  null
+                ]
+              },
+              "incidenceDegrees": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "baseline": {
+                "type": "object",
+                "properties": {
+                  "alongMeters": {
+                    "type": "number"
+                  },
+                  "transverseMeters": {
+                    "type": "number"
+                  },
+                  "upMeters": {
+                    "type": "number"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "cell",
+              "sourceCell",
+              "network",
+              "eastNetwork",
+              "incidenceDegrees",
+              "baseline"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "epoch": {
+          "type": "object",
+          "properties": {
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "samples": {
+              "type": "array",
+              "items": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "displacement": {
+                    "type": "object",
+                    "properties": {
+                      "alongMeters": {
+                        "type": "number"
+                      },
+                      "transverseMeters": {
+                        "type": "number"
+                      },
+                      "upMeters": {
+                        "type": "number"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "position": {
+                    "type": "object",
+                    "properties": {
+                      "alongMeters": {
+                        "type": "number"
+                      },
+                      "transverseMeters": {
+                        "type": "number"
+                      },
+                      "upMeters": {
+                        "type": "number"
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "displacement",
+                  "position"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "metrics": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "horizontalDistanceMeters": {
+                  "type": "number"
+                },
+                "heightDifferenceMeters": {
+                  "type": "number"
+                },
+                "heightChangeMeters": {
+                  "type": "number"
+                },
+                "angleDegrees": {
+                  "type": "number"
+                },
+                "angleChangeDegrees": {
+                  "type": "number"
+                },
+                "lengthMeters": {
+                  "type": "number"
+                },
+                "ratioHorizontalOverVertical": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "gradePercent": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "horizontalDistanceMeters",
+                "heightDifferenceMeters",
+                "heightChangeMeters",
+                "angleDegrees",
+                "angleChangeDegrees",
+                "lengthMeters",
+                "ratioHorizontalOverVertical",
+                "gradePercent"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "date",
+            "samples",
+            "metrics"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "strip",
+        "referenceDate",
+        "centerline",
+        "epoch"
       ],
       "additionalProperties": false
     },
@@ -15266,6 +17906,296 @@
           "pattern": "^\\S\u002B$"
         },
         "method": {
+          "const": "catalog.areaExport"
+        },
+        "params": {
+          "$ref": "#/$defs/CatalogAreaExport"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "catalog.areaExport"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/JobRecord"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "catalog.areaList"
+        },
+        "params": {
+          "$ref": "#/$defs/Empty"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "catalog.areaList"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/CatalogAreaList"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "catalog.areaRemove"
+        },
+        "params": {
+          "$ref": "#/$defs/CatalogAreaKey"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "catalog.areaRemove"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/CatalogArea"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "catalog.areaSave"
+        },
+        "params": {
+          "$ref": "#/$defs/SaveCatalogArea"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "catalog.areaSave"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/CatalogArea"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "catalog.download"
+        },
+        "params": {
+          "$ref": "#/$defs/CatalogDownload"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "catalog.download"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/JobRecord"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
           "const": "catalog.plan"
         },
         "params": {
@@ -15324,6 +18254,64 @@
           "pattern": "^\\S\u002B$"
         },
         "method": {
+          "const": "catalog.sbas"
+        },
+        "params": {
+          "$ref": "#/$defs/SbasRequest"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "catalog.sbas"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/SbasResult"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
           "const": "catalog.search"
         },
         "params": {
@@ -15353,6 +18341,64 @@
         },
         "method": {
           "const": "catalog.search"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/CatalogResult"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "catalog.searchSaved"
+        },
+        "params": {
+          "$ref": "#/$defs/CatalogAreaKey"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "catalog.searchSaved"
         },
         "ok": {
           "const": true
@@ -16542,6 +19588,528 @@
           "pattern": "^\\S\u002B$"
         },
         "method": {
+          "const": "hyp3.account"
+        },
+        "params": {
+          "$ref": "#/$defs/Empty"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.account"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Hyp3Account"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.connect"
+        },
+        "params": {
+          "$ref": "#/$defs/EarthdataLogin"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.connect"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Hyp3Account"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.disconnect"
+        },
+        "params": {
+          "$ref": "#/$defs/Empty"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.disconnect"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Boolean"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.download"
+        },
+        "params": {
+          "$ref": "#/$defs/Hyp3Download"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.download"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/JobRecord"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.history"
+        },
+        "params": {
+          "$ref": "#/$defs/Hyp3History"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.history"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Hyp3RemoteJobList"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.orders"
+        },
+        "params": {
+          "$ref": "#/$defs/Empty"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.orders"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Hyp3ReceiptList"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.review"
+        },
+        "params": {
+          "$ref": "#/$defs/Hyp3ReviewRequest"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.review"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Hyp3Review"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.status"
+        },
+        "params": {
+          "$ref": "#/$defs/Hyp3JobKey"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.status"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Hyp3RemoteJob"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.submit"
+        },
+        "params": {
+          "$ref": "#/$defs/Hyp3Approval"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "hyp3.submit"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Hyp3Receipt"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
           "const": "job.dismiss"
         },
         "params": {
@@ -17586,6 +21154,122 @@
           "pattern": "^\\S\u002B$"
         },
         "method": {
+          "const": "raster.band"
+        },
+        "params": {
+          "$ref": "#/$defs/ScalarBand"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "raster.band"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/ScalarInfo"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "raster.bandWindow"
+        },
+        "params": {
+          "$ref": "#/$defs/BandSelection"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "raster.bandWindow"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/ScalarTile"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
           "const": "raster.inspect"
         },
         "params": {
@@ -17853,6 +21537,64 @@
         },
         "result": {
           "$ref": "#/$defs/AnalysisReport"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "result.area"
+        },
+        "params": {
+          "$ref": "#/$defs/JobKey"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "result.area"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/CatalogAreaReport"
         }
       }
     },
@@ -18317,6 +22059,122 @@
         },
         "result": {
           "$ref": "#/$defs/SlopeReport"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "slope.export"
+        },
+        "params": {
+          "$ref": "#/$defs/ExportProfile"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "slope.export"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/JobRecord"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "slope.frame"
+        },
+        "params": {
+          "$ref": "#/$defs/ProfileQuery"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "slope.frame"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/ProfileObservation"
         }
       }
     },

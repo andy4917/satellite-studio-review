@@ -1,5 +1,5 @@
 // scripts/contract.mjs 로 생성한다. 직접 고치지 않는다.
-export const CONTRACT_SHA256 = 'ec6f5e9c0a7efd85a48d719194c30670bb59c94e41a19798dc5abb00ff0c95e9'
+export const CONTRACT_SHA256 = 'c2396d26d25999e86d56ff7320d289eef315e55485d475fc468c22c3e7385aa1'
 
 export type BoundaryRequest = {
   projectId: string
@@ -446,6 +446,19 @@ export type SlopeRequest = {
     incidenceGridDegrees?: Array<number> | null
   } | null
   eastDatasetId?: string | null
+  period?: {
+    start?: string | null
+    end?: string | null
+    exclude?: Array<string> | null
+  } | null
+  incidence?: {
+    path: string
+    dataset?: string | null
+    sourceVersion?: string | null
+    unit?: string | null
+  } | null
+  sourceJobId?: string | null
+  planId?: string | null
 }
 
 export type SpatialWindow = {
@@ -467,6 +480,100 @@ export type BoundaryTile = {
     width: number
   }
   labels: Array<number>
+}
+
+export type CatalogAreaExport = {
+  projectId: string
+  jobId: string
+  area: {
+    areaId: string
+    revision: number
+  }
+  products: Array<string>
+}
+
+export type Empty = Record<string, never>
+
+export type CatalogAreaList = Array<{
+  areaId: string
+  revision: number
+  name: string
+  query: {
+    product: "sentinel1Slc" | "sentinel1Burst" | "nisarGunw" | "nisarSme2"
+    area: string
+    start: string
+    end: string
+    limit?: number
+    relativeOrbit?: number | null
+    direction?: "ascending" | "descending" | null
+    polarization?: "vv" | "vh" | "hh" | "hv" | "vV_VH" | "hH_HV" | null
+  }
+  rectangle: {
+    west: number
+    south: number
+    east: number
+    north: number
+  } | null
+}>
+
+export type CatalogAreaKey = {
+  areaId: string
+  revision: number
+}
+
+export type CatalogArea = {
+  areaId: string
+  revision: number
+  name: string
+  query: {
+    product: "sentinel1Slc" | "sentinel1Burst" | "nisarGunw" | "nisarSme2"
+    area: string
+    start: string
+    end: string
+    limit?: number
+    relativeOrbit?: number | null
+    direction?: "ascending" | "descending" | null
+    polarization?: "vv" | "vh" | "hh" | "hv" | "vV_VH" | "hH_HV" | null
+  }
+  rectangle: {
+    west: number
+    south: number
+    east: number
+    north: number
+  } | null
+}
+
+export type SaveCatalogArea = {
+  areaId: string
+  name: string
+  query: {
+    product: "sentinel1Slc" | "sentinel1Burst" | "nisarGunw" | "nisarSme2"
+    area: string
+    start: string
+    end: string
+    limit?: number
+    relativeOrbit?: number | null
+    direction?: "ascending" | "descending" | null
+    polarization?: "vv" | "vh" | "hh" | "hv" | "vV_VH" | "hH_HV" | null
+  }
+  expectedRevision?: number
+}
+
+export type CatalogDownload = {
+  projectId: string
+  jobId: string
+  accountId: string
+  query: {
+    product: "sentinel1Slc" | "sentinel1Burst" | "nisarGunw" | "nisarSme2"
+    area: string
+    start: string
+    end: string
+    limit?: number
+    relativeOrbit?: number | null
+    direction?: "ascending" | "descending" | null
+    polarization?: "vv" | "vh" | "hh" | "hv" | "vV_VH" | "hH_HV" | null
+  }
+  sceneId: string
 }
 
 export type PlanInput = {
@@ -521,6 +628,118 @@ export type PairPlan = {
     noOverlap: number
   }
   isConnected?: boolean
+}
+
+export type SbasRequest = {
+  query: {
+    product: "sentinel1Slc" | "sentinel1Burst" | "nisarGunw" | "nisarSme2"
+    area: string
+    start: string
+    end: string
+    limit?: number
+    relativeOrbit?: number | null
+    direction?: "ascending" | "descending" | null
+    polarization?: "vv" | "vh" | "hh" | "hv" | "vV_VH" | "hH_HV" | null
+  }
+  reference: {
+    id: string
+    sceneName: string
+    product: "sentinel1Slc" | "sentinel1Burst" | "nisarGunw" | "nisarSme2"
+    acquired: string
+    relativeOrbit: number | null
+    direction: "ascending" | "descending" | null
+    polarization: string | null
+    beamMode: string | null
+    footprintWkt: string
+    frame?: number | null
+    fullBurstId?: string | null
+    temporalBaselineDays?: number | null
+    perpendicularBaselineMetres?: number | null
+    baselineReference?: string | null
+    sizeBytes?: number | null
+    platform?: string | null
+    fileName?: string | null
+    collectionName?: string | null
+  }
+  criteria: {
+    channel: "vv" | "vh" | "hh" | "hv" | "vV_VH" | "hH_HV"
+    maxDays: number
+    maxMetres: number
+    requireOverlap?: boolean
+  }
+}
+
+export type SbasResult = {
+  stackId: string
+  query: {
+    product: "sentinel1Slc" | "sentinel1Burst" | "nisarGunw" | "nisarSme2"
+    area: string
+    start: string
+    end: string
+    limit?: number
+    relativeOrbit?: number | null
+    direction?: "ascending" | "descending" | null
+    polarization?: "vv" | "vh" | "hh" | "hv" | "vV_VH" | "hH_HV" | null
+  }
+  referenceId: string
+  criteria: {
+    channel: "vv" | "vh" | "hh" | "hv" | "vV_VH" | "hH_HV"
+    maxDays: number
+    maxMetres: number
+    requireOverlap?: boolean
+  }
+  stack: {
+    scenes: Array<{
+      id: string
+      sceneName: string
+      product: "sentinel1Slc" | "sentinel1Burst" | "nisarGunw" | "nisarSme2"
+      acquired: string
+      relativeOrbit: number | null
+      direction: "ascending" | "descending" | null
+      polarization: string | null
+      beamMode: string | null
+      footprintWkt: string
+      frame?: number | null
+      fullBurstId?: string | null
+      temporalBaselineDays?: number | null
+      perpendicularBaselineMetres?: number | null
+      baselineReference?: string | null
+      sizeBytes?: number | null
+      platform?: string | null
+      fileName?: string | null
+      collectionName?: string | null
+    }>
+    excluded: Array<{
+      id: string
+      reason: "duplicate" | "outsideDates" | "outsideArea" | "differentTrack" | "differentDirection" | "differentBeamMode" | "differentBurst" | "polarizationMismatch" | "missingBaseline" | "unsupportedProduct"
+    }>
+    limited: boolean
+    providerCount: number
+  }
+  network: {
+    pairs: Array<{
+      referenceId: string
+      secondaryId: string
+      days: number
+      metres: number
+      overlap: boolean
+      channel: "vv" | "vh" | "hh" | "hv" | "vV_VH" | "hH_HV"
+    }>
+    components: Array<Array<string>>
+    isolated: Array<string>
+    excluded: Array<{
+      id: string
+      reason: "duplicate" | "outsideDates" | "outsideArea" | "differentTrack" | "differentDirection" | "differentBeamMode" | "differentBurst" | "polarizationMismatch" | "missingBaseline" | "unsupportedProduct"
+    }>
+    rejected: {
+      incompatible: number
+      sameDay: number
+      temporalLimit: number
+      perpendicularLimit: number
+      noOverlap: number
+    }
+    isConnected?: boolean
+  }
 }
 
 export type CatalogQuery = {
@@ -933,8 +1152,6 @@ export type NisarInspection = {
   fingerprint: string
 }
 
-export type Empty = Record<string, never>
-
 export type EngineInfo = {
   pythonVersion: string
   mintPyVersion: string
@@ -1032,6 +1249,153 @@ export type GeoRasterTile = {
     width: number
   }
   values: Array<number | null>
+}
+
+export type Hyp3Account = {
+  accountId: string
+  applicationStatus: string
+  remainingCredits: number
+}
+
+export type EarthdataLogin = {
+  token: string
+  method?: "bearer" | "asfSession"
+}
+
+export type Boolean = boolean
+
+export type Hyp3Download = {
+  projectId: string
+  jobId: string
+  accountId: string
+  remoteJobId: string
+  fileName: string
+}
+
+export type Hyp3History = {
+  from?: string | null
+  name?: string | null
+}
+
+export type Hyp3RemoteJobList = Array<{
+  remoteJobId: string
+  name: string | null
+  jobType: string
+  granules: Array<string>
+  status: string
+  submittedUtc: string
+  expiresUtc: string | null
+  credits: number | null
+  identity: string
+  files: Array<{
+    fileName: string
+    bytes: number
+    available: boolean
+  }>
+}>
+
+export type Hyp3ReceiptList = Array<{
+  reviewId: string
+  projectId: string
+  name: string
+  attemptedUtc: string
+  fingerprint: string
+  identities: Array<string>
+  credits: number
+  state: "unknown" | "accepted" | "rejected"
+  remoteJobIds: Array<string>
+}>
+
+export type Hyp3ReviewRequest = {
+  projectId: string
+  accountId: string
+  selections: Array<{
+    pairs: Array<{
+      stackId: string
+      referenceId: string
+      secondaryId: string
+    }>
+  }>
+  options: {
+    looks?: string
+    applyWaterMask?: boolean
+    includeGeometry?: boolean
+    includeLosDisplacement?: boolean
+    includeDisplacementMaps?: boolean
+    includeWrappedPhase?: boolean
+    phaseFilter?: number
+  }
+}
+
+export type Hyp3Review = {
+  reviewId: string
+  projectId: string
+  accountId: string
+  name: string
+  jobs: Array<{
+    plan: {
+      jobType: string
+      reference: Array<string>
+      secondary: Array<string>
+      options: {
+        looks?: string
+        applyWaterMask?: boolean
+        includeGeometry?: boolean
+        includeLosDisplacement?: boolean
+        includeDisplacementMaps?: boolean
+        includeWrappedPhase?: boolean
+        phaseFilter?: number
+      }
+    }
+    credits: number
+  }>
+  credits: number
+  remainingCredits: number
+  validUntil: string
+  fingerprint: string
+}
+
+export type Hyp3JobKey = {
+  remoteJobId: string
+}
+
+export type Hyp3RemoteJob = {
+  remoteJobId: string
+  name: string | null
+  jobType: string
+  granules: Array<string>
+  status: string
+  submittedUtc: string
+  expiresUtc: string | null
+  credits: number | null
+  identity: string
+  files: Array<{
+    fileName: string
+    bytes: number
+    available: boolean
+  }>
+}
+
+export type Hyp3Approval = {
+  reviewId: string
+  projectId: string
+  accountId: string
+  jobCount: number
+  credits: number
+  fingerprint: string
+  authorizeCredits: boolean
+}
+
+export type Hyp3Receipt = {
+  reviewId: string
+  projectId: string
+  name: string
+  attemptedUtc: string
+  fingerprint: string
+  identities: Array<string>
+  credits: number
+  state: "unknown" | "accepted" | "rejected"
+  remoteJobIds: Array<string>
 }
 
 export type JobKey = {
@@ -1403,6 +1767,67 @@ export type RankTile = {
   counts: Array<number>
 }
 
+export type ScalarBand = {
+  path: string
+  dataset?: string | null
+  sourceVersion?: string | null
+  unit?: string | null
+}
+
+export type ScalarInfo = {
+  grid: {
+    height: number
+    width: number
+    epsg: number
+    xFirst: number
+    yFirst: number
+    xStep: number
+    yStep: number
+  }
+  unit: string | null
+  version: string
+  dataset: string | null
+}
+
+export type BandSelection = {
+  band: {
+    path: string
+    dataset?: string | null
+    sourceVersion?: string | null
+    unit?: string | null
+  }
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+}
+
+export type ScalarTile = {
+  source: {
+    grid: {
+      height: number
+      width: number
+      epsg: number
+      xFirst: number
+      yFirst: number
+      xStep: number
+      yStep: number
+    }
+    unit: string | null
+    version: string
+    dataset: string | null
+  }
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  values: Array<number | null>
+}
+
 export type InspectRaster = {
   path: string
   dataset?: string
@@ -1621,6 +2046,53 @@ export type AnalysisReport = {
   assumptions: Array<string>
   limitations: Array<string>
   conditionNumber?: number | null
+}
+
+export type CatalogAreaReport = {
+  schema: number
+  areaId: string
+  revision: number
+  requested: {
+    west: number
+    south: number
+    east: number
+    north: number
+  }
+  projected: {
+    left: number
+    bottom: number
+    right: number
+    top: number
+  }
+  common: {
+    left: number
+    bottom: number
+    right: number
+    top: number
+  }
+  clipped: boolean
+  grid: {
+    height: number
+    width: number
+    epsg: number
+    xFirst: number
+    yFirst: number
+    xStep: number
+    yStep: number
+  }
+  actual: {
+    west: number
+    south: number
+    east: number
+    north: number
+    crossesAntimeridian?: boolean
+  }
+  pairs: number
+  rasters: number
+  omittedRadarLayers: Array<string>
+  components: number
+  hasDem: boolean
+  orbitKnown: boolean
 }
 
 export type BoundaryReport = {
@@ -2341,6 +2813,19 @@ export type SlopeReport = {
       incidenceGridDegrees?: Array<number> | null
     } | null
     eastDatasetId?: string | null
+    period?: {
+      start?: string | null
+      end?: string | null
+      exclude?: Array<string> | null
+    } | null
+    incidence?: {
+      path: string
+      dataset?: string | null
+      sourceVersion?: string | null
+      unit?: string | null
+    } | null
+    sourceJobId?: string | null
+    planId?: string | null
   }
   result: {
     grid: {
@@ -2436,6 +2921,69 @@ export type SlopeReport = {
   }
   assumptions: Array<string>
   limitations: Array<string>
+}
+
+export type ExportProfile = {
+  projectId: string
+  jobId: string
+  sourceJobId: string
+  strip: number
+  date: string
+}
+
+export type ProfileQuery = {
+  projectId: string
+  jobId: string
+  strip: number
+  date: string
+}
+
+export type ProfileObservation = {
+  strip: number
+  referenceDate: string
+  centerline: Array<{
+    cell: {
+      row?: number
+      column?: number
+    }
+    sourceCell: {
+      row?: number
+      column?: number
+    }
+    network: "unknown" | "connected" | "missing" | "disconnected" | "notApplicable"
+    eastNetwork: "unknown" | "connected" | "missing" | "disconnected" | "notApplicable" | null
+    incidenceDegrees: number | null
+    baseline: {
+      alongMeters?: number
+      transverseMeters?: number
+      upMeters?: number
+    }
+  }>
+  epoch: {
+    date: string
+    samples: Array<{
+      displacement: {
+        alongMeters?: number
+        transverseMeters?: number
+        upMeters?: number
+      }
+      position: {
+        alongMeters?: number
+        transverseMeters?: number
+        upMeters?: number
+      }
+    } | null>
+    metrics: {
+      horizontalDistanceMeters: number
+      heightDifferenceMeters: number
+      heightChangeMeters: number
+      angleDegrees: number
+      angleChangeDegrees: number
+      lengthMeters: number
+      ratioHorizontalOverVertical: number | null
+      gradePercent: number | null
+    } | null
+  }
 }
 
 export type ComparisonBasis = {
@@ -2934,8 +3482,15 @@ export interface Methods {
   'analysis.regions': { params: RegionRequest; result: JobRecord }
   'analysis.slope': { params: SlopeRequest; result: JobRecord }
   'boundary.window': { params: SpatialWindow; result: BoundaryTile }
+  'catalog.areaExport': { params: CatalogAreaExport; result: JobRecord }
+  'catalog.areaList': { params: Empty; result: CatalogAreaList }
+  'catalog.areaRemove': { params: CatalogAreaKey; result: CatalogArea }
+  'catalog.areaSave': { params: SaveCatalogArea; result: CatalogArea }
+  'catalog.download': { params: CatalogDownload; result: JobRecord }
   'catalog.plan': { params: PlanInput; result: PairPlan }
+  'catalog.sbas': { params: SbasRequest; result: SbasResult }
   'catalog.search': { params: CatalogQuery; result: CatalogResult }
+  'catalog.searchSaved': { params: CatalogAreaKey; result: CatalogResult }
   'catalog.stack': { params: StackInput; result: CatalogResult }
   'dataset.attach': { params: AttachDataset; result: Project }
   'dataset.bounds': { params: DatasetKey; result: GeoBounds }
@@ -2956,6 +3511,15 @@ export interface Methods {
   'engine.sme2.run': { params: Sme2Run; result: JobRecord }
   'geotiff.inspect': { params: FileInput; result: GeoRasterInfo }
   'geotiff.window': { params: RasterRead; result: GeoRasterTile }
+  'hyp3.account': { params: Empty; result: Hyp3Account }
+  'hyp3.connect': { params: EarthdataLogin; result: Hyp3Account }
+  'hyp3.disconnect': { params: Empty; result: Boolean }
+  'hyp3.download': { params: Hyp3Download; result: JobRecord }
+  'hyp3.history': { params: Hyp3History; result: Hyp3RemoteJobList }
+  'hyp3.orders': { params: Empty; result: Hyp3ReceiptList }
+  'hyp3.review': { params: Hyp3ReviewRequest; result: Hyp3Review }
+  'hyp3.status': { params: Hyp3JobKey; result: Hyp3RemoteJob }
+  'hyp3.submit': { params: Hyp3Approval; result: Hyp3Receipt }
   'job.dismiss': { params: JobKey; result: JobRecord }
   'job.list': { params: ProjectKey; result: JobIndex }
   'job.results': { params: JobKey; result: Results }
@@ -2974,11 +3538,14 @@ export interface Methods {
   'project.rename': { params: RenameProject; result: Project }
   'project.restore': { params: ProjectChange; result: Project }
   'ranks.window': { params: RankWindow; result: RankTile }
+  'raster.band': { params: ScalarBand; result: ScalarInfo }
+  'raster.bandWindow': { params: BandSelection; result: ScalarTile }
   'raster.inspect': { params: InspectRaster; result: RasterInfo }
   'raster.velocity': { params: VelocityInput; result: VelocityReport }
   'raster.velocityWindows': { params: VelocityWindowsRequest; result: VelocityTileList }
   'request.cancel': { params: CancelRequest; result: Cancellation }
   'result.analysis': { params: JobKey; result: AnalysisReport }
+  'result.area': { params: JobKey; result: CatalogAreaReport }
   'result.boundaries': { params: JobKey; result: BoundaryReport }
   'result.comparison': { params: JobKey; result: FieldReport }
   'result.engine': { params: JobKey; result: EngineReport }
@@ -2987,6 +3554,8 @@ export interface Methods {
   'result.ranks': { params: JobKey; result: RankReport }
   'result.regions': { params: JobKey; result: RegionReport }
   'result.slope': { params: JobKey; result: SlopeReport }
+  'slope.export': { params: ExportProfile; result: JobRecord }
+  'slope.frame': { params: ProfileQuery; result: ProfileObservation }
   'study.basis': { params: JobKey; result: ComparisonBasis }
   'study.compare': { params: StudyComparison; result: JobRecord }
   'study.export': { params: StudyExport; result: JobRecord }
@@ -3015,8 +3584,15 @@ export const METHODS = [
   "analysis.regions",
   "analysis.slope",
   "boundary.window",
+  "catalog.areaExport",
+  "catalog.areaList",
+  "catalog.areaRemove",
+  "catalog.areaSave",
+  "catalog.download",
   "catalog.plan",
+  "catalog.sbas",
   "catalog.search",
+  "catalog.searchSaved",
   "catalog.stack",
   "dataset.attach",
   "dataset.bounds",
@@ -3037,6 +3613,15 @@ export const METHODS = [
   "engine.sme2.run",
   "geotiff.inspect",
   "geotiff.window",
+  "hyp3.account",
+  "hyp3.connect",
+  "hyp3.disconnect",
+  "hyp3.download",
+  "hyp3.history",
+  "hyp3.orders",
+  "hyp3.review",
+  "hyp3.status",
+  "hyp3.submit",
   "job.dismiss",
   "job.list",
   "job.results",
@@ -3055,11 +3640,14 @@ export const METHODS = [
   "project.rename",
   "project.restore",
   "ranks.window",
+  "raster.band",
+  "raster.bandWindow",
   "raster.inspect",
   "raster.velocity",
   "raster.velocityWindows",
   "request.cancel",
   "result.analysis",
+  "result.area",
   "result.boundaries",
   "result.comparison",
   "result.engine",
@@ -3068,6 +3656,8 @@ export const METHODS = [
   "result.ranks",
   "result.regions",
   "result.slope",
+  "slope.export",
+  "slope.frame",
   "study.basis",
   "study.compare",
   "study.export",

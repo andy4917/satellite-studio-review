@@ -11,6 +11,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 try
 {
     await Compare();
+    await SpatialChecks.RunAsync();
+    await AcquisitionCheck.Run();
     return 0;
 }
 catch (Exception error)
