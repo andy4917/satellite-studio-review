@@ -4,7 +4,21 @@ namespace Studio.Raster;
 
 public sealed record VelocityInfo(NativeGeometry Grid, string SourceUnit, string Component,
     string PositiveDirection, RasterReference? DeclaredReference, DateOnly? Start, DateOnly? End,
-    bool HasSourceStd, bool HasMask, double? CoherenceThreshold);
+    bool HasSourceStd, bool HasMask, double? CoherenceThreshold)
+{
+    /// <summary>An explicit caller declaration may supply a missing code but cannot replace a declared CRS.</summary>
+    public RasterGrid Georeference(int? confirmedEpsg, Func<int, string> coordinateUnit)
+    {
+        ArgumentNullException.ThrowIfNull(coordinateUnit);
+        if (Grid.Epsg.HasValue && confirmedEpsg.HasValue && confirmedEpsg != Grid.Epsg)
+            throw new ArgumentException("Use the velocity raster's declared EPSG.");
+        int code = Grid.Epsg ?? confirmedEpsg ?? throw new ArgumentException("Confirm the horizontal CRS first.");
+        if (Grid.Epsg == null && (string.IsNullOrWhiteSpace(Grid.XUnit) || string.IsNullOrWhiteSpace(Grid.YUnit)))
+            throw new InvalidDataException("A missing CRS requires declared axis units before it can be confirmed.");
+        var g = RasterMetadata.CheckedAxes(Grid with { Epsg = code }, coordinateUnit);
+        return new(g.Height, g.Width, code, g.XFirst, g.YFirst, g.XStep, g.YStep);
+    }
+}
 
 /// <summary>Inspect precomputed MintPy velocity.h5 products without inventing a time axis,
 /// a velocity uncertainty, a connectivity mask or an undeclared coordinate system.</summary>

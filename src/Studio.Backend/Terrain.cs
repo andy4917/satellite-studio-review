@@ -43,6 +43,10 @@ public static class Terrain
         Func<TerrainInfo, Func<RasterWindow, double[]>, T> consume) where T : class
     {
         string path = LocalPaths.Absolute(source.Path);
+        string filename = Path.GetFileNameWithoutExtension(path);
+        if (filename.StartsWith("ASTGTMV003_", StringComparison.OrdinalIgnoreCase) &&
+            filename.EndsWith("_num", StringComparison.OrdinalIgnoreCase))
+            throw new DomainException("aster_dem_invalid", "Select the elevation DEM instead of the source-count band.");
         if (!inspect && string.IsNullOrWhiteSpace(source.SourceVersion))
             throw new DomainException("terrain_inspection_required", "Inspect the selected elevation source first.");
         if (!Enum.IsDefined(source.Product) || !Enum.IsDefined(source.Unit) || !Enum.IsDefined(source.VerticalDatum))
@@ -55,7 +59,6 @@ public static class Terrain
             if (source.Product == TerrainProduct.AsterGdemV3)
             {
                 if (grid.Epsg != 4326 || dataset != null ||
-                    Path.GetFileName(path).EndsWith("_num.tif", StringComparison.OrdinalIgnoreCase) ||
                     datum is not (TerrainDatum.Egm96 or TerrainDatum.Unspecified) ||
                     unit is not (ElevationUnit.Metres or ElevationUnit.Auto))
                     throw new DomainException("aster_dem_invalid", "Use an ASTER GDEM V003 elevation GeoTIFF in WGS84.");

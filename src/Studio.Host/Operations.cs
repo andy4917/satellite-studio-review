@@ -219,6 +219,10 @@ internal static class Operations
             : AsterSearch.SearchAsync(p, t));
         Sync<TerrainInput, TerrainInfo>("terrain.inspect", (_, p, t) => Terrain.Inspect(p, t), reads: true);
         Sync<TerrainWindow, TerrainTile>("terrain.window", (_, p, t) => Terrain.Read(p, t), reads: true);
+        Sync<TerrainSettings, TerrainMesh>("terrain.preview", (s, p, t) => s.Studies.TerrainPreview(p, t), reads: true);
+        Async<TerrainRequest, JobRecord>("analysis.terrain", (s, p, _) => s.Studies.StartAsync(p));
+        Report<TerrainReport>("result.terrain", "terrain.json");
+        Async<TerrainLookup, TerrainPart>("terrain.part", (s, p, t) => s.Studies.TerrainPartAsync(p, t), reads: true);
         return methods;
     }
 }
