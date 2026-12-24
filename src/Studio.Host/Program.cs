@@ -26,6 +26,10 @@ internal static class Program
           inspect <프로젝트.zip> | unpack <프로젝트.zip> <SHA256>
         앱을 닫은 뒤 실행하세요. remove는 목록에서만 제거합니다.
         프로젝트 묶음에는 작업 경로와 계측값이 들어갈 수 있습니다.
+        .\engine\SatSonar.Engine.exe v11 inspect <project.json> [항목] [--source 원본] [--with-network]
+        .\engine\SatSonar.Engine.exe v11 import <project.json> <항목> <프로젝트 지문> <자료 지문> <새 이름>
+          [--source 원본] [--with-network] [--workspace 폴더]
+        --with-network는 선택한 파일 옆의 관측망 자료를 함께 읽습니다.
         .\engine\SatSonar.Engine.exe demo [새 작업 폴더]
         .\engine\SatSonar.Engine.exe inspect-velocity <속도.h5> [--point 행,열] [--mask 파일] [--coherence 파일 --threshold 값]
         .\engine\SatSonar.Engine.exe plan <자료.h5> <새 작업 폴더> <change|velocity|epoch> [설정]

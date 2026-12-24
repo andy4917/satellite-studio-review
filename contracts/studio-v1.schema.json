@@ -994,6 +994,463 @@
       ],
       "additionalProperties": false
     },
+    "SupportQuery": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "datasetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "before": {
+          "type": "object",
+          "properties": {
+            "measure": {
+              "enum": [
+                "epoch",
+                "change",
+                "velocity"
+              ]
+            },
+            "start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            },
+            "end": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            },
+            "minimumSamples": {
+              "type": "integer",
+              "default": 3
+            },
+            "exclude": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "format": "date"
+              },
+              "default": null
+            }
+          },
+          "required": [
+            "measure"
+          ],
+          "additionalProperties": false
+        },
+        "after": {
+          "type": "object",
+          "properties": {
+            "measure": {
+              "enum": [
+                "epoch",
+                "change",
+                "velocity"
+              ]
+            },
+            "start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            },
+            "end": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            },
+            "minimumSamples": {
+              "type": "integer",
+              "default": 3
+            },
+            "exclude": {
+              "$ref": "#/$defs/SupportQuery/properties/before/properties/exclude",
+              "default": null
+            }
+          },
+          "required": [
+            "measure"
+          ],
+          "additionalProperties": false
+        },
+        "relativeTo": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "point": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "row": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "row",
+                "column"
+              ],
+              "additionalProperties": false,
+              "default": null
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            }
+          },
+          "additionalProperties": false,
+          "default": null
+        },
+        "area": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            },
+            "height": {
+              "type": "integer"
+            },
+            "width": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "row",
+            "column",
+            "height",
+            "width"
+          ],
+          "additionalProperties": false,
+          "default": null
+        },
+        "filter": {
+          "enum": [
+            "changed",
+            "gained",
+            "lost",
+            "all"
+          ],
+          "default": "changed"
+        },
+        "focus": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "row",
+            "column"
+          ],
+          "additionalProperties": false,
+          "default": null
+        },
+        "limit": {
+          "type": "integer",
+          "default": 200
+        },
+        "cursor": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "queryId": {
+              "type": "string"
+            },
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "queryId",
+            "row",
+            "column"
+          ],
+          "additionalProperties": false,
+          "default": null
+        }
+      },
+      "required": [
+        "projectId",
+        "datasetId",
+        "before",
+        "after"
+      ],
+      "additionalProperties": false
+    },
+    "SupportComparison": {
+      "type": "object",
+      "properties": {
+        "queryId": {
+          "type": "string"
+        },
+        "area": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            },
+            "height": {
+              "type": "integer"
+            },
+            "width": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "row",
+            "column",
+            "height",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        "both": {
+          "type": "integer"
+        },
+        "gained": {
+          "type": "integer"
+        },
+        "lost": {
+          "type": "integer"
+        },
+        "neither": {
+          "type": "integer"
+        },
+        "transitions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "before": {
+                "enum": [
+                  "observed",
+                  "maskExcluded",
+                  "coherenceExcluded",
+                  "networkMissing",
+                  "networkDisconnected",
+                  "referenceUnavailable",
+                  "noObservation",
+                  "insufficientObservations"
+                ]
+              },
+              "after": {
+                "enum": [
+                  "observed",
+                  "maskExcluded",
+                  "coherenceExcluded",
+                  "networkMissing",
+                  "networkDisconnected",
+                  "referenceUnavailable",
+                  "noObservation",
+                  "insufficientObservations"
+                ]
+              },
+              "count": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "before",
+              "after",
+              "count"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "focus": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            },
+            "before": {
+              "enum": [
+                "observed",
+                "maskExcluded",
+                "coherenceExcluded",
+                "networkMissing",
+                "networkDisconnected",
+                "referenceUnavailable",
+                "noObservation",
+                "insufficientObservations"
+              ]
+            },
+            "after": {
+              "enum": [
+                "observed",
+                "maskExcluded",
+                "coherenceExcluded",
+                "networkMissing",
+                "networkDisconnected",
+                "referenceUnavailable",
+                "noObservation",
+                "insufficientObservations"
+              ]
+            },
+            "beforeSamples": {
+              "type": "integer"
+            },
+            "afterSamples": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "row",
+            "column",
+            "before",
+            "after",
+            "beforeSamples",
+            "afterSamples"
+          ],
+          "additionalProperties": false
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "row": {
+                "type": "integer"
+              },
+              "column": {
+                "type": "integer"
+              },
+              "before": {
+                "enum": [
+                  "observed",
+                  "maskExcluded",
+                  "coherenceExcluded",
+                  "networkMissing",
+                  "networkDisconnected",
+                  "referenceUnavailable",
+                  "noObservation",
+                  "insufficientObservations"
+                ]
+              },
+              "after": {
+                "enum": [
+                  "observed",
+                  "maskExcluded",
+                  "coherenceExcluded",
+                  "networkMissing",
+                  "networkDisconnected",
+                  "referenceUnavailable",
+                  "noObservation",
+                  "insufficientObservations"
+                ]
+              },
+              "beforeSamples": {
+                "type": "integer"
+              },
+              "afterSamples": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "row",
+              "column",
+              "before",
+              "after",
+              "beforeSamples",
+              "afterSamples"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "next": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "queryId": {
+              "type": "string"
+            },
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "queryId",
+            "row",
+            "column"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "queryId",
+        "area",
+        "both",
+        "gained",
+        "lost",
+        "neither",
+        "transitions",
+        "focus",
+        "cells",
+        "next"
+      ],
+      "additionalProperties": false
+    },
     "DecomposeRequest": {
       "type": "object",
       "properties": {
@@ -3287,6 +3744,451 @@
         "jobId",
         "datasetId",
         "calendar"
+      ],
+      "additionalProperties": false
+    },
+    "ReadingQuery": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "datasetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "point": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "row",
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "period": {
+          "type": "object",
+          "properties": {
+            "measure": {
+              "enum": [
+                "epoch",
+                "change",
+                "velocity"
+              ]
+            },
+            "start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            },
+            "end": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            },
+            "minimumSamples": {
+              "type": "integer",
+              "default": 3
+            },
+            "exclude": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "format": "date"
+              },
+              "default": null
+            }
+          },
+          "required": [
+            "measure"
+          ],
+          "additionalProperties": false
+        },
+        "relativeTo": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "point": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "row": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "row",
+                "column"
+              ],
+              "additionalProperties": false,
+              "default": null
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            }
+          },
+          "additionalProperties": false,
+          "default": null
+        }
+      },
+      "required": [
+        "projectId",
+        "datasetId",
+        "point",
+        "period"
+      ],
+      "additionalProperties": false
+    },
+    "ReadingDetails": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "datasetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "point": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "row",
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "sourcePoint": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "row",
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "epsg": {
+          "type": "integer"
+        },
+        "component": {
+          "type": "string"
+        },
+        "positiveDirection": {
+          "type": "string"
+        },
+        "isExample": {
+          "type": "boolean"
+        },
+        "originalReference": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            },
+            "row": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "column": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "orbitDirection": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "date",
+            "row",
+            "column",
+            "orbitDirection"
+          ],
+          "additionalProperties": false
+        },
+        "relativeTo": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "point": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "row": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "row",
+                "column"
+              ],
+              "additionalProperties": false,
+              "default": null
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            }
+          },
+          "additionalProperties": false
+        },
+        "period": {
+          "type": "object",
+          "properties": {
+            "measure": {
+              "enum": [
+                "epoch",
+                "change",
+                "velocity"
+              ]
+            },
+            "start": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            },
+            "end": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            },
+            "minimumSamples": {
+              "type": "integer",
+              "default": 3
+            },
+            "exclude": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "format": "date"
+              },
+              "default": null
+            }
+          },
+          "required": [
+            "measure"
+          ],
+          "additionalProperties": false
+        },
+        "network": {
+          "enum": [
+            "unknown",
+            "connected",
+            "missing",
+            "disconnected",
+            "notApplicable"
+          ]
+        },
+        "support": {
+          "enum": [
+            "observed",
+            "maskExcluded",
+            "coherenceExcluded",
+            "networkMissing",
+            "networkDisconnected",
+            "referenceUnavailable",
+            "noObservation",
+            "insufficientObservations"
+          ]
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": "string"
+        },
+        "fitRmseMm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observedCount": {
+          "type": "integer"
+        },
+        "selectedCount": {
+          "type": "integer"
+        },
+        "availableCount": {
+          "type": "integer"
+        },
+        "usedCount": {
+          "type": "integer"
+        },
+        "elapsedDays": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "daysPerYear": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "role": {
+                "enum": [
+                  "selected",
+                  "outsidePeriod",
+                  "excluded",
+                  "betweenEndpoints"
+                ]
+              },
+              "support": {
+                "enum": [
+                  "observed",
+                  "maskExcluded",
+                  "coherenceExcluded",
+                  "networkMissing",
+                  "networkDisconnected",
+                  "referenceUnavailable",
+                  "noObservation",
+                  "insufficientObservations"
+                ]
+              },
+              "millimetres": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "used": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "date",
+              "role",
+              "support",
+              "millimetres",
+              "used"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "projectId",
+        "datasetId",
+        "point",
+        "sourcePoint",
+        "x",
+        "y",
+        "epsg",
+        "component",
+        "positiveDirection",
+        "isExample",
+        "originalReference",
+        "relativeTo",
+        "period",
+        "network",
+        "support",
+        "value",
+        "unit",
+        "fitRmseMm",
+        "observedCount",
+        "selectedCount",
+        "availableCount",
+        "usedCount",
+        "elapsedDays",
+        "daysPerYear",
+        "observations"
       ],
       "additionalProperties": false
     },
@@ -6129,6 +7031,10 @@
             "dataset": {
               "type": "string",
               "default": "timeseries"
+            },
+            "readNetwork": {
+              "type": "boolean",
+              "default": true
             }
           },
           "required": [
@@ -6236,6 +7142,10 @@
                   "dataset": {
                     "type": "string",
                     "default": "timeseries"
+                  },
+                  "readNetwork": {
+                    "type": "boolean",
+                    "default": true
                   }
                 },
                 "required": [
@@ -6775,6 +7685,10 @@
               "dataset": {
                 "type": "string",
                 "default": "timeseries"
+              },
+              "readNetwork": {
+                "type": "boolean",
+                "default": true
               }
             },
             "required": [
@@ -7078,6 +7992,10 @@
             "dataset": {
               "type": "string",
               "default": "timeseries"
+            },
+            "readNetwork": {
+              "type": "boolean",
+              "default": true
             }
           },
           "required": [
@@ -9112,6 +10030,290 @@
       ],
       "additionalProperties": false
     },
+    "SampleReading": {
+      "type": "object",
+      "properties": {
+        "isExample": {
+          "type": "boolean"
+        },
+        "component": {
+          "type": "string"
+        },
+        "positiveDirection": {
+          "type": "string"
+        },
+        "point": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "row",
+            "column"
+          ],
+          "additionalProperties": false
+        },
+        "periodObservations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "role": {
+                "enum": [
+                  "selected",
+                  "outsidePeriod",
+                  "excluded",
+                  "betweenEndpoints"
+                ]
+              },
+              "support": {
+                "enum": [
+                  "observed",
+                  "maskExcluded",
+                  "coherenceExcluded",
+                  "networkMissing",
+                  "networkDisconnected",
+                  "referenceUnavailable",
+                  "noObservation",
+                  "insufficientObservations"
+                ]
+              },
+              "millimetres": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "used": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "date",
+              "role",
+              "support",
+              "millimetres",
+              "used"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "change": {
+          "type": "object",
+          "properties": {
+            "measure": {
+              "enum": [
+                "epoch",
+                "change",
+                "velocity"
+              ]
+            },
+            "value": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "usedDates": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "elapsedDays": {
+              "type": "integer"
+            },
+            "fitRmseMm": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "measure",
+            "value",
+            "unit",
+            "usedDates",
+            "elapsedDays",
+            "fitRmseMm"
+          ],
+          "additionalProperties": false
+        },
+        "velocity": {
+          "type": "object",
+          "properties": {
+            "measure": {
+              "enum": [
+                "epoch",
+                "change",
+                "velocity"
+              ]
+            },
+            "value": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "usedDates": {
+              "$ref": "#/$defs/SampleReading/properties/change/properties/usedDates"
+            },
+            "elapsedDays": {
+              "type": "integer"
+            },
+            "fitRmseMm": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "measure",
+            "value",
+            "unit",
+            "usedDates",
+            "elapsedDays",
+            "fitRmseMm"
+          ],
+          "additionalProperties": false
+        },
+        "sharedCells": {
+          "type": "integer"
+        },
+        "changeOnly": {
+          "type": "integer"
+        },
+        "velocityOnly": {
+          "type": "integer"
+        },
+        "unsupported": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "isExample",
+        "component",
+        "positiveDirection",
+        "point",
+        "periodObservations",
+        "change",
+        "velocity",
+        "sharedCells",
+        "changeOnly",
+        "velocityOnly",
+        "unsupported"
+      ],
+      "additionalProperties": false
+    },
+    "LanguageChoice": {
+      "type": "object",
+      "properties": {
+        "language": {
+          "enum": [
+            "ko",
+            "en",
+            "ja",
+            null
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false
+    },
+    "GuidePage": {
+      "type": "object",
+      "properties": {
+        "language": {
+          "enum": [
+            "ko",
+            "en",
+            "ja"
+          ]
+        },
+        "markdown": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "language",
+        "markdown"
+      ],
+      "additionalProperties": false
+    },
+    "FindTopic": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string"
+        },
+        "language": {
+          "enum": [
+            "ko",
+            "en",
+            "ja",
+            null
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "TaskMatchList": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "requirement": {
+            "enum": [
+              "local",
+              "network",
+              "account",
+              "engine",
+              "approval"
+            ]
+          },
+          "block": {
+            "enum": [
+              "offline",
+              "engineNotConfigured",
+              null
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "method",
+          "title",
+          "requirement",
+          "block"
+        ],
+        "additionalProperties": false
+      }
+    },
     "Hyp3Account": {
       "type": "object",
       "properties": {
@@ -10325,6 +11527,10 @@
         },
         "name": {
           "type": "string"
+        },
+        "preserveEmptyOnCancel": {
+          "type": "boolean",
+          "default": false
         }
       },
       "required": [
@@ -10452,6 +11658,10 @@
             "dataset": {
               "type": "string",
               "default": "timeseries"
+            },
+            "readNetwork": {
+              "type": "boolean",
+              "default": true
             }
           },
           "required": [
@@ -10465,6 +11675,530 @@
         "name",
         "datasetId",
         "input"
+      ],
+      "additionalProperties": false
+    },
+    "V11Import": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "projectVersion": {
+          "type": "string"
+        },
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "selections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "datasetId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sourceVersion": {
+                "type": "string"
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "readNetwork": {
+                "type": "boolean",
+                "default": false
+              },
+              "maskPath": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "coherencePath": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "coherenceThreshold": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "key",
+              "datasetId",
+              "sourceVersion"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "path",
+        "projectVersion",
+        "projectId",
+        "name",
+        "selections"
+      ],
+      "additionalProperties": false
+    },
+    "V11Imported": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "name": {
+              "type": "string"
+            },
+            "createdUtc": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "datasetCount": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "createdUtc",
+            "revision",
+            "datasetCount"
+          ],
+          "additionalProperties": false
+        },
+        "imported": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "datasetId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "sourceVersion": {
+                "type": "string"
+              },
+              "readNetwork": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "key",
+              "datasetId",
+              "sourceVersion",
+              "readNetwork"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "requiresRecalculation": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project",
+        "imported",
+        "requiresRecalculation"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectPackageInfo": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "bytes": {
+          "type": "integer"
+        },
+        "project": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "name": {
+              "type": "string"
+            },
+            "createdUtc": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "datasetCount": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "createdUtc",
+            "revision",
+            "datasetCount"
+          ],
+          "additionalProperties": false
+        },
+        "includeSources": {
+          "type": "boolean"
+        },
+        "jobs": {
+          "type": "integer"
+        },
+        "outputs": {
+          "type": "integer"
+        },
+        "sources": {
+          "type": "integer"
+        },
+        "omittedDownloads": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "omittedLogs": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bytes",
+        "project",
+        "includeSources",
+        "jobs",
+        "outputs",
+        "sources",
+        "omittedDownloads",
+        "omittedLogs"
+      ],
+      "additionalProperties": false
+    },
+    "V11Inspect": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "links": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "path": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "readNetwork": {
+                "type": "boolean",
+                "default": false
+              },
+              "maskPath": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "coherencePath": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "coherenceThreshold": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "default": null
+              }
+            },
+            "required": [
+              "key"
+            ],
+            "additionalProperties": false
+          },
+          "default": null
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "V11Report": {
+      "type": "object",
+      "properties": {
+        "projectVersion": {
+          "type": "string"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "module": {
+          "enum": [
+            "insar",
+            "nisar",
+            "moran",
+            "unsupported"
+          ]
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "origin": {
+                "enum": [
+                  "dataset",
+                  "result"
+                ]
+              },
+              "scope": {
+                "enum": [
+                  "project",
+                  "external",
+                  "invalid"
+                ]
+              },
+              "fileName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "run": {
+                "enum": [
+                  "none",
+                  "unlinked",
+                  "incomplete",
+                  "processCompleted"
+                ]
+              },
+              "relinked": {
+                "type": "boolean"
+              },
+              "state": {
+                "enum": [
+                  "ready",
+                  "externalSelectionRequired",
+                  "missing",
+                  "blockedPath",
+                  "unavailable",
+                  "invalidEntry",
+                  "unsupportedModule",
+                  "unsupportedFormat",
+                  "notTimeSeries",
+                  "linkedStorage",
+                  "invalidSeries",
+                  "noSamples"
+                ]
+              },
+              "series": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "sourceVersion": {
+                    "type": "string"
+                  },
+                  "grid": {
+                    "type": "object",
+                    "properties": {
+                      "height": {
+                        "type": "integer"
+                      },
+                      "width": {
+                        "type": "integer"
+                      },
+                      "epsg": {
+                        "type": "integer"
+                      },
+                      "xFirst": {
+                        "type": "number"
+                      },
+                      "yFirst": {
+                        "type": "number"
+                      },
+                      "xStep": {
+                        "type": "number"
+                      },
+                      "yStep": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "height",
+                      "width",
+                      "epsg",
+                      "xFirst",
+                      "yFirst",
+                      "xStep",
+                      "yStep"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "dateCount": {
+                    "type": "integer"
+                  },
+                  "firstDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "lastDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "component": {
+                    "type": "string"
+                  },
+                  "positiveDirection": {
+                    "type": "string"
+                  },
+                  "sourceUnit": {
+                    "type": "string"
+                  },
+                  "finiteSamples": {
+                    "type": "integer"
+                  },
+                  "readNetwork": {
+                    "type": "boolean"
+                  },
+                  "network": {
+                    "type": "object",
+                    "properties": {
+                      "unknown": {
+                        "type": "integer"
+                      },
+                      "connected": {
+                        "type": "integer"
+                      },
+                      "missing": {
+                        "type": "integer"
+                      },
+                      "disconnected": {
+                        "type": "integer"
+                      },
+                      "notApplicable": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "unknown",
+                      "connected",
+                      "missing",
+                      "disconnected",
+                      "notApplicable"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "sourceVersion",
+                  "grid",
+                  "dateCount",
+                  "firstDate",
+                  "lastDate",
+                  "component",
+                  "positiveDirection",
+                  "sourceUnit",
+                  "finiteSamples",
+                  "readNetwork",
+                  "network"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "key",
+              "origin",
+              "scope",
+              "fileName",
+              "run",
+              "relinked",
+              "state",
+              "series"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "runCount": {
+          "type": "integer"
+        },
+        "completedProcesses": {
+          "type": "integer"
+        },
+        "hasSettings": {
+          "type": "boolean"
+        },
+        "requiresRecalculation": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "projectVersion",
+        "name",
+        "module",
+        "entries",
+        "runCount",
+        "completedProcesses",
+        "hasSettings",
+        "requiresRecalculation"
       ],
       "additionalProperties": false
     },
@@ -10612,6 +12346,10 @@
                       "dataset": {
                         "type": "string",
                         "default": "timeseries"
+                      },
+                      "readNetwork": {
+                        "type": "boolean",
+                        "default": true
                       }
                     },
                     "required": [
@@ -10964,6 +12702,27 @@
       ],
       "additionalProperties": false
     },
+    "ProjectPackage": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedRevision": {
+          "type": "integer"
+        },
+        "includeSources": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "projectId",
+        "expectedRevision"
+      ],
+      "additionalProperties": false
+    },
     "RecentQuery": {
       "type": "object",
       "properties": {
@@ -11266,6 +13025,10 @@
                       "dataset": {
                         "type": "string",
                         "default": "timeseries"
+                      },
+                      "readNetwork": {
+                        "type": "boolean",
+                        "default": true
                       }
                     },
                     "required": [
@@ -11566,6 +13329,22 @@
         "projectId",
         "expectedRevision",
         "name"
+      ],
+      "additionalProperties": false
+    },
+    "UnpackProject": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
       ],
       "additionalProperties": false
     },
@@ -13524,6 +15303,10 @@
                   "dataset": {
                     "type": "string",
                     "default": "timeseries"
+                  },
+                  "readNetwork": {
+                    "type": "boolean",
+                    "default": true
                   }
                 },
                 "required": [
@@ -14154,6 +15937,10 @@
                 "dataset": {
                   "type": "string",
                   "default": "timeseries"
+                },
+                "readNetwork": {
+                  "type": "boolean",
+                  "default": true
                 }
               },
               "required": [
@@ -14427,6 +16214,10 @@
                 "dataset": {
                   "type": "string",
                   "default": "timeseries"
+                },
+                "readNetwork": {
+                  "type": "boolean",
+                  "default": true
                 }
               },
               "required": [
@@ -15150,6 +16941,10 @@
                 "dataset": {
                   "type": "string",
                   "default": "timeseries"
+                },
+                "readNetwork": {
+                  "type": "boolean",
+                  "default": true
                 }
               },
               "required": [
@@ -15802,6 +17597,10 @@
                 "dataset": {
                   "type": "string",
                   "default": "timeseries"
+                },
+                "readNetwork": {
+                  "type": "boolean",
+                  "default": true
                 }
               },
               "required": [
@@ -16384,6 +18183,10 @@
                 "dataset": {
                   "type": "string",
                   "default": "timeseries"
+                },
+                "readNetwork": {
+                  "type": "boolean",
+                  "default": true
                 }
               },
               "required": [
@@ -16790,6 +18593,669 @@
       ],
       "additionalProperties": false
     },
+    "RegionEvidenceQuery": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            },
+            "height": {
+              "type": "integer"
+            },
+            "width": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "row",
+            "column",
+            "height",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        "index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "projectId",
+        "jobId",
+        "window"
+      ],
+      "additionalProperties": false
+    },
+    "RegionEvidence": {
+      "type": "object",
+      "properties": {
+        "origin": {
+          "type": "object",
+          "properties": {
+            "jobId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "datasetId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "gridFingerprint": {
+              "type": "string"
+            },
+            "reportSha256": {
+              "type": "string"
+            },
+            "labelsSha256": {
+              "type": "string"
+            },
+            "sourceSha256": {
+              "type": "string"
+            },
+            "grid": {
+              "type": "object",
+              "properties": {
+                "height": {
+                  "type": "integer"
+                },
+                "width": {
+                  "type": "integer"
+                },
+                "epsg": {
+                  "type": "integer"
+                },
+                "xFirst": {
+                  "type": "number"
+                },
+                "yFirst": {
+                  "type": "number"
+                },
+                "xStep": {
+                  "type": "number"
+                },
+                "yStep": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "height",
+                "width",
+                "epsg",
+                "xFirst",
+                "yFirst",
+                "xStep",
+                "yStep"
+              ],
+              "additionalProperties": false
+            },
+            "sourceWindow": {
+              "type": "object",
+              "properties": {
+                "row": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                },
+                "height": {
+                  "type": "integer"
+                },
+                "width": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "row",
+                "column",
+                "height",
+                "width"
+              ],
+              "additionalProperties": false
+            },
+            "component": {
+              "type": "string"
+            },
+            "positiveDirection": {
+              "type": "string"
+            },
+            "hasMask": {
+              "type": "boolean"
+            },
+            "coherenceThreshold": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "boundaryJobId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "inlineSectors": {
+              "type": "boolean"
+            },
+            "blocks": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "integer"
+              }
+            }
+          },
+          "required": [
+            "jobId",
+            "datasetId",
+            "gridFingerprint",
+            "reportSha256",
+            "labelsSha256",
+            "sourceSha256",
+            "grid",
+            "sourceWindow",
+            "component",
+            "positiveDirection",
+            "hasMask",
+            "coherenceThreshold",
+            "boundaryJobId",
+            "inlineSectors",
+            "blocks"
+          ],
+          "additionalProperties": false
+        },
+        "source": {
+          "enum": [
+            "current",
+            "changed",
+            "unavailable"
+          ]
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "maxK": {
+              "type": "integer",
+              "default": 7
+            },
+            "period": {
+              "enum": [
+                "annual",
+                "monthly",
+                "quarterly",
+                "weekly",
+                "observed",
+                "total"
+              ],
+              "default": "annual"
+            },
+            "network": {
+              "enum": [
+                "cumulative",
+                "change",
+                "rate",
+                "ols",
+                "stored"
+              ],
+              "default": "cumulative"
+            },
+            "cut": {
+              "enum": [
+                "cumulative",
+                "change",
+                "rate",
+                "ols",
+                "stored"
+              ],
+              "default": "cumulative"
+            },
+            "adjacency": {
+              "enum": [
+                "rook",
+                "queen"
+              ],
+              "default": "rook"
+            },
+            "objective": {
+              "enum": [
+                "all",
+                "last"
+              ],
+              "default": "all"
+            },
+            "includePartial": {
+              "type": "boolean",
+              "default": true
+            },
+            "maxGapDays": {
+              "type": "integer",
+              "default": 0
+            },
+            "minimumSamples": {
+              "type": "integer",
+              "default": 3
+            },
+            "maxBytes": {
+              "type": "integer",
+              "default": 536870912
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ],
+          "additionalProperties": false
+        },
+        "conditions": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "relativeTo": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "point": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "row": {
+                      "type": "integer"
+                    },
+                    "column": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "row",
+                    "column"
+                  ],
+                  "additionalProperties": false,
+                  "default": null
+                },
+                "date": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date",
+                  "default": null
+                }
+              },
+              "additionalProperties": false,
+              "default": null
+            },
+            "exclude": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "format": "date"
+              },
+              "default": null
+            }
+          },
+          "additionalProperties": false
+        },
+        "interval": {
+          "type": "object",
+          "properties": {
+            "index": {
+              "type": "integer"
+            },
+            "count": {
+              "type": "integer"
+            },
+            "network": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ],
+              "additionalProperties": false
+            },
+            "networkUnit": {
+              "type": "string"
+            },
+            "cut": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date"
+                }
+              },
+              "required": [
+                "start",
+                "end"
+              ],
+              "additionalProperties": false
+            },
+            "cutUnit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "index",
+            "count",
+            "network",
+            "networkUnit",
+            "cut",
+            "cutUnit"
+          ],
+          "additionalProperties": false
+        },
+        "total": {
+          "type": "object",
+          "properties": {
+            "included": {
+              "type": "integer"
+            },
+            "excluded": {
+              "type": "integer"
+            },
+            "groups": {
+              "type": "integer"
+            },
+            "singletons": {
+              "type": "integer"
+            },
+            "initialComponents": {
+              "type": "integer"
+            },
+            "minimumGroupCells": {
+              "type": "integer"
+            },
+            "k": {
+              "type": "integer"
+            },
+            "sse": {
+              "type": "number"
+            },
+            "sseUnit": {
+              "type": "string"
+            },
+            "blocks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "block": {
+                    "type": "integer"
+                  },
+                  "included": {
+                    "type": "integer"
+                  },
+                  "k": {
+                    "type": "integer"
+                  },
+                  "kMin": {
+                    "type": "integer"
+                  },
+                  "kMax": {
+                    "type": "integer"
+                  },
+                  "sse": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "block",
+                  "included",
+                  "k",
+                  "kMin",
+                  "kMax",
+                  "sse"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "included",
+            "excluded",
+            "groups",
+            "singletons",
+            "initialComponents",
+            "minimumGroupCells",
+            "k",
+            "sse",
+            "sseUnit",
+            "blocks"
+          ],
+          "additionalProperties": false
+        },
+        "window": {
+          "type": "object",
+          "properties": {
+            "row": {
+              "type": "integer"
+            },
+            "column": {
+              "type": "integer"
+            },
+            "height": {
+              "type": "integer"
+            },
+            "width": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "row",
+            "column",
+            "height",
+            "width"
+          ],
+          "additionalProperties": false
+        },
+        "windowIncluded": {
+          "type": "integer"
+        },
+        "windowExcluded": {
+          "type": "integer"
+        },
+        "windowIsolated": {
+          "type": "integer"
+        },
+        "windowSingletons": {
+          "type": "integer"
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "integer"
+              },
+              "block": {
+                "type": "integer"
+              },
+              "group": {
+                "type": "integer"
+              },
+              "size": {
+                "type": "integer"
+              },
+              "sse": {
+                "type": "number"
+              },
+              "networkMean": {
+                "type": "number"
+              },
+              "cutMean": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "members": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            },
+            "required": [
+              "label",
+              "block",
+              "group",
+              "size",
+              "sse",
+              "networkMean",
+              "cutMean",
+              "members"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "row": {
+                "type": "integer"
+              },
+              "column": {
+                "type": "integer"
+              },
+              "sourceRow": {
+                "type": "integer"
+              },
+              "sourceColumn": {
+                "type": "integer"
+              },
+              "label": {
+                "type": "integer"
+              },
+              "block": {
+                "type": "integer"
+              },
+              "neighbours": {
+                "type": "integer"
+              },
+              "groupNeighbours": {
+                "type": "integer"
+              },
+              "isolated": {
+                "type": "boolean"
+              },
+              "singleton": {
+                "type": "boolean"
+              },
+              "support": {
+                "enum": [
+                  "included",
+                  "outsideScope",
+                  "wall",
+                  "maskExcluded",
+                  "coherenceExcluded",
+                  "networkMissing",
+                  "networkDisconnected",
+                  "missingFeature",
+                  "unverifiedExclusion"
+                ]
+              },
+              "network": {
+                "enum": [
+                  "unknown",
+                  "connected",
+                  "missing",
+                  "disconnected",
+                  "notApplicable",
+                  null
+                ]
+              },
+              "networkValue": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "cutValue": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "origin",
+        "source",
+        "options",
+        "conditions",
+        "interval",
+        "total",
+        "window",
+        "windowIncluded",
+        "windowExcluded",
+        "windowIsolated",
+        "windowSingletons",
+        "groups",
+        "cells"
+      ],
+      "additionalProperties": false
+    },
     "RegionReport": {
       "type": "object",
       "properties": {
@@ -16865,6 +19331,10 @@
                 "dataset": {
                   "type": "string",
                   "default": "timeseries"
+                },
+                "readNetwork": {
+                  "type": "boolean",
+                  "default": true
                 }
               },
               "required": [
@@ -17452,6 +19922,10 @@
                   "dataset": {
                     "type": "string",
                     "default": "timeseries"
+                  },
+                  "readNetwork": {
+                    "type": "boolean",
+                    "default": true
                   }
                 },
                 "required": [
@@ -18592,6 +21066,10 @@
                     "dataset": {
                       "type": "string",
                       "default": "timeseries"
+                    },
+                    "readNetwork": {
+                      "type": "boolean",
+                      "default": true
                     }
                   },
                   "required": [
@@ -19021,6 +21499,33 @@
         "display",
         "stats",
         "parts"
+      ],
+      "additionalProperties": false
+    },
+    "GuideSettings": {
+      "type": "object",
+      "properties": {
+        "language": {
+          "enum": [
+            "ko",
+            "en",
+            "ja"
+          ]
+        },
+        "available": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "ko",
+              "en",
+              "ja"
+            ]
+          }
+        }
+      },
+      "required": [
+        "language",
+        "available"
       ],
       "additionalProperties": false
     },
@@ -22819,6 +25324,10 @@
                         "dataset": {
                           "type": "string",
                           "default": "timeseries"
+                        },
+                        "readNetwork": {
+                          "type": "boolean",
+                          "default": true
                         }
                       },
                       "required": [
@@ -24115,6 +26624,64 @@
           "pattern": "^\\S\u002B$"
         },
         "method": {
+          "const": "analysis.coverageChange"
+        },
+        "params": {
+          "$ref": "#/$defs/SupportQuery"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "analysis.coverageChange"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/SupportComparison"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
           "const": "analysis.decompose"
         },
         "params": {
@@ -24614,6 +27181,64 @@
         },
         "result": {
           "$ref": "#/$defs/JobRecord"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "analysis.reading"
+        },
+        "params": {
+          "$ref": "#/$defs/ReadingQuery"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "analysis.reading"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/ReadingDetails"
         }
       }
     },
@@ -27073,6 +29698,180 @@
           "pattern": "^\\S\u002B$"
         },
         "method": {
+          "const": "help.example"
+        },
+        "params": {
+          "$ref": "#/$defs/Empty"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "help.example"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/SampleReading"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "help.guide"
+        },
+        "params": {
+          "$ref": "#/$defs/LanguageChoice"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "help.guide"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/GuidePage"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "help.search"
+        },
+        "params": {
+          "$ref": "#/$defs/FindTopic"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "help.search"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/TaskMatchList"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
           "const": "hyp3.account"
         },
         "params": {
@@ -28233,6 +31032,180 @@
           "pattern": "^\\S\u002B$"
         },
         "method": {
+          "const": "project.importV11"
+        },
+        "params": {
+          "$ref": "#/$defs/V11Import"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.importV11"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/V11Imported"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.inspectPackage"
+        },
+        "params": {
+          "$ref": "#/$defs/FileInput"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.inspectPackage"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/ProjectPackageInfo"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.inspectV11"
+        },
+        "params": {
+          "$ref": "#/$defs/V11Inspect"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.inspectV11"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/V11Report"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
           "const": "project.list"
         },
         "params": {
@@ -28326,6 +31299,64 @@
         },
         "result": {
           "$ref": "#/$defs/ProjectDetail"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.package"
+        },
+        "params": {
+          "$ref": "#/$defs/ProjectPackage"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.package"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/ProjectPackageInfo"
         }
       }
     },
@@ -28668,6 +31699,64 @@
         },
         "method": {
           "const": "project.restore"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Project"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.unpack"
+        },
+        "params": {
+          "$ref": "#/$defs/UnpackProject"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.unpack"
         },
         "ok": {
           "const": true
@@ -29799,6 +32888,64 @@
           "pattern": "^\\S\u002B$"
         },
         "method": {
+          "const": "result.regionEvidence"
+        },
+        "params": {
+          "$ref": "#/$defs/RegionEvidenceQuery"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "result.regionEvidence"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/RegionEvidence"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
           "const": "result.regions"
         },
         "params": {
@@ -29950,6 +33097,64 @@
         },
         "result": {
           "$ref": "#/$defs/TerrainReport"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "settings.language"
+        },
+        "params": {
+          "$ref": "#/$defs/LanguageChoice"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "settings.language"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/GuideSettings"
         }
       }
     },

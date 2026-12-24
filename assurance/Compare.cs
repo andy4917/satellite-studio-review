@@ -20,6 +20,7 @@ try
     int import = await V11Checks.RunAsync();
     Console.WriteLine($"PASS · 3 V11 kernel checks · {import} decisions agreed with the product.");
     await WorkflowChecks.RunAsync();
+    await RegionEvidenceChecks.Run();
     return 0;
 }
 catch (Exception error)

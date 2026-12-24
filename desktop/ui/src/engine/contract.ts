@@ -1,5 +1,5 @@
 // scripts/contract.mjs 로 생성한다. 직접 고치지 않는다.
-export const CONTRACT_SHA256 = 'c493f8c491bea4981d8b3652aa5808157dca44490695ba1f653f6d12c6ca0f41'
+export const CONTRACT_SHA256 = 'd3ab5ba1edae2e2ee98565d5f1d66e4f414e27f6d78c5a48bac253e57955edf7'
 
 export type AgentApproval = {
   reviewId: string
@@ -201,6 +201,89 @@ export type CompareRequest = {
     stations?: Array<string> | null
     detailedCsv?: boolean
   }
+}
+
+export type SupportQuery = {
+  projectId: string
+  datasetId: string
+  before: {
+    measure: "epoch" | "change" | "velocity"
+    start?: string | null
+    end?: string | null
+    minimumSamples?: number
+    exclude?: Array<string> | null
+  }
+  after: {
+    measure: "epoch" | "change" | "velocity"
+    start?: string | null
+    end?: string | null
+    minimumSamples?: number
+    exclude?: Array<string> | null
+  }
+  relativeTo?: {
+    point?: {
+      row: number
+      column: number
+    } | null
+    date?: string | null
+  } | null
+  area?: {
+    row: number
+    column: number
+    height: number
+    width: number
+  } | null
+  filter?: "changed" | "gained" | "lost" | "all"
+  focus?: {
+    row: number
+    column: number
+  } | null
+  limit?: number
+  cursor?: {
+    queryId: string
+    row: number
+    column: number
+  } | null
+}
+
+export type SupportComparison = {
+  queryId: string
+  area: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  both: number
+  gained: number
+  lost: number
+  neither: number
+  transitions: Array<{
+    before: "observed" | "maskExcluded" | "coherenceExcluded" | "networkMissing" | "networkDisconnected" | "referenceUnavailable" | "noObservation" | "insufficientObservations"
+    after: "observed" | "maskExcluded" | "coherenceExcluded" | "networkMissing" | "networkDisconnected" | "referenceUnavailable" | "noObservation" | "insufficientObservations"
+    count: number
+  }>
+  focus: {
+    row: number
+    column: number
+    before: "observed" | "maskExcluded" | "coherenceExcluded" | "networkMissing" | "networkDisconnected" | "referenceUnavailable" | "noObservation" | "insufficientObservations"
+    after: "observed" | "maskExcluded" | "coherenceExcluded" | "networkMissing" | "networkDisconnected" | "referenceUnavailable" | "noObservation" | "insufficientObservations"
+    beforeSamples: number
+    afterSamples: number
+  } | null
+  cells: Array<{
+    row: number
+    column: number
+    before: "observed" | "maskExcluded" | "coherenceExcluded" | "networkMissing" | "networkDisconnected" | "referenceUnavailable" | "noObservation" | "insufficientObservations"
+    after: "observed" | "maskExcluded" | "coherenceExcluded" | "networkMissing" | "networkDisconnected" | "referenceUnavailable" | "noObservation" | "insufficientObservations"
+    beforeSamples: number
+    afterSamples: number
+  }>
+  next: {
+    queryId: string
+    row: number
+    column: number
+  } | null
 }
 
 export type DecomposeRequest = {
@@ -654,6 +737,86 @@ export type RankRequest = {
     exclude?: Array<string> | null
   } | null
   maxBytes?: number
+}
+
+export type ReadingQuery = {
+  projectId: string
+  datasetId: string
+  point: {
+    row: number
+    column: number
+  }
+  period: {
+    measure: "epoch" | "change" | "velocity"
+    start?: string | null
+    end?: string | null
+    minimumSamples?: number
+    exclude?: Array<string> | null
+  }
+  relativeTo?: {
+    point?: {
+      row: number
+      column: number
+    } | null
+    date?: string | null
+  } | null
+}
+
+export type ReadingDetails = {
+  projectId: string
+  datasetId: string
+  point: {
+    row: number
+    column: number
+  }
+  sourcePoint: {
+    row: number
+    column: number
+  }
+  x: number
+  y: number
+  epsg: number
+  component: string
+  positiveDirection: string
+  isExample: boolean
+  originalReference: {
+    date: string | null
+    row: number | null
+    column: number | null
+    orbitDirection: string | null
+  } | null
+  relativeTo: {
+    point?: {
+      row: number
+      column: number
+    } | null
+    date?: string | null
+  } | null
+  period: {
+    measure: "epoch" | "change" | "velocity"
+    start?: string | null
+    end?: string | null
+    minimumSamples?: number
+    exclude?: Array<string> | null
+  }
+  network: "unknown" | "connected" | "missing" | "disconnected" | "notApplicable"
+  support: "observed" | "maskExcluded" | "coherenceExcluded" | "networkMissing" | "networkDisconnected" | "referenceUnavailable" | "noObservation" | "insufficientObservations"
+  value: number | null
+  unit: string
+  fitRmseMm: number | null
+  observedCount: number
+  selectedCount: number
+  availableCount: number
+  usedCount: number
+  elapsedDays: number | null
+  daysPerYear: number | null
+  observations: Array<{
+    date: string
+    role: "selected" | "outsidePeriod" | "excluded" | "betweenEndpoints"
+    support: "observed" | "maskExcluded" | "coherenceExcluded" | "networkMissing" | "networkDisconnected" | "referenceUnavailable" | "noObservation" | "insufficientObservations"
+    millimetres: number | null
+    used: boolean
+  }>
 }
 
 export type RegionRequest = {
@@ -1171,6 +1334,7 @@ export type AttachDataset = {
     coherencePath?: string | null
     coherenceThreshold?: number | null
     dataset?: string
+    readNetwork?: boolean
   }
 }
 
@@ -1195,6 +1359,7 @@ export type Project = {
       coherencePath?: string | null
       coherenceThreshold?: number | null
       dataset?: string
+      readNetwork?: boolean
     }
     grid: {
       height: number
@@ -1313,6 +1478,7 @@ export type DatasetList = Array<{
     coherencePath?: string | null
     coherenceThreshold?: number | null
     dataset?: string
+    readNetwork?: boolean
   }
   grid: {
     height: number
@@ -1375,6 +1541,7 @@ export type Dataset = {
     coherencePath?: string | null
     coherenceThreshold?: number | null
     dataset?: string
+    readNetwork?: boolean
   }
   grid: {
     height: number
@@ -1827,6 +1994,65 @@ export type GeoRasterTile = {
   values: Array<number | null>
 }
 
+export type SampleReading = {
+  isExample: boolean
+  component: string
+  positiveDirection: string
+  point: {
+    row: number
+    column: number
+  }
+  periodObservations: Array<{
+    date: string
+    role: "selected" | "outsidePeriod" | "excluded" | "betweenEndpoints"
+    support: "observed" | "maskExcluded" | "coherenceExcluded" | "networkMissing" | "networkDisconnected" | "referenceUnavailable" | "noObservation" | "insufficientObservations"
+    millimetres: number | null
+    used: boolean
+  }>
+  change: {
+    measure: "epoch" | "change" | "velocity"
+    value: number
+    unit: string
+    usedDates: Array<string>
+    elapsedDays: number
+    fitRmseMm: number | null
+  }
+  velocity: {
+    measure: "epoch" | "change" | "velocity"
+    value: number
+    unit: string
+    usedDates: Array<string>
+    elapsedDays: number
+    fitRmseMm: number | null
+  }
+  sharedCells: number
+  changeOnly: number
+  velocityOnly: number
+  unsupported: number
+}
+
+export type LanguageChoice = {
+  language?: "ko" | "en" | "ja" | null
+}
+
+export type GuidePage = {
+  language: "ko" | "en" | "ja"
+  markdown: string
+}
+
+export type FindTopic = {
+  query: string
+  language?: "ko" | "en" | "ja" | null
+}
+
+export type TaskMatchList = Array<{
+  id: string
+  method: string
+  title: string
+  requirement: "local" | "network" | "account" | "engine" | "approval"
+  block: "offline" | "engineNotConfigured" | null
+}>
+
 export type Hyp3Account = {
   accountId: string
   applicationStatus: string
@@ -2096,6 +2322,7 @@ export type CopyProject = {
 export type CreateProject = {
   projectId: string
   name: string
+  preserveEmptyOnCancel?: boolean
 }
 
 export type ProjectChange = {
@@ -2127,7 +2354,119 @@ export type ImportProject = {
     coherencePath?: string | null
     coherenceThreshold?: number | null
     dataset?: string
+    readNetwork?: boolean
   }
+}
+
+export type V11Import = {
+  path: string
+  projectVersion: string
+  projectId: string
+  name: string
+  selections: Array<{
+    key: string
+    datasetId: string
+    sourceVersion: string
+    path?: string | null
+    readNetwork?: boolean
+    maskPath?: string | null
+    coherencePath?: string | null
+    coherenceThreshold?: number | null
+  }>
+}
+
+export type V11Imported = {
+  project: {
+    id: string
+    name: string
+    createdUtc: string
+    revision: number
+    datasetCount: number
+  }
+  imported: Array<{
+    key: string
+    datasetId: string
+    sourceVersion: string
+    readNetwork: boolean
+  }>
+  requiresRecalculation: boolean
+}
+
+export type ProjectPackageInfo = {
+  path: string
+  sha256: string
+  bytes: number
+  project: {
+    id: string
+    name: string
+    createdUtc: string
+    revision: number
+    datasetCount: number
+  }
+  includeSources: boolean
+  jobs: number
+  outputs: number
+  sources: number
+  omittedDownloads: Array<string>
+  omittedLogs: number
+}
+
+export type V11Inspect = {
+  path: string
+  links?: Array<{
+    key: string
+    path?: string | null
+    readNetwork?: boolean
+    maskPath?: string | null
+    coherencePath?: string | null
+    coherenceThreshold?: number | null
+  }> | null
+}
+
+export type V11Report = {
+  projectVersion: string
+  name: string | null
+  module: "insar" | "nisar" | "moran" | "unsupported"
+  entries: Array<{
+    key: string
+    origin: "dataset" | "result"
+    scope: "project" | "external" | "invalid"
+    fileName: string | null
+    run: "none" | "unlinked" | "incomplete" | "processCompleted"
+    relinked: boolean
+    state: "ready" | "externalSelectionRequired" | "missing" | "blockedPath" | "unavailable" | "invalidEntry" | "unsupportedModule" | "unsupportedFormat" | "notTimeSeries" | "linkedStorage" | "invalidSeries" | "noSamples"
+    series: {
+      sourceVersion: string
+      grid: {
+        height: number
+        width: number
+        epsg: number
+        xFirst: number
+        yFirst: number
+        xStep: number
+        yStep: number
+      }
+      dateCount: number
+      firstDate: string
+      lastDate: string
+      component: string
+      positiveDirection: string
+      sourceUnit: string
+      finiteSamples: number
+      readNetwork: boolean
+      network: {
+        unknown: number
+        connected: number
+        missing: number
+        disconnected: number
+        notApplicable: number
+      }
+    } | null
+  }>
+  runCount: number
+  completedProcesses: number
+  hasSettings: boolean
+  requiresRecalculation: boolean
 }
 
 export type ProjectIndex = {
@@ -2163,6 +2502,7 @@ export type ProjectDetail = {
         coherencePath?: string | null
         coherenceThreshold?: number | null
         dataset?: string
+        readNetwork?: boolean
       }
       grid: {
         height: number
@@ -2229,6 +2569,12 @@ export type ProjectDetail = {
   }>
 }
 
+export type ProjectPackage = {
+  projectId: string
+  expectedRevision: number
+  includeSources?: boolean
+}
+
 export type RecentQuery = {
   limit?: number
 }
@@ -2292,6 +2638,7 @@ export type RecoveryResult = {
         coherencePath?: string | null
         coherenceThreshold?: number | null
         dataset?: string
+        readNetwork?: boolean
       }
       grid: {
         height: number
@@ -2352,6 +2699,11 @@ export type RenameProject = {
   projectId: string
   expectedRevision: number
   name: string
+}
+
+export type UnpackProject = {
+  path: string
+  sha256: string
 }
 
 export type RankWindow = {
@@ -2765,6 +3117,7 @@ export type AnalysisReport = {
       coherencePath?: string | null
       coherenceThreshold?: number | null
       dataset?: string
+      readNetwork?: boolean
     }
     grid: {
       height: number
@@ -2901,6 +3254,7 @@ export type BoundaryReport = {
       coherencePath?: string | null
       coherenceThreshold?: number | null
       dataset?: string
+      readNetwork?: boolean
     }
     grid: {
       height: number
@@ -2956,6 +3310,7 @@ export type FieldReport = {
       coherencePath?: string | null
       coherenceThreshold?: number | null
       dataset?: string
+      readNetwork?: boolean
     }
     grid: {
       height: number
@@ -3094,6 +3449,7 @@ export type MoranReport = {
       coherencePath?: string | null
       coherenceThreshold?: number | null
       dataset?: string
+      readNetwork?: boolean
     }
     grid: {
       height: number
@@ -3220,6 +3576,7 @@ export type PlateReport = {
       coherencePath?: string | null
       coherenceThreshold?: number | null
       dataset?: string
+      readNetwork?: boolean
     }
     grid: {
       height: number
@@ -3340,6 +3697,7 @@ export type RankReport = {
       coherencePath?: string | null
       coherenceThreshold?: number | null
       dataset?: string
+      readNetwork?: boolean
     }
     grid: {
       height: number
@@ -3414,6 +3772,145 @@ export type RankReport = {
   countsFile: string
 }
 
+export type RegionEvidenceQuery = {
+  projectId: string
+  jobId: string
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  index?: number | null
+}
+
+export type RegionEvidence = {
+  origin: {
+    jobId: string
+    datasetId: string
+    gridFingerprint: string
+    reportSha256: string
+    labelsSha256: string
+    sourceSha256: string
+    grid: {
+      height: number
+      width: number
+      epsg: number
+      xFirst: number
+      yFirst: number
+      xStep: number
+      yStep: number
+    }
+    sourceWindow: {
+      row: number
+      column: number
+      height: number
+      width: number
+    }
+    component: string
+    positiveDirection: string
+    hasMask: boolean
+    coherenceThreshold: number | null
+    boundaryJobId: string | null
+    inlineSectors: boolean
+    blocks: Array<number> | null
+  }
+  source: "current" | "changed" | "unavailable"
+  options: {
+    start: string
+    end: string
+    maxK?: number
+    period?: "annual" | "monthly" | "quarterly" | "weekly" | "observed" | "total"
+    network?: "cumulative" | "change" | "rate" | "ols" | "stored"
+    cut?: "cumulative" | "change" | "rate" | "ols" | "stored"
+    adjacency?: "rook" | "queen"
+    objective?: "all" | "last"
+    includePartial?: boolean
+    maxGapDays?: number
+    minimumSamples?: number
+    maxBytes?: number
+  }
+  conditions: {
+    relativeTo?: {
+      point?: {
+        row: number
+        column: number
+      } | null
+      date?: string | null
+    } | null
+    exclude?: Array<string> | null
+  } | null
+  interval: {
+    index: number
+    count: number
+    network: {
+      start: string
+      end: string
+    }
+    networkUnit: string
+    cut: {
+      start: string
+      end: string
+    } | null
+    cutUnit: string | null
+  }
+  total: {
+    included: number
+    excluded: number
+    groups: number
+    singletons: number
+    initialComponents: number
+    minimumGroupCells: number
+    k: number
+    sse: number
+    sseUnit: string
+    blocks: Array<{
+      block: number
+      included: number
+      k: number
+      kMin: number
+      kMax: number
+      sse: number
+    }>
+  }
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  windowIncluded: number
+  windowExcluded: number
+  windowIsolated: number
+  windowSingletons: number
+  groups: Array<{
+    label: number
+    block: number
+    group: number
+    size: number
+    sse: number
+    networkMean: number
+    cutMean: number | null
+    members: Array<number>
+  }>
+  cells: Array<{
+    row?: number
+    column?: number
+    sourceRow?: number
+    sourceColumn?: number
+    label?: number
+    block?: number
+    neighbours?: number
+    groupNeighbours?: number
+    isolated?: boolean
+    singleton?: boolean
+    support?: "included" | "outsideScope" | "wall" | "maskExcluded" | "coherenceExcluded" | "networkMissing" | "networkDisconnected" | "missingFeature" | "unverifiedExclusion"
+    network?: "unknown" | "connected" | "missing" | "disconnected" | "notApplicable" | null
+    networkValue?: number | null
+    cutValue?: number | null
+  }>
+}
+
 export type RegionReport = {
   schema: number
   input: {
@@ -3431,6 +3928,7 @@ export type RegionReport = {
       coherencePath?: string | null
       coherenceThreshold?: number | null
       dataset?: string
+      readNetwork?: boolean
     }
     grid: {
       height: number
@@ -3548,6 +4046,7 @@ export type SlopeReport = {
       coherencePath?: string | null
       coherenceThreshold?: number | null
       dataset?: string
+      readNetwork?: boolean
     }
     grid: {
       height: number
@@ -3768,6 +4267,7 @@ export type TerrainReport = {
         coherencePath?: string | null
         coherenceThreshold?: number | null
         dataset?: string
+        readNetwork?: boolean
       }
       grid: {
         height: number
@@ -3809,6 +4309,7 @@ export type TerrainReport = {
         coherencePath?: string | null
         coherenceThreshold?: number | null
         dataset?: string
+        readNetwork?: boolean
       }
       grid: {
         height: number
@@ -3883,6 +4384,11 @@ export type TerrainReport = {
     maximumValue: number | null
   }
   parts: number
+}
+
+export type GuideSettings = {
+  language: "ko" | "en" | "ja"
+  available: Array<"ko" | "en" | "ja">
 }
 
 export type ExportProfile = {
@@ -4642,6 +5148,7 @@ export type TerrainMesh = {
           coherencePath?: string | null
           coherenceThreshold?: number | null
           dataset?: string
+          readNetwork?: boolean
         }
         grid: {
           height: number
@@ -4683,6 +5190,7 @@ export type TerrainMesh = {
           coherencePath?: string | null
           coherenceThreshold?: number | null
           dataset?: string
+          readNetwork?: boolean
         }
         grid: {
           height: number
@@ -4854,6 +5362,7 @@ export interface Methods {
   'agent.status': { params: Empty; result: AgentStatus }
   'analysis.boundaries': { params: BoundaryRequest; result: JobRecord }
   'analysis.compare': { params: CompareRequest; result: JobRecord }
+  'analysis.coverageChange': { params: SupportQuery; result: SupportComparison }
   'analysis.decompose': { params: DecomposeRequest; result: JobRecord }
   'analysis.decomposeAligned': { params: FusionRequest; result: JobRecord }
   'analysis.map': { params: MapRequest; result: JobRecord }
@@ -4863,6 +5372,7 @@ export interface Methods {
   'analysis.preview': { params: WindowRequest; result: MapPreview }
   'analysis.previewBatch': { params: PreviewBatchRequest; result: MapPreviewList }
   'analysis.ranks': { params: RankRequest; result: JobRecord }
+  'analysis.reading': { params: ReadingQuery; result: ReadingDetails }
   'analysis.regions': { params: RegionRequest; result: JobRecord }
   'analysis.slope': { params: SlopeRequest; result: JobRecord }
   'analysis.terrain': { params: TerrainRequest; result: JobRecord }
@@ -4905,6 +5415,9 @@ export interface Methods {
   'engine.sme2.window': { params: Sme2Window; result: SoilTile }
   'geotiff.inspect': { params: FileInput; result: GeoRasterInfo }
   'geotiff.window': { params: RasterRead; result: GeoRasterTile }
+  'help.example': { params: Empty; result: SampleReading }
+  'help.guide': { params: LanguageChoice; result: GuidePage }
+  'help.search': { params: FindTopic; result: TaskMatchList }
   'hyp3.account': { params: Empty; result: Hyp3Account }
   'hyp3.connect': { params: EarthdataLogin; result: Hyp3Account }
   'hyp3.disconnect': { params: Empty; result: Boolean }
@@ -4925,14 +5438,19 @@ export interface Methods {
   'project.create': { params: CreateProject; result: Project }
   'project.delete': { params: ProjectChange; result: ProjectSummary }
   'project.import': { params: ImportProject; result: Project }
+  'project.importV11': { params: V11Import; result: V11Imported }
+  'project.inspectPackage': { params: FileInput; result: ProjectPackageInfo }
+  'project.inspectV11': { params: V11Inspect; result: V11Report }
   'project.list': { params: Empty; result: ProjectIndex }
   'project.open': { params: ProjectKey; result: ProjectDetail }
+  'project.package': { params: ProjectPackage; result: ProjectPackageInfo }
   'project.recent': { params: RecentQuery; result: RecentIndex }
   'project.recover': { params: RecoverProject; result: RecoveryResult }
   'project.recovery': { params: ProjectKey; result: RecoveryCandidate }
   'project.removed': { params: Empty; result: RemovedItems }
   'project.rename': { params: RenameProject; result: Project }
   'project.restore': { params: ProjectChange; result: Project }
+  'project.unpack': { params: UnpackProject; result: Project }
   'ranks.window': { params: RankWindow; result: RankTile }
   'raster.band': { params: ScalarBand; result: ScalarInfo }
   'raster.bandWindow': { params: BandSelection; result: ScalarTile }
@@ -4952,9 +5470,11 @@ export interface Methods {
   'result.moran': { params: JobKey; result: MoranReport }
   'result.plates': { params: JobKey; result: PlateReport }
   'result.ranks': { params: JobKey; result: RankReport }
+  'result.regionEvidence': { params: RegionEvidenceQuery; result: RegionEvidence }
   'result.regions': { params: JobKey; result: RegionReport }
   'result.slope': { params: JobKey; result: SlopeReport }
   'result.terrain': { params: JobKey; result: TerrainReport }
+  'settings.language': { params: LanguageChoice; result: GuideSettings }
   'slope.export': { params: ExportProfile; result: JobRecord }
   'slope.frame': { params: ProfileQuery; result: ProfileObservation }
   'study.basis': { params: JobKey; result: ComparisonBasis }
@@ -4986,6 +5506,7 @@ export const METHODS = [
   "agent.status",
   "analysis.boundaries",
   "analysis.compare",
+  "analysis.coverageChange",
   "analysis.decompose",
   "analysis.decomposeAligned",
   "analysis.map",
@@ -4995,6 +5516,7 @@ export const METHODS = [
   "analysis.preview",
   "analysis.previewBatch",
   "analysis.ranks",
+  "analysis.reading",
   "analysis.regions",
   "analysis.slope",
   "analysis.terrain",
@@ -5037,6 +5559,9 @@ export const METHODS = [
   "engine.sme2.window",
   "geotiff.inspect",
   "geotiff.window",
+  "help.example",
+  "help.guide",
+  "help.search",
   "hyp3.account",
   "hyp3.connect",
   "hyp3.disconnect",
@@ -5057,14 +5582,19 @@ export const METHODS = [
   "project.create",
   "project.delete",
   "project.import",
+  "project.importV11",
+  "project.inspectPackage",
+  "project.inspectV11",
   "project.list",
   "project.open",
+  "project.package",
   "project.recent",
   "project.recover",
   "project.recovery",
   "project.removed",
   "project.rename",
   "project.restore",
+  "project.unpack",
   "ranks.window",
   "raster.band",
   "raster.bandWindow",
@@ -5084,9 +5614,11 @@ export const METHODS = [
   "result.moran",
   "result.plates",
   "result.ranks",
+  "result.regionEvidence",
   "result.regions",
   "result.slope",
   "result.terrain",
+  "settings.language",
   "slope.export",
   "slope.frame",
   "study.basis",
