@@ -53,26 +53,26 @@ internal static class ScienceChecks
 
         bool[] bits = [false, true];
         foreach (bool inside in bits)
-        foreach (bool measured in bits)
-        foreach (bool? retrieval in new bool?[] { null, false, true })
-        foreach (bool surface in bits)
-        foreach (bool filter in bits)
-        {
-            var quality = SoilReader.Classify(inside, measured, retrieval, surface);
-            Match("quality", inside, measured, retrieval, surface, filter, quality, SoilReader.Available(quality, filter));
-        }
+            foreach (bool measured in bits)
+                foreach (bool? retrieval in new bool?[] { null, false, true })
+                    foreach (bool surface in bits)
+                        foreach (bool filter in bits)
+                        {
+                            var quality = SoilReader.Classify(inside, measured, retrieval, surface);
+                            Match("quality", inside, measured, retrieval, surface, filter, quality, SoilReader.Available(quality, filter));
+                        }
         foreach (var status in Enum.GetValues<JobStatus>())
-        foreach (bool processor in bits)
-        foreach (bool loaded in bits)
-        foreach (bool same in bits)
-            Match("checkpoint", status, processor, loaded, same, EngineRuns.Checkpoint(status, processor, loaded, same));
+            foreach (bool processor in bits)
+                foreach (bool loaded in bits)
+                    foreach (bool same in bits)
+                        Match("checkpoint", status, processor, loaded, same, EngineRuns.Checkpoint(status, processor, loaded, same));
 
         int[] edges = [int.MinValue, -1, 0, 1, 2, 3, 254, 255, 256, 257, int.MaxValue - 1, int.MaxValue];
         void Check(int index, int offset, int extent) =>
             Match("location", index, offset, extent, ReferencePixel.Local(index, offset, extent));
         foreach (int index in edges)
-        foreach (int offset in edges)
-        foreach (int length in edges) Check(index, offset, length);
+            foreach (int offset in edges)
+                foreach (int length in edges) Check(index, offset, length);
 
         long seed = 1225;
         int Next() => (int)(seed = seed * 48271 % 2147483647);

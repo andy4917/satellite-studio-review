@@ -50,8 +50,11 @@ internal static class RegionEvidenceChecks
 
         var query = await Partition(Adjacency.Rook, 3);
         var full = await studies.RegionEvidenceAsync(query, default);
-        if (full.Source != SourceState.Current || full.Total is not { Included: 5, Excluded: 3, Groups: 3,
-                InitialComponents: 2, Singletons: 2, MinimumGroupCells: 1 } ||
+        if (full.Source != SourceState.Current || full.Total is not
+            {
+                Included: 5, Excluded: 3, Groups: 3,
+                InitialComponents: 2, Singletons: 2, MinimumGroupCells: 1
+            } ||
             full.Total.Blocks is not [{ KMin: 2, KMax: 5, K: 3 }] || full.WindowIsolated != 1 ||
             !full.Cells.Select(c => c.Label).SequenceEqual([1001L, 0, 0, 1002, 0, 1003, 1002, 1002]) ||
             full.Cells[0] is not { Singleton: true, Isolated: true } ||

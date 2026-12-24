@@ -62,9 +62,9 @@ internal static class AcquisitionCheck
         foreach (var state in Enum.GetValues<Hyp3Submission>())
         {
             for (int a = 0; a < 8; a++)
-            for (int b = 0; b < 8; b++)
-            for (int c = 0; c < 8; c++)
-                Replay(state, [a, b, c]);
+                for (int b = 0; b < 8; b++)
+                    for (int c = 0; c < 8; c++)
+                        Replay(state, [a, b, c]);
             for (int run = 0; run < 12; run++)
             {
                 for (int j = 0; j < path.Length; j++)
@@ -78,12 +78,12 @@ internal static class AcquisitionCheck
 
         long[] bounds = [long.MinValue, -1, 0, 1, 2, 3, long.MaxValue - 1, long.MaxValue];
         foreach (long kept in bounds)
-        foreach (long size in bounds)
-        foreach (long first in new long[] { kept, 0, 1 })
-        foreach (long last in size == long.MinValue ? new long[] { size, 0, 1 } : [size, size - 1, 0, 1])
-        foreach (long total in new long[] { size, 0 })
-        foreach (bool same in new[] { false, true })
-            Match($"B {kept} {size} {first} {last} {total} {Flag(same)} {Flag(TransferPolicy.CanAppend(kept, size, first, last, total, same))}");
+            foreach (long size in bounds)
+                foreach (long first in new long[] { kept, 0, 1 })
+                    foreach (long last in size == long.MinValue ? new long[] { size, 0, 1 } : [size, size - 1, 0, 1])
+                        foreach (long total in new long[] { size, 0 })
+                            foreach (bool same in new[] { false, true })
+                                Match($"B {kept} {size} {first} {last} {total} {Flag(same)} {Flag(TransferPolicy.CanAppend(kept, size, first, last, total, same))}");
 
         for (int i = 0; i < 512; i++)
         {

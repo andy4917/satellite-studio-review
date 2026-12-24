@@ -10,8 +10,11 @@ internal static class WorkflowChecks
         string folder = Path.GetDirectoryName(source)!;
         var info = new ProcessStartInfo("lake")
         {
-            WorkingDirectory = folder, CreateNoWindow = true, UseShellExecute = false,
-            RedirectStandardError = true, RedirectStandardOutput = true,
+            WorkingDirectory = folder,
+            CreateNoWindow = true,
+            UseShellExecute = false,
+            RedirectStandardError = true,
+            RedirectStandardOutput = true,
             ArgumentList = { "env", "lean", "--run", "Workflow.lean" }
         };
         using var child = Process.Start(info) ?? throw new IOException("Could not start the workflow model.");

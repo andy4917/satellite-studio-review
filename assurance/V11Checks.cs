@@ -47,18 +47,18 @@ internal static class V11Checks
 
         bool[] bits = [false, true];
         foreach (var module in Enum.GetValues<V11Module>())
-        foreach (var scope in Enum.GetValues<V11Scope>())
-        foreach (bool supported in bits)
-        foreach (bool linked in bits)
-        {
-            var reason = V11Policy.Refusal(module, scope, supported, linked);
-            Match("access", module, scope, supported, linked, reason?.ToString() ?? "inspect");
-        }
+            foreach (var scope in Enum.GetValues<V11Scope>())
+                foreach (bool supported in bits)
+                    foreach (bool linked in bits)
+                    {
+                        var reason = V11Policy.Refusal(module, scope, supported, linked);
+                        Match("access", module, scope, supported, linked, reason?.ToString() ?? "inspect");
+                    }
         var states = Enum.GetValues<V11State>();
         foreach (var state in states)
-        foreach (bool current in bits)
-        foreach (bool unique in bits)
-            Match("selection", state, current, unique, V11Policy.Accept(state, current, unique));
+            foreach (bool current in bits)
+                foreach (bool unique in bits)
+                    Match("selection", state, current, unique, V11Policy.Accept(state, current, unique));
 
         var batch = new List<(V11State State, bool Current, bool Unique)>();
         bool Eligible() => batch.Count > 0 && batch.All(e => V11Policy.Accept(e.State, e.Current, e.Unique));
