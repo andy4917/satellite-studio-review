@@ -212,6 +212,11 @@ internal static class Operations
         Async<MoranRequest, JobRecord>("analysis.moran", (s, p, _) => s.Studies.StartAsync(p));
         Report<MoranReport>("result.moran", "moran.json");
         Async<NeighbourRequest, NeighbourTile>("moran.neighbours", (s, p, t) => s.Studies.NeighboursAsync(p, t), reads: true);
+        Async<AsterQuery, AsterResult>("terrain.asterSearch", (s, p, t) => s.Offline
+            ? throw new DomainException("offline", "ASTER metadata access is disabled for this session.")
+            : AsterSearch.SearchAsync(p, t));
+        Sync<TerrainInput, TerrainInfo>("terrain.inspect", (_, p, t) => Terrain.Inspect(p, t), reads: true);
+        Sync<TerrainWindow, TerrainTile>("terrain.window", (_, p, t) => Terrain.Read(p, t), reads: true);
         return methods;
     }
 }
