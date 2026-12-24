@@ -609,6 +609,11 @@ dialog[open]::backdrop { opacity: 1; }
   .merged.charted .readout-slot:not(:empty) { width: 208px; padding: 12px; }
   .gallery { padding: 14px 18px 20px; }
   .segmented button { font-size: 13px; }
-  .line { gap: 8px; }
+  .line { gap: 8px; font-size: 13px; }
+}
+@media (max-height: 640px) {
+  .item { min-height: 32px; }
+  .nav > ul { margin-top: 8px; }
+  .tree li::before { height: 18px; }
 }
 [data-motion=reduced] *, [data-motion=reduced] *::before, [data-motion=reduced] *::backdrop { animation: none !important; transition: none !important; }

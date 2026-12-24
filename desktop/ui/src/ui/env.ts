@@ -79,7 +79,7 @@ export function useLate(on: boolean, ms: number): boolean {
 export function useLinger<T>(now: T, ms: number): [shown: T, leaving: boolean] {
   const last = useRef(now), [kept, setKept] = useState(!!now)
   if (now) last.current = now
-  useEffect(() => { if (now) return setKept(true); const timer = setTimeout(() => setKept(false), ms); return () => clearTimeout(timer) }, [!!now])
+  useEffect(() => { if (now) return setKept(true); /* 화면이 바쁘면 움직임이 늦게 시작한다. 끝나기 전에 지우지 않게 여유를 둔다. */ const timer = setTimeout(() => setKept(false), ms + 200); return () => clearTimeout(timer) }, [!!now])
   return now ? [now, false] : kept ? [last.current, true] : [now, false]
 }
 export const cx = (...names: Array<string | false | null | undefined>) => names.filter(Boolean).join(' ')
