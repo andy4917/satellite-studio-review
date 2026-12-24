@@ -6,7 +6,38 @@ export function hands(app) {
   const { page } = app
   const button = (name, scope = page) => scope.getByRole('button', { name, exact: true })
   const radio = (name) => page.getByRole('radio', { name, exact: true })
-  const menu = page.getByRole('navigation', { name: '메뉴' }), nav = (name) => button(name, menu).click()
+  const menu = page.getByRole('navigation', { name: '메뉴' })
+  const nav = async (name) => {
+    const target = button(name, menu)
+    const matches = await target.evaluateAll((nodes) => nodes.map((item) => {
+      const tree = item.closest('.tree')
+      const r = item.getBoundingClientRect()
+      return {
+        expanded: tree?.previousElementSibling?.getAttribute('aria-expanded'),
+        retiring: tree?.matches('.leaving[inert]') === true,
+        focused: item.contains(document.activeElement),
+        hit: item.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+      }
+    }))
+    if (matches.length > 1) {
+      const active = matches.filter((m) => !m.retiring)
+      if (active.length !== 1 || active[0].expanded !== 'true' ||
+          matches.some((m) => m.retiring && (m.expanded !== 'false' || m.focused || m.hit)))
+        throw Error('AMBIGUOUS_NAVIGATION ' + JSON.stringify(matches))
+      const session = app.session ??= await page.context().newCDPSession(page)
+      const { nodes } = await session.send('Accessibility.getFullAXTree')
+      const children = new Map(nodes.map((n) => [n.nodeId, n]))
+      const actions = (node) => !node ? 0 :
+        Number(!node.ignored && node.role?.value === 'button' && node.name?.value === name) +
+        (node.childIds ?? []).reduce((total, id) => total + actions(children.get(id)), 0)
+      const count = nodes.filter((n) => n.role?.value === 'navigation' && !n.ignored)
+        .reduce((total, node) => total + actions(node), 0)
+      if (count !== 1) throw Error('AMBIGUOUS_ACCESSIBLE_ACTION ' + count)
+      await page.waitForFunction(() => !document.querySelector('nav .tree.leaving[inert]'), null, { timeout: 5000 })
+      console.log('NAV_TRANSITION', JSON.stringify({ matches, accessible: count, remaining: await target.count() }))
+    }
+    await target.click()
+  }
   const summary = page.locator('.card.summary'), controls = page.locator('.card.controls')
   const flat = async (locator) => (await locator.innerText()).replace(/\s+/g, ' ').trim()
   const line = (name) => controls.locator('.line', { hasText: name }).locator('b').innerText()
