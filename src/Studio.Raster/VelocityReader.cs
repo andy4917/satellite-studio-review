@@ -24,11 +24,10 @@ public sealed record VelocityInfo(NativeGeometry Grid, string SourceUnit, string
 /// a velocity uncertainty, a connectivity mask or an undeclared coordinate system.</summary>
 public static class VelocityReader
 {
-    private sealed record Plane(IH5Dataset Data, HashSet<double> Missing)
+    private sealed record Plane(IH5Dataset Data, PhysicalSamples Samples)
     {
         private readonly Hdf.TileReader _reader = new(Data);
         public double[] Values(RasterWindow block) => _reader.Read(block);
-        public bool Present(double value) => double.IsFinite(value) && !Missing.Contains(value);
     }
 
     private sealed record Product(NativeGeometry Grid, string Unit, string Component, RasterReference? Reference,
@@ -124,7 +123,7 @@ public static class VelocityReader
             double scale = RateScale(unit);
             var budget = new ReadBudget(RasterLimits.DefaultBytes);
             budget.CheckChunk(data);
-            var rate = new Plane(data, metadata.NoData(displacement: true));
+            var rate = new Plane(data, metadata.Samples(displacement: true));
             string component = metadata.Component();
             var deviation = file.LinkExists("velocityStd") ? Aligned(file, "velocityStd") : null;
             DateOnly? Date(string name) => metadata.Get(name) is { Length: > 0 } date
@@ -148,7 +147,7 @@ public static class VelocityReader
                 if (name == "velocityStd" && (RateScale(info.DeclaredUnit()) != scale || info.Component() != component))
                     throw new InvalidDataException("Velocity and velocityStd must use the same unit and component.");
                 budget.CheckChunk(extra);
-                return new(extra, info.NoData(displacement: name == "velocityStd"));
+                return new(extra, info.Samples(displacement: name == "velocityStd", categorical: name == "mask"));
             }
 
             T Optional(string? path, string name, Func<Plane?, T> visit) =>
@@ -209,15 +208,15 @@ public static class VelocityReader
                 double? weight = null;
                 if (mask != null)
                 {
-                    double flag = flags![i];
-                    bool valid = mask.Present(flag);
+                    double flag = mask.Samples.Decode(flags![i]);
+                    bool valid = double.IsFinite(flag);
                     if (valid && flag is not (0 or 1)) throw new InvalidDataException("Mask values must be 0 or 1.");
                     keep &= valid && flag == 1;
                 }
                 if (coherence != null)
                 {
-                    double value = weights![i];
-                    if (coherence.Present(value))
+                    double value = coherence.Samples.Decode(weights![i]);
+                    if (double.IsFinite(value))
                     {
                         if (value is < 0 or > 1) throw new InvalidDataException("Coherence must lie in [0,1].");
                         weight = value;
@@ -226,7 +225,8 @@ public static class VelocityReader
                 }
                 RateSupport support;
                 double? speed = null, std = null;
-                if (!rate.Present(values[i]))
+                double measured = rate.Samples.Decode(values[i]);
+                if (!double.IsFinite(measured))
                 {
                     support = RateSupport.NoData;
                     result.NoData++;
@@ -239,11 +239,12 @@ public static class VelocityReader
                 else
                 {
                     support = RateSupport.Numeric;
-                    speed = values[i] * product.Scale;
+                    speed = measured * product.Scale;
                     if (!double.IsFinite(speed.Value)) throw new InvalidDataException("Velocity out of range.");
-                    if (deviation != null && deviation.Present(errors![i]))
+                    double error = deviation?.Samples.Decode(errors![i]) ?? double.NaN;
+                    if (double.IsFinite(error))
                     {
-                        std = errors[i] * product.Scale;
+                        std = error * product.Scale;
                         if (!double.IsFinite(std.Value) || std < 0)
                             throw new InvalidDataException("Invalid velocity standard deviation.");
                     }

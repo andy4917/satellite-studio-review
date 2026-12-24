@@ -6,7 +6,7 @@ namespace Studio.Raster;
 public static class MintPyReader
 {
     private delegate RasterSeries ReadBlock(RasterWindow window);
-    private sealed record QualityLayer(Hdf.TileReader Reader, HashSet<double> Missing, double? Threshold);
+    private sealed record QualityLayer(Hdf.TileReader Reader, PhysicalSamples Samples, double? Threshold);
 
     public static RasterInfo Inspect(string path, string dataset = "timeseries",
         CancellationToken cancellationToken = default, Func<int, string>? coordinateUnit = null)
@@ -112,14 +112,13 @@ public static class MintPyReader
         var result = Hdf.WithFile(path, file =>
         {
             var budget = new ReadBudget(options.MaxBytes);
-            var info = RasterMetadata.Inspect(file, dataset, budget, cancellationToken, options.CoordinateUnit);
+            var info = RasterMetadata.Inspect(file, dataset, budget, cancellationToken, out var samples, options.CoordinateUnit);
             var native = info.Grid;
             var window = options.Window ?? new RasterWindow(0, 0, native.Height, native.Width);
             if (!window.Fits(native.Height, native.Width))
                 throw new ArgumentOutOfRangeException(nameof(options), "Read window exceeds the native grid.");
             var data = Hdf.Required(file, dataset);
             var metadata = new RasterMetadata(file, data);
-            var missing = metadata.NoData(displacement: true);
             var chunk = Hdf.SeriesChunk.Open(data, window, info.Dates.Length, budget, scan);
             if (chunk is not null)
                 budget = budget.Reserve(chunk.ExtraBytes, 1, "displacement chunk cache");
@@ -141,7 +140,7 @@ public static class MintPyReader
                     var shape = Hdf.Dimensions(plane, 2);
                     var meta = new RasterMetadata(owner, plane);
                     meta.RequireAligned(shape[0], shape[1], info, name);
-                    return consume(new(new(plane), meta.NoData(), threshold));
+                    return consume(new(new(plane), meta.Samples(categorical: name == "mask"), threshold));
                 });
             }
 
@@ -177,7 +176,7 @@ public static class MintPyReader
                 // Only the synchronous scan leases its buffer. Read and ReadWindows return independent data.
                 int length = checked((int)(cells * depth));
                 var values = previous?.Length == length ? previous : GC.AllocateUninitializedArray<double>(length);
-                ReadValues(data, info, block, eligible, missing, workspace, chunk, values, ref decoder, cancellationToken);
+                ReadValues(data, info, block, eligible, samples, workspace, chunk, values, ref decoder, cancellationToken);
                 if (scan) previous = values;
                 return new RasterSeries(Crop(native, block), [.. info.Dates], values, info.Component, info.SourceUnit,
                     network, files.Snapshot(), block, info.Reference)
@@ -242,15 +241,16 @@ public static class MintPyReader
     private static void ApplyQuality(QualityLayer layer, RasterWindow window, bool[] eligible,
         QualityExclusion[]? exclusions, ReadBudget workspace, CancellationToken token)
     {
-        var (reader, missing, threshold) = layer;
+        var (reader, samples, threshold) = layer;
         workspace.CheckChunk(reader.Data);
         int offset = 0;
         foreach (var tile in workspace.Tiles(window, 16))
         {
             token.ThrowIfCancellationRequested();
-            foreach (double value in reader.Read(tile))
+            foreach (double raw in reader.Read(tile))
             {
-                bool valid = double.IsFinite(value) && !missing.Contains(value);
+                double value = samples.Decode(raw);
+                bool valid = double.IsFinite(value);
                 if (valid && (threshold.HasValue ? value is < 0 or > 1 : value is not (0 or 1)))
                     throw new InvalidDataException($"Invalid {reader.Data.Name} value: {value}.");
                 bool keep = valid && value >= (threshold ?? 1);
@@ -262,7 +262,7 @@ public static class MintPyReader
     }
 
     private static void ReadValues(IH5Dataset data, RasterInfo info, RasterWindow window,
-        bool[] eligible, HashSet<double> missing, ReadBudget workspace, Hdf.SeriesChunk? chunk,
+        bool[] eligible, PhysicalSamples encoding, ReadBudget workspace, Hdf.SeriesChunk? chunk,
         double[] values, ref Hdf.SeriesBuffer? decoder, CancellationToken token)
     {
         double scale = info.SourceUnit switch { "mm" => .001, "cm" => .01, _ => 1.0 };
@@ -310,8 +310,7 @@ public static class MintPyReader
                         for (int x = 0; x < tile.Width; x++)
                         {
                             double raw = samples[source++];
-                            bool keep = eligible[cell + x] && double.IsFinite(raw) && !missing.Contains(raw);
-                            values[target + x] = keep ? raw * scale : double.NaN;
+                            values[target + x] = eligible[cell + x] ? encoding.Decode(raw) * scale : double.NaN;
                         }
                     }
                 first += days;

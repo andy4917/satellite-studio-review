@@ -8,7 +8,7 @@ internal static class ObservationNetwork
     private readonly record struct Edge(int Plane, int A, int B, double Reference);
 
     private sealed record Graph(Hdf.TileReader Phase, Hdf.TileReader? Quality, double? Threshold,
-        HashSet<double> PhaseMissing, HashSet<double> QualityMissing, List<Edge> Edges, int ReferenceRow,
+        PhysicalSamples PhaseSamples, PhysicalSamples? QualitySamples, List<Edge> Edges, int ReferenceRow,
         int ReferenceColumn, bool Connected);
 
     internal delegate NetworkStatus[] Reader(RasterWindow window, ReadBudget budget);
@@ -35,7 +35,7 @@ internal static class ObservationNetwork
             var shape = Hdf.Dimensions(counts, 2);
             var countMetadata = new RasterMetadata(countsFile, counts);
             countMetadata.RequireAligned(shape[0], shape[1], info, "numInvIfgram", checkReference: true);
-            var missing = countMetadata.NoData();
+            var samples = countMetadata.Samples(categorical: true);
             var reader = new Hdf.TileReader(counts);
 
             T WithStack(IH5Group? stack)
@@ -68,8 +68,8 @@ internal static class ObservationNetwork
                     var values = reader.Read(tile);
                     for (int i = 0; i < values.Length; i++)
                     {
-                        double count = values[i];
-                        if (!double.IsFinite(count) || count <= 0 || missing.Contains(count))
+                        double count = samples.Decode(values[i]);
+                        if (!double.IsFinite(count) || count <= 0)
                             states[offset + i] = NetworkStatus.Missing;
                         else if (count != Math.Truncate(count) || count > int.MaxValue)
                             throw new InvalidDataException("numInvIfgram must contain whole observation counts.");
@@ -138,6 +138,7 @@ internal static class ObservationNetwork
             throw new InvalidDataException("Interferogram coherence threshold must be in [0, 1].");
 
         var names = Hdf.Strings(pairs, budget);
+        _ = new RasterMetadata(stack, keep).Samples(categorical: true);
         var flags = Hdf.Numbers(keep, [0], [(ulong)planes]);
         var reference = Hdf.Numbers(phase, [0, (ulong)row, (ulong)column], [(ulong)planes, 1, 1]);
         var present = new bool[info.Dates.Length];
@@ -145,13 +146,15 @@ internal static class ObservationNetwork
         Array.Fill(forest, -1);
         int components = forest.Length;
         var edges = new List<Edge>(planes);
-        var phaseMissing = phaseMetadata.NoData();
+        var phaseSamples = phaseMetadata.Samples();
+        var qualitySamples = qualityMetadata?.Samples(categorical: qualityName == "connectComponent");
         for (int i = 0; i < planes; i++)
         {
             token.ThrowIfCancellationRequested();
             if (flags[i] == 0)
                 continue;
-            if (flags[i] != 1 || !double.IsFinite(reference[i]) || phaseMissing.Contains(reference[i]))
+            reference[i] = phaseSamples.Decode(reference[i]);
+            if (flags[i] != 1 || !double.IsFinite(reference[i]))
                 return null;
             int a = Array.BinarySearch(info.Dates, RasterMetadata.ParseDate(names[2 * i]));
             int b = Array.BinarySearch(info.Dates, RasterMetadata.ParseDate(names[2 * i + 1]));
@@ -163,8 +166,8 @@ internal static class ObservationNetwork
         }
         if (!present.All(seen => seen))
             return null;
-        return new Graph(new(phase), quality is null ? null : new(quality), threshold, phaseMissing,
-            qualityMetadata?.NoData() ?? [], edges, row, column, components == 1);
+        return new Graph(new(phase), quality is null ? null : new(quality), threshold, phaseSamples,
+            qualitySamples, edges, row, column, components == 1);
     }
 
     private static void Evaluate(Graph graph, int dates, RasterWindow tile, double[] counts,
@@ -201,16 +204,14 @@ internal static class ObservationNetwork
             {
                 if (states[i] != NetworkStatus.Unknown)
                     continue;
-                double value = phase[i];
+                double value = graph.PhaseSamples.Decode(phase[i]);
                 // MintPy removes original zero phase and exact zero after spatial referencing.
-                if (!double.IsFinite(value) || value == 0 || value == edge.Reference ||
-                    graph.PhaseMissing.Contains(value))
+                if (!double.IsFinite(value) || value == 0 || value == edge.Reference)
                     continue;
                 if (quality is not null)
                 {
-                    double q = quality[i];
-                    if (!double.IsFinite(q) || graph.QualityMissing.Contains(q) ||
-                        (graph.Threshold.HasValue ? q < graph.Threshold.Value : q == 0))
+                    double q = graph.QualitySamples!.Value.Decode(quality[i]);
+                    if (!double.IsFinite(q) || (graph.Threshold.HasValue ? q < graph.Threshold.Value : q == 0))
                         continue;
                 }
                 observed[i]++;

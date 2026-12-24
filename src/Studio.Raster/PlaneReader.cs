@@ -30,12 +30,10 @@ public static class PlaneReader
                 throw new InvalidDataException("The source plane needs an EPSG declaration."),
                 axes.XFirst, axes.YFirst, axes.XStep, axes.YStep);
             var reader = new Hdf.TileReader(data);
-            var missing = metadata.NoData();
+            var samples = metadata.Samples(displacement: name is "velocity" or "velocityStd",
+                categorical: name is "mask" or "numInvIfgram" or "connectComponent");
             var budget = new ReadBudget(RasterLimits.DefaultBytes);
             budget.Reserve(MaximumCells, 16, "plane values").CheckChunk(data);
-            if (metadata.Get("scale_factor") is { } scale && RasterMetadata.Number(scale, "scale_factor") != 1 ||
-                metadata.Get("add_offset") is { } offset && RasterMetadata.Number(offset, "add_offset") != 0)
-                throw new InvalidDataException("Convert the packed HDF5 layer to physical values before reading.");
             bool active = true;
             double[] Read(RasterWindow window)
             {
@@ -45,7 +43,7 @@ public static class PlaneReader
                     throw new ArgumentOutOfRangeException(nameof(window));
                 var values = reader.Read(window);
                 for (int i = 0; i < values.Length; i++)
-                    if (!double.IsFinite(values[i]) || missing.Contains(values[i])) values[i] = double.NaN;
+                    values[i] = samples.Decode(values[i]);
                 token.ThrowIfCancellationRequested();
                 return values;
             }

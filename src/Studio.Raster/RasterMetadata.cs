@@ -135,14 +135,25 @@ internal sealed class RasterMetadata(IH5Group file, IH5Dataset data)
         if (!HasUnitScope(data))
             throw new InvalidDataException($"Dataset {data.Name} requires an explicit displacement unit.");
         var declared = DeclaredUnit();
-        return declared switch
+        return UnitKey(declared) switch
         {
-            "m" or "meter" or "metre" or "meters" or "metres" => "m",
-            "cm" or "centimeter" or "centimetre" or "centimeters" or "centimetres" => "cm",
-            "mm" or "millimeter" or "millimetre" or "millimeters" or "millimetres" => "mm",
+            "m" => "m",
+            "cm" => "cm",
+            "mm" => "mm",
             _ => throw new InvalidDataException($"Explicit displacement unit m, cm or mm required (found '{declared}').")
         };
     }
+
+    private static string? UnitKey(string? value) => value switch
+    {
+        "meter" or "metre" or "meters" or "metres" => "m",
+        "centimeter" or "centimetre" or "centimeters" or "centimetres" => "cm",
+        "millimeter" or "millimetre" or "millimeters" or "millimetres" => "mm",
+        "m/yr" => "m/year",
+        "cm/yr" => "cm/year",
+        "mm/yr" => "mm/year",
+        _ => value
+    };
 
     internal string? DeclaredUnit() => Declaration("unit", StringComparison.Ordinal, UnitNames);
 
@@ -178,7 +189,21 @@ internal sealed class RasterMetadata(IH5Group file, IH5Dataset data)
             ? null : new RasterReference(day, row, column, orbit);
     }
 
-    internal HashSet<double> NoData(bool displacement = false)
+    internal PhysicalSamples Samples(bool displacement = false, bool categorical = false)
+    {
+        var samples = PhysicalSamples.Read(file, data, NoData(displacement), categorical);
+        if (data.Name is "timeseries" or "velocity" or "velocityStd" &&
+            (samples.Factor != 1 || samples.Offset != 0) && UnitNames.Any(data.AttributeExists))
+        {
+            var declared = DeclaredUnit();
+            foreach (var name in UnitNames)
+                if (Hdf.Attribute(file, name) is { } unit && UnitKey(unit) != UnitKey(declared))
+                    throw new InvalidDataException("Packed displacement units must agree at the dataset and file level.");
+        }
+        return samples;
+    }
+
+    private HashSet<double> NoData(bool displacement)
     {
         var missing = new HashSet<double>();
         // Use the same metadata precedence and case rules as product admission.
@@ -222,7 +247,10 @@ internal sealed class RasterMetadata(IH5Group file, IH5Dataset data)
     }
 
     internal static RasterInfo Inspect(IH5Group file, string name, ReadBudget budget, CancellationToken token,
-        Func<int, string>? coordinateUnit = null)
+        Func<int, string>? coordinateUnit = null) => Inspect(file, name, budget, token, out _, coordinateUnit);
+
+    internal static RasterInfo Inspect(IH5Group file, string name, ReadBudget budget, CancellationToken token,
+        out PhysicalSamples samples, Func<int, string>? coordinateUnit)
     {
         var data = Hdf.Required(file, name);
         var shape = Hdf.Dimensions(data, 3);
@@ -231,6 +259,7 @@ internal sealed class RasterMetadata(IH5Group file, IH5Dataset data)
             (metadata.Get("FILE_TYPE") is { Length: > 0 } kind &&
              !string.Equals(kind, "timeseries", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("Expected a numeric displacement time series.");
+        samples = metadata.Samples(displacement: true);
         var native = CheckedAxes(metadata.Geometry(shape[1], shape[2]), coordinateUnit);
         var grid = new RasterGrid(native.Height, native.Width,
             native.Epsg ?? throw new InvalidDataException("An explicit EPSG code is required."),
