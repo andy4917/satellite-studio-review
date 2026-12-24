@@ -84,6 +84,7 @@ internal static class Operations
         Sync<ProjectKey, Dataset[]>("dataset.removed", (s, p, _) => s.Workspace.RemovedDatasets(p.ProjectId));
         Sync<RelinkDataset, Project>("dataset.relink", (s, p, t) => s.Datasets.Relink(p, t), reads: true);
         Sync<Empty, ProjectIndex>("project.list", (s, _, _) => s.Workspace.List());
+        Sync<RecentQuery, RecentIndex>("project.recent", (s, p, t) => s.Jobs.Recent(p, t));
         Sync<ProjectKey, ProjectDetail>("project.open", (s, p, _) =>
         {
             var index = s.Jobs.List(p.ProjectId);
@@ -185,6 +186,7 @@ internal static class Operations
         Sync<ProjectKey, JobIndex>("job.list", (s, p, _) => s.Jobs.List(p.ProjectId));
         Sync<JobKey, JobRecord>("job.status", (s, p, _) => s.Jobs.Get(p.ProjectId, p.JobId));
         Sync<JobKey, JobRecord>("job.dismiss", (s, p, _) => s.Jobs.Dismiss(p.ProjectId, p.JobId));
+        Async<RetryJob, JobRecord>("job.retry", JobRetries.StartAsync);
         Async<JobKey, JobRecord>("job.wait", (s, p, t) => s.Jobs.WaitAsync(p.ProjectId, p.JobId, t));
         Async<JobKey, Results>("job.results", async (s, p, t) =>
         {

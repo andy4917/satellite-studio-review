@@ -29,9 +29,11 @@ public sealed partial class Workspace
     private readonly HashSet<Guid> _newProjects = [];
     private const string Backup = "project.recovery.json";
 
-    private ProjectState ReadState(Guid id, string name = "project.json")
+    private ProjectState ReadState(Guid id) =>
+        Validate(StudioJson.Read<ProjectState>(Path.Combine(ProjectDirectory(id), "project.json")), id);
+
+    private static ProjectState Validate(ProjectState state, Guid id)
     {
-        var state = StudioJson.Read<ProjectState>(Path.Combine(ProjectDirectory(id), name));
         HashSet<Guid> ids = [];
         if (state.Schema != 1 || state.Id != id || state.Revision < 1 ||
             string.IsNullOrWhiteSpace(state.Name) || state.Name.Length > 100 ||
@@ -72,7 +74,7 @@ public sealed partial class Workspace
             token.ThrowIfCancellationRequested();
             if (Directory.Exists(destination))
                 throw new DomainException("id_conflict", "This project identifier is already in use.");
-            Directory.Move(stage, destination);
+            StudioJson.Commit(() => Directory.Move(stage, destination), token);
         }
         finally
         {
@@ -107,7 +109,17 @@ public sealed partial class Workspace
         {
             var project = ReadActive(id);
             _newProjects.Remove(id);
+            if (!project.CancelledImport) Remember(id);
             return project.View();
+        }
+    }
+
+    internal Project BeginWork(Guid id)
+    {
+        lock (_writer)
+        {
+            var state = ReadActive(id);
+            return state.CancelledImport ? Update(state with { CancelledImport = false }) : state.View();
         }
     }
 
@@ -251,14 +263,22 @@ public sealed partial class Workspace
         }
     }
 
+    private (ProjectState State, string Version) ReadCheckpoint(Guid id)
+    {
+        string path = Path.Combine(ProjectDirectory(id), Backup);
+        RequireRegularFile(path);
+        using var file = File.OpenRead(path);
+        var snapshot = Validate(StudioJson.Read<ProjectState>(file), id);
+        file.Position = 0;
+        return (snapshot, Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(file)));
+    }
+
     public RecoveryCandidate Recovery(Guid id)
     {
         lock (_writer)
         {
-            var copy = ReadState(id, Backup);
-            string path = Path.Combine(ProjectDirectory(id), Backup);
-            using var file = File.OpenRead(path);
-            return new(copy.Summary(), Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(file)));
+            var checkpoint = ReadCheckpoint(id);
+            return new(checkpoint.State.Summary(), checkpoint.Version);
         }
     }
 
@@ -274,10 +294,10 @@ public sealed partial class Workspace
                 throw new DomainException("project_readable", "The project does not need recovery.");
             }
             catch (Exception ex) when (ex is FileNotFoundException or InvalidDataException) { }
-            var snapshot = Recovery(id);
+            var snapshot = ReadCheckpoint(id);
             if (snapshot.Version != request.Version)
                 throw new DomainException("revision_conflict", "The recovery copy changed. Check it again.", true);
-            var state = ReadState(id, Backup);
+            var state = snapshot.State;
             string path = Path.Combine(folder, "project.json");
             string? preserved = null;
             if (File.Exists(path))

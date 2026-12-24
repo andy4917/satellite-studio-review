@@ -103,7 +103,7 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
         return Datasets.Read(dataset, context.Token);
     }
 
-    private static Orbit ParseOrbit(string? value) => value?.Trim().ToUpperInvariant() switch
+    internal static Orbit ParseOrbit(string? value) => value?.Trim().ToUpperInvariant() switch
     {
         "ASC" or "ASCENDING" => Orbit.Ascending,
         "DESC" or "DESCENDING" => Orbit.Descending,

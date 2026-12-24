@@ -62,20 +62,8 @@ public sealed record LocalStudy(int Schema, StudyDraft Draft, string PlanId, Gui
             !JsonElement.DeepEquals(previous.Parameters, JsonSerializer.SerializeToElement(
                 new StudyExport(Draft.ProjectId, ExportId, RunId, PlanId), StudioJson.Options)))
             throw new DomainException("plan_changed", "이전 내보내기와 다른 조건입니다.");
-        token.ThrowIfCancellationRequested();
-        if (previous.Status is JobStatus.Failed or JobStatus.Dismissed)
-            return NextAttempt(export);
-        if (previous.Status == JobStatus.Successful)
-        {
-            try { await jobs.VerifyFilesAsync(previous, token).ConfigureAwait(false); }
-            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or
-                                      DomainException { Code: "output_changed" })
-            {
-                token.ThrowIfCancellationRequested();
-                return NextAttempt(export);
-            }
-        }
-        throw new DomainException("retry_unavailable", "실패·취소된 작업이나 결과 파일이 사라지거나 변경된 작업만 다시 시도할 수 있습니다.");
+        await jobs.RequireRetryAsync(previous, token).ConfigureAwait(false);
+        return NextAttempt(export);
     }
 
     private LocalStudy NextAttempt(bool export)

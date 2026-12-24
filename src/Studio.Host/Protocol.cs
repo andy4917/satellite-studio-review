@@ -105,7 +105,7 @@ internal sealed class Protocol(Session session, Stream output)
             }
             source.Token.ThrowIfCancellationRequested();
             object result = await operation.Handle(session, request.Params, source.Token).ConfigureAwait(false);
-            if (batch && result is JobRecord job && job.Process == request.Method)
+            if (batch && result is JobRecord job && (job.Process == request.Method || request.Method == "job.retry"))
                 _submitted.Add((job.ProjectId, job.Id));
             if (result is JobRecord { Status: JobStatus.Failed or JobStatus.Dismissed })
                 Interlocked.Increment(ref _errors);

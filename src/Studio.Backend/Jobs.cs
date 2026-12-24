@@ -74,6 +74,7 @@ public sealed partial class Jobs : IAsyncDisposable
             if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any())
                 throw new DomainException("id_conflict", "An incomplete job already uses this identifier.");
             Workspace.EnsureDirectory(folder);
+            _workspace.BeginWork(projectId);
             var accepted = new JobRecord(1, projectId, jobId, process, parameters, JobStatus.Accepted,
                 DateTimeOffset.UtcNow, null, null, new("accepted", "Waiting for the compute slot.", 0), false, [], null);
             StudioJson.Save(path, accepted, replace: false);
@@ -109,15 +110,7 @@ public sealed partial class Jobs : IAsyncDisposable
             var recovery = FailurePath(path);
             bool recovering = File.Exists(recovery);
             JobRecord record = StudioJson.Read<JobRecord>(recovering ? recovery : path);
-            if (record.Schema != 1 || record.Id != jobId || record.ProjectId != projectId ||
-                record.Parameters.ValueKind != JsonValueKind.Object || string.IsNullOrWhiteSpace(record.Process) ||
-                record.Outputs.Any(item => item is null || item.Bytes < 0 || string.IsNullOrWhiteSpace(item.Name) ||
-                    item.Sha256.Length != 64 || !item.Sha256.All(Uri.IsHexDigit)) ||
-                record.Outputs.Select(item => item.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != record.Outputs.Length ||
-                (record.Status == JobStatus.Successful) != (record.Outputs.Length > 0) ||
-                (record.Status == JobStatus.Successful && (record.CancellationRequested || record.Error != null)) ||
-                (record.Status is JobStatus.Failed or JobStatus.Dismissed && record.Error == null))
-                throw new InvalidDataException("Inconsistent job identity, status or output manifest.");
+            Validate(record, projectId, jobId);
             if (recovering)
             {
                 if (record.Status != JobStatus.Failed || record.Error?.Code != WriteFailure || record.FinishedUtc is null)
@@ -140,6 +133,19 @@ public sealed partial class Jobs : IAsyncDisposable
             }
             return record;
         }
+    }
+
+    internal static void Validate(JobRecord record, Guid projectId, Guid jobId)
+    {
+        if (record.Schema != 1 || record.Id != jobId || record.ProjectId != projectId ||
+            record.Parameters.ValueKind != JsonValueKind.Object || string.IsNullOrWhiteSpace(record.Process) ||
+            record.Outputs.Any(item => item is null || item.Bytes < 0 || string.IsNullOrWhiteSpace(item.Name) ||
+                item.Sha256.Length != 64 || !item.Sha256.All(Uri.IsHexDigit)) ||
+            record.Outputs.Select(item => item.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != record.Outputs.Length ||
+            (record.Status == JobStatus.Successful) != (record.Outputs.Length > 0) ||
+            (record.Status == JobStatus.Successful && (record.CancellationRequested || record.Error != null)) ||
+            (record.Status is JobStatus.Failed or JobStatus.Dismissed && record.Error == null))
+            throw new InvalidDataException("Inconsistent job identity, status or output manifest.");
     }
 
     public JobIndex List(Guid projectId)

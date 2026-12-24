@@ -82,27 +82,28 @@ public static class StudioJson
                 if (file.Length > 32 * 1024 * 1024) throw new InvalidDataException("Metadata exceeds 32 MiB.");
                 file.Flush(flushToDisk: true);
             }
-            // Windows can briefly deny an atomic replacement while a reader
-            // holds the old file. Never delete it or rewrite the payload.
-            ReadOnlySpan<int> delays = [10, 25, 60, 125, 250];
-            for (int attempt = 0; ; attempt++)
-            {
-                try
-                {
-                    token.ThrowIfCancellationRequested();
-                    File.Move(temp, path, overwrite: replace);
-                    break;
-                }
-                catch (Exception ex) when (replace && OperatingSystem.IsWindows() && attempt < delays.Length
-                    && ex is IOException or UnauthorizedAccessException && (ex.HResult & 0xffff) is 5 or 32 or 33)
-                {
-                    Thread.Sleep(delays[attempt]);
-                }
-            }
+            Commit(() => File.Move(temp, path, overwrite: replace), token);
         }
         finally
         {
             File.Delete(temp);
+        }
+    }
+
+    // A transient Windows sharing violation can also block a first publish of a staged directory.
+    internal static void Commit(Action publish, CancellationToken token)
+    {
+        ReadOnlySpan<int> delays = [10, 25, 60, 125, 250];
+        for (int attempt = 0; ; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            try { publish(); return; }
+            catch (Exception ex) when (OperatingSystem.IsWindows() && attempt < delays.Length
+                && ex is IOException or UnauthorizedAccessException && (ex.HResult & 0xffff) is 5 or 32 or 33)
+            {
+                if (token.CanBeCanceled) token.WaitHandle.WaitOne(delays[attempt]);
+                else Thread.Sleep(delays[attempt]);
+            }
         }
     }
 }
