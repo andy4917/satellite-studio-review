@@ -165,7 +165,7 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
 
     private static Task<IReadOnlyList<string>> Publish(JobContext context, AnalysisReport report,
         (string Name, MapLayer Layer, NetworkStatus[] Network)[] maps,
-        (string Name, RasterSeries Series)[]? series = null)
+        (string Name, RasterSeries Series)[]? series = null, int referenceAreaCells = 1)
     {
         context.Progress(new("export", "Writing native cells and provenance.", 75));
         string metadata = Path.Combine(context.Directory, "summary.json");
@@ -196,7 +196,7 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
             string file = Path.Combine(context.Directory, name + ".h5");
             var metric = GeoRaster.Metric(observations.Grid.Epsg);
             DerivedSeries.Write(file, observations, context.Token,
-                projectedMetres: metric.IsProjected && metric.MetresPerUnit == 1);
+                projectedMetres: metric.IsProjected && metric.MetresPerUnit == 1, referenceAreaCells: referenceAreaCells);
             outputs.Add(file);
         }
         foreach (var input in report.Inputs) MintPyReader.VerifySources(input.Sources, context.Token);

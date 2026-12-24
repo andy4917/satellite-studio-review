@@ -68,12 +68,11 @@ public static class ScalarBands
         return declared ?? supplied;
     }
 
-    internal static (double[] Degrees, string Version) Angles(ScalarBand band, Dataset data,
-        IReadOnlyList<RasterWindow> areas, CancellationToken token)
+    internal static void VisitAngles(ScalarBand band, Dataset data, Action<Func<RasterWindow, double[]>> use,
+        CancellationToken token)
     {
         if (string.IsNullOrWhiteSpace(band.SourceVersion))
             throw new ArgumentException("Inspect the angle band and supply its source version.");
-        var values = new double[checked((int)areas.Sum(a => (long)a.Height * a.Width))];
         Visit(band, (info, read) =>
         {
             var grid = data.Grid;
@@ -92,21 +91,30 @@ public static class ScalarBands
                 "deg" => 1, "rad" => 180 / Math.PI,
                 _ => throw new DomainException("geometry_unit", "Declare degrees or radians for each angle layer.")
             };
+            use(area =>
+            {
+                if (!area.Fits(grid.Height, grid.Width)) throw new ArgumentOutOfRangeException(nameof(area));
+                var result = read(area with { Row = row + area.Row, Column = col + area.Column });
+                if (scale != 1)
+                    for (int i = 0; i < result.Length; i++) result[i] *= scale;
+                return result;
+            });
+        }, token);
+    }
+
+    internal static double[] Angles(ScalarBand band, Dataset data, IReadOnlyList<RasterWindow> areas, CancellationToken token)
+    {
+        var values = new double[checked((int)areas.Sum(a => (long)a.Height * a.Width))];
+        VisitAngles(band, data, read =>
+        {
             int offset = 0;
             foreach (var area in areas)
             {
-                if (!area.Fits(grid.Height, grid.Width)) throw new ArgumentOutOfRangeException(nameof(areas));
-                int across = Math.Min(GeoRaster.MaxWindowPixels, area.Width);
-                int rows = Math.Max(1, GeoRaster.MaxWindowPixels / across);
-                for (int y = 0; y < area.Height; y += rows)
-                    for (int x = 0; x < area.Width; x += across)
-                    {
-                        var tile = new RasterWindow(row + area.Row + y, col + area.Column + x,
-                            Math.Min(rows, area.Height - y), Math.Min(across, area.Width - x));
-                        foreach (double sample in read(tile)) values[offset++] = sample * scale;
-                    }
+                var tile = read(area);
+                tile.CopyTo(values, offset);
+                offset += tile.Length;
             }
         }, token);
-        return (values, band.SourceVersion);
+        return values;
     }
 }

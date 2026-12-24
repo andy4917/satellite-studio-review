@@ -13,7 +13,7 @@ public static class DerivedSeries
     /// Only set projectedMetres after verifying both projected coordinate axes against the EPSG definition.
     /// </summary>
     public static void Write(string path, RasterSeries series, CancellationToken token = default,
-        bool projectedMetres = false)
+        bool projectedMetres = false, int referenceAreaCells = 1)
     {
         token.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -25,7 +25,7 @@ public static class DerivedSeries
         if (series.Sources.Any(source => string.Equals(Path.GetFullPath(source.Path), target, comparison)))
             throw new IOException("A derived series cannot replace an input or its missing companion.");
 
-        var file = Prepare(series, out var cube, token);
+        var file = Prepare(series, out var cube, referenceAreaCells, token);
         if (projectedMetres)
         {
             if (series.Grid.Epsg is 4326 or 4979)
@@ -69,7 +69,8 @@ public static class DerivedSeries
         }
     }
 
-    private static H5File Prepare(RasterSeries series, out H5Dataset<Memory<double>> cube, CancellationToken token)
+    private static H5File Prepare(RasterSeries series, out H5Dataset<Memory<double>> cube, int referenceAreaCells,
+        CancellationToken token)
     {
         var grid = series.Grid;
         var dates = series.Dates;
@@ -86,9 +87,13 @@ public static class DerivedSeries
             throw new InvalidDataException("Expected matching derived time planes, dates and support.");
         if (series.Network.AsSpan().ContainsAny(NetworkStatus.Missing, NetworkStatus.Disconnected))
             throw new InvalidDataException("Resolve observation-network exclusions before writing a derived component.");
-        if (series.Reference is not { Date: { } day, Row: { } row, Column: { } column, OrbitDirection: null } ||
-            row < 0 || row >= grid.Height || column < 0 || column >= grid.Width)
-            throw new InvalidDataException("Specify the common reference date and a reference pixel in the output window.");
+        if (series.Reference is not { Date: { } day, OrbitDirection: null } reference ||
+            referenceAreaCells <= 0 || referenceAreaCells > cells ||
+            (referenceAreaCells == 1
+                ? reference.Row is not int row || reference.Column is not int col ||
+                    row < 0 || row >= grid.Height || col < 0 || col >= grid.Width
+                : reference.Row is not null || reference.Column is not null))
+            throw new InvalidDataException("Supply a reference date and either one valid pixel or an explicit common area.");
         var labels = new string[dates.Length];
         for (int i = 0; i < dates.Length; i++)
         {
@@ -106,7 +111,7 @@ public static class DerivedSeries
             Attributes = new() { ["UNIT"] = "m" }
         };
         string epsg = grid.Epsg.ToString(CultureInfo.InvariantCulture);
-        return new H5File
+        var result = new H5File
         {
             Attributes = new()
             {
@@ -124,13 +129,18 @@ public static class DerivedSeries
                 ["Y_FIRST"] = grid.YFirst,
                 ["X_STEP"] = grid.XStep,
                 ["Y_STEP"] = grid.YStep,
-                ["REF_DATE"] = labels[origin],
-                ["REF_Y"] = row,
-                ["REF_X"] = column
+                ["REF_DATE"] = labels[origin]
             },
             ["date"] = labels,
             ["timeseries"] = cube
         };
+        if (referenceAreaCells == 1)
+        {
+            result.Attributes!["REF_Y"] = reference.Row!.Value;
+            result.Attributes["REF_X"] = reference.Column!.Value;
+        }
+        else result.Attributes!["REFERENCE_AREA_CELLS"] = referenceAreaCells;
+        return result;
     }
 
     // The source is date-major and the read budget yields contiguous row-major blocks.

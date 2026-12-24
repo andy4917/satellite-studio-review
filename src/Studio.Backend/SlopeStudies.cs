@@ -91,7 +91,7 @@ public sealed partial class Studies
             if (selected.Length > SlopeAnalysis.MaxDates || cells * selected.Length > SlopeAnalysis.MaxSamples)
                 throw new ArgumentOutOfRangeException(nameof(command), "Reduce the number of selected cells or dates.");
             if (command.Incidence is { } band)
-                settings = settings with { IncidenceGridDegrees = ScalarBands.Angles(band, primary, areas, token).Degrees };
+                settings = settings with { IncidenceGridDegrees = ScalarBands.Angles(band, primary, areas, token) };
             else if (settings.IncidenceGridDegrees is { } values)
             {
                 var compact = new List<double>((int)cells);

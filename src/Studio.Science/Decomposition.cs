@@ -93,7 +93,7 @@ public static class Decomposition
         return new(Result("east", east), Result("up", up), condition, usable);
     }
 
-    private static (double East, double Up) Look(LookAngle look)
+    public static (double East, double Up) Look(LookAngle look)
     {
         if (look.IncidenceDegrees is not (>= 0 and <= 90) ||
             look.AzimuthDegrees is not (>= -360 and <= 360))

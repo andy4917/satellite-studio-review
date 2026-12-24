@@ -136,6 +136,7 @@ internal static class Operations
         Async<ExportProfile, JobRecord>("slope.export", (s, p, _) => s.Studies.StartAsync(p));
         Async<CompareRequest, JobRecord>("analysis.compare", (s, p, _) => s.Studies.StartAsync(p));
         Async<DecomposeRequest, JobRecord>("analysis.decompose", (s, p, _) => s.Studies.StartAsync(p));
+        Async<FusionRequest, JobRecord>("analysis.decomposeAligned", (s, p, _) => s.Studies.StartAsync(p));
         Sync<SurveyFile, SurveyInspection>("survey.inspect", (_, p, t) => Studies.InspectSurvey(p, t), reads: true);
         Async<SurveyTemplate, JobRecord>("survey.template", (s, p, _) => s.Studies.StartAsync(p));
         Async<SurveySave, JobRecord>("survey.save", (s, p, _) => s.Studies.StartAsync(p));
@@ -185,6 +186,7 @@ internal static class Operations
             Async<JobKey, T>(method, (s, p, t) =>
                 s.Jobs.ReadReportAsync<T>(p.ProjectId, p.JobId, name, t));
         Report<AnalysisReport>("result.analysis", "summary.json");
+        Report<FusionReport>("result.alignment", "alignment.json");
         Report<FieldReport>("result.comparison", "comparison.json");
         Report<ComparisonBasis>("study.basis", "basis.json");
         Report<RegionReport>("result.regions", "regions.json");
