@@ -127,8 +127,6 @@ public sealed partial class Studies
         var page = new PageBuilder(grid.Height, grid.Width, query.Query,
             new { query.ProjectId, query.DatasetId, query.Period, query.RelativeTo, data.Sources, data.Input });
         var area = page.Area;
-        if ((long)area.Width * area.Height > int.MaxValue)
-            throw new DomainException("overview_capacity", "Register a smaller raster window.");
         ObserveMap(data, query.Period, query.RelativeTo, null, token, overview: area, write: (offset, block, values, samples, errors) =>
         {
             for (int i = 0; i < block.Network.Length; i++)

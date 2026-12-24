@@ -30,13 +30,7 @@ public sealed partial class Studies
         {
             if (retain || focus is not null || !overview.Fits(grid.Height, grid.Width))
                 throw new ArgumentException("The overview requires a valid area and streamed results.");
-            grid = grid with
-            {
-                Height = overview.Height, Width = overview.Width,
-                XFirst = grid.XFirst + grid.XStep * overview.Column,
-                YFirst = grid.YFirst + grid.YStep * overview.Row
-            };
-            window = overview with { Row = window.Row + overview.Row, Column = window.Column + overview.Column };
+            (grid, window) = SelectedGrid(input, overview);
         }
         progress?.Invoke(new("read", "Checking sources, reference and observation network.", 5));
         var transform = basis?.Point is null ? Unanchored(input, basis) : null;
@@ -114,6 +108,21 @@ public sealed partial class Studies
             else
                 consume(i - 1, block, transform ?? throw new InvalidDataException("기준점이 먼저 읽히지 않았습니다."));
         }, token, captureExclusions);
+    }
+
+    private static (RasterGrid Grid, RasterWindow Window) SelectedGrid(Dataset source, RasterWindow area)
+    {
+        var grid = source.Grid;
+        var native = SourceWindow(source);
+        if (!area.Fits(grid.Height, grid.Width)) throw new ArgumentOutOfRangeException(nameof(area));
+        if ((long)area.Width * area.Height > int.MaxValue)
+            throw new DomainException("overview_capacity", "Register a smaller raster window.");
+        return (grid with
+        {
+            Height = area.Height, Width = area.Width,
+            XFirst = grid.XFirst + grid.XStep * area.Column,
+            YFirst = grid.YFirst + grid.YStep * area.Row
+        }, area with { Row = native.Row + area.Row, Column = native.Column + area.Column });
     }
 
     private static RasterWindow SourceWindow(Dataset input) =>
