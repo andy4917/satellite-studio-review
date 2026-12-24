@@ -150,31 +150,37 @@ internal static class CalendarFeatures
     }
 
     internal static void Evaluate(RasterSeries series, RegionInterval interval, RegionQuantity quantity,
-        DateOnly reference, int maxGap, int minimum, CancellationToken token, Span<double> values)
+        DateOnly reference, int maxGap, int minimum, CancellationToken token, Span<double> values) =>
+        Evaluate(series.Dates, series.ValuesMeters, interval, quantity, reference, maxGap, minimum, token,
+            values, series);
+
+    internal static void Evaluate(DateOnly[] dates, double[] source, RegionInterval interval,
+        RegionQuantity quantity, DateOnly reference, int maxGap, int minimum, CancellationToken token,
+        Span<double> values, RasterSeries? series = null)
     {
         if (quantity == RegionQuantity.Ols)
         {
-            Regression(series, interval, minimum, token, values);
+            Regression(dates, source, interval, minimum, token, values, series);
             return;
         }
         DateOnly start = quantity == RegionQuantity.Cumulative ? reference : interval.Start;
-        var end = Bracket.Find(series.Dates, interval.End, maxGap);
+        var end = Bracket.Find(dates, interval.End, maxGap);
         if (quantity == RegionQuantity.Stored && !end.Exact)
             throw new InvalidDataException("Stored displacement requires an exact acquisition date.");
-        var begin = quantity == RegionQuantity.Stored ? end : Bracket.Find(series.Dates, start, maxGap);
+        var begin = quantity == RegionQuantity.Stored ? end : Bracket.Find(dates, start, maxGap);
         int days = interval.End.DayNumber - start.DayNumber;
         if (quantity == RegionQuantity.Rate && days <= 0)
             throw new InvalidDataException("An average velocity requires a nonzero time interval.");
         for (int cell = 0; cell < values.Length; cell++)
         {
             if ((cell & 1023) == 0) token.ThrowIfCancellationRequested();
-            if (!RegionInput.Usable(series, cell))
+            if (series != null && !RegionInput.Usable(series, cell))
             {
                 values[cell] = double.NaN;
                 continue;
             }
-            double a = quantity == RegionQuantity.Stored ? 0 : begin.Value(series, cell);
-            double b = end.Value(series, cell);
+            double a = quantity == RegionQuantity.Stored ? 0 : begin.Value(source, values.Length, cell);
+            double b = end.Value(source, values.Length, cell);
             double value = b - a;
             if (quantity == RegionQuantity.Rate) value *= 365.25 / days;
             if (double.IsInfinity(value))
@@ -199,34 +205,33 @@ internal static class CalendarFeatures
             return new Bracket(right - 1, right, (target.DayNumber - days[right - 1].DayNumber) / (double)length);
         }
 
-        internal double Value(RasterSeries series, int cell)
+        internal double Value(double[] source, int width, int cell)
         {
             if (Left < 0) return double.NaN;
-            int width = series.Network.Length;
-            double a = series.ValuesMeters[Left * width + cell];
-            double b = series.ValuesMeters[Right * width + cell];
+            double a = source[Left * width + cell];
+            double b = source[Right * width + cell];
             if (!double.IsFinite(a) || !double.IsFinite(b)) return double.NaN;
             return Exact ? a : (1 - Weight) * a + Weight * b;
         }
     }
 
-    private static void Regression(RasterSeries series, RegionInterval interval, int minimum,
-        CancellationToken token, Span<double> values)
+    private static void Regression(DateOnly[] dates, double[] source, RegionInterval interval,
+        int minimum, CancellationToken token, Span<double> values, RasterSeries? series)
     {
-        int start = Array.BinarySearch(series.Dates, interval.Start);
+        int start = Array.BinarySearch(dates, interval.Start);
         if (start < 0) start = ~start;
         for (int cell = 0; cell < values.Length; cell++)
         {
             if ((cell & 1023) == 0) token.ThrowIfCancellationRequested();
             values[cell] = double.NaN;
-            if (!RegionInput.Usable(series, cell)) continue;
+            if (series != null && !RegionInput.Usable(series, cell)) continue;
             int count = 0;
             double xMean = 0, yMean = 0, xx = 0, xy = 0;
-            for (int i = start; i < series.Dates.Length && series.Dates[i] <= interval.End; i++)
+            for (int i = start; i < dates.Length && dates[i] <= interval.End; i++)
             {
-                double y = series.ValuesMeters[i * values.Length + cell];
+                double y = source[i * values.Length + cell];
                 if (!double.IsFinite(y)) continue;
-                double x = series.Dates[i].DayNumber - interval.Start.DayNumber;
+                double x = dates[i].DayNumber - interval.Start.DayNumber;
                 double dx = x - xMean;
                 count++;
                 xMean += dx / count;

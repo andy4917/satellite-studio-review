@@ -176,6 +176,9 @@ internal static class Operations
         Async<RankRequest, JobRecord>("analysis.ranks", (s, p, _) => s.Studies.StartAsync(p));
         Report<RankReport>("result.ranks", "ranks.json");
         Async<RankWindow, RankTile>("ranks.window", (s, p, t) => s.Studies.RankWindowAsync(p, t), reads: true);
+        Async<MoranRequest, JobRecord>("analysis.moran", (s, p, _) => s.Studies.StartAsync(p));
+        Report<MoranReport>("result.moran", "moran.json");
+        Async<NeighbourRequest, NeighbourTile>("moran.neighbours", (s, p, t) => s.Studies.NeighboursAsync(p, t), reads: true);
         return methods;
     }
 }

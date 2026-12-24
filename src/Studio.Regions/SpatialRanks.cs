@@ -2,25 +2,6 @@ using Studio.Raster;
 
 namespace Studio.Regions;
 
-public sealed record RegionCalendar(DateOnly Start, DateOnly End,
-    RegionPeriod Period = RegionPeriod.Annual, RegionQuantity Quantity = RegionQuantity.Change,
-    bool IncludePartial = true, int MaxGapDays = 0, int MinimumSamples = 3)
-{
-    public RegionInterval[] Intervals(DateOnly[] dates)
-    {
-        if (!Enum.IsDefined(Period) || !Enum.IsDefined(Quantity))
-            throw new ArgumentException("Unknown temporal aggregation.");
-        CalendarFeatures.CheckPeriod(dates, Start, End, MaxGapDays, MinimumSamples);
-        return CalendarFeatures.Intervals(dates, new(Start, End, Period: Period, Network: Quantity,
-            IncludePartial: IncludePartial));
-    }
-
-    internal void Evaluate(RasterSeries strip, RegionInterval interval, Span<double> values, CancellationToken token) =>
-        CalendarFeatures.Evaluate(strip, interval, Quantity, Start, MaxGapDays, MinimumSamples, token, values);
-
-    internal string Unit => CalendarFeatures.IsRate(Quantity) ? "m/year" : "m";
-}
-
 public enum RankDirection { Descending, Ascending }
 public enum RankAggregate { Median, Mean }
 public sealed record RankInterval(RegionInterval Period, int ValidCells, string ValuesFile, string RanksFile);
@@ -70,7 +51,7 @@ public static class SpatialRanks
             }
             string prefix = FormattableString.Invariant($"interval-{i + 1:D4}");
             fields[i] = new(intervals[i], n, prefix + "-values.tif", prefix + "-ranks.tif");
-            save(fields[i].ValuesFile, surface, calendar.Unit);
+            save(fields[i].ValuesFile, surface, calendar.UnitName());
             Assign(order.AsSpan(0, n), surface, sectors, direction, token);
             for (int j = 0; j < n; j++) values[Index(order[j])] = surface[order[j]];
             save(fields[i].RanksFile, surface, "%");
@@ -101,7 +82,7 @@ public static class SpatialRanks
                 surface[cell] = (scratch[(n - 1) / 2] + scratch[n / 2]) / 2;
             }
         }
-        return new(fields, calendar.Unit, surface, valid,
+        return new(fields, calendar.UnitName(), surface, valid,
             labels == null ? [] : CompareNeighbours(surface, grid.Width, sectors, labels, token));
     }
 

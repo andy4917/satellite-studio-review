@@ -1,10 +1,14 @@
+using System.Text.Json.Serialization;
 using Studio.Gis;
 using Studio.Raster;
 using Studio.Regions;
 
 namespace Studio.Backend;
 
-public sealed record PlateRequest(Guid ProjectId, Guid JobId, Guid RegionJobId, PlateOptions Options);
+public sealed record PlateRequest(Guid ProjectId, Guid JobId, Guid RegionJobId, PlateOptions Options,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? MoranJobId = null);
+public sealed record RadiusOrigin(Guid JobId, string Sha256, RegionInterval Interval, bool Survey,
+    Guid? BoundaryJobId, double Threshold, double CrossingMeters);
 
 /// <summary>Counts and optimality remain separate. Mask files use 0/1 on the working grid.</summary>
 public sealed record LayoutSummary(
@@ -14,12 +18,14 @@ public sealed record LayoutSummary(
 
 public sealed record PlateReport(
     int Schema, Dataset Input, Guid RegionJobId, string LabelSha256, PlateOptions Options,
-    string Unit, string PositiveDirection, PlateRepresentative[] Representatives, LayoutSummary[] Layouts);
+    string Unit, string PositiveDirection, PlateRepresentative[] Representatives, LayoutSummary[] Layouts,
+    RadiusOrigin? Moran = null);
 
 public sealed partial class Studies
 {
     public Task<JobRecord> StartAsync(PlateRequest command)
     {
+        RequireNewJob(command.JobId, command.MoranJobId);
         Workspace.RequireId(command.RegionJobId);
         if (command.JobId == command.RegionJobId)
             throw new ArgumentException("Use a new job ID for plate placement.");
@@ -39,6 +45,25 @@ public sealed partial class Studies
             if (report.Schema is not (1 or 2 or 3) ||
                 report.Schema == 3 && report.GridFingerprint != SpatialFingerprint(dataset))
                 throw GridChanged();
+            var options = command.Options;
+            RadiusOrigin? origin = null;
+            if (command.MoranJobId is Guid sourceId)
+            {
+                var record = await jobs.ResultsAsync(command.ProjectId, sourceId, token);
+                if (record.Process != "analysis.moran") throw new ArgumentException("Select a completed Moran job.");
+                var radius = await SpatialReport<MoranReport>(record, "moran.json", token);
+                if (radius.GridFingerprint != SpatialFingerprint(dataset)) throw GridChanged();
+                double threshold = radius.Options.Threshold;
+                double? first = DistanceMoran.Crossing(radius.Curve.Steps, threshold);
+                if (first != radius.Curve.CrossingMeters)
+                    throw new InvalidDataException("The crossing distance differs from the saved statistics.");
+                if (first is not > 0)
+                    throw new DomainException("moran_no_crossing", "No tested radius crossed the threshold. Supply a manual radius.");
+                string digest = record.Outputs.Single(o => o.Name == "moran.json").Sha256;
+                origin = new(sourceId, digest, radius.Interval, radius.Field != null,
+                    radius.BoundaryJobId, threshold, first.Value);
+                options = options with { RadiiMeters = options.RadiiMeters.Append(first.Value).Distinct().Order().ToArray() };
+            }
             var metric = GeoRaster.Metric(dataset.Grid.Epsg);
             if (!metric.IsProjected || metric.MetresPerUnit is not double factor || Math.Abs(factor - 1) > 1e-12)
                 throw new InvalidDataException("Plate placement needs a projected CRS in metres.");
@@ -84,7 +109,7 @@ public sealed partial class Studies
             PlateSites sites;
             if (report.Schema < 3)
             {
-                var old = PlatePlanner.Plan(Load(context, dataset), chosen, crs, command.Options, token);
+                var old = PlatePlanner.Plan(Load(context, dataset), chosen, crs, options, token);
                 foreach (var item in old.Layouts) PublishLayout(item);
                 sites = new(old.Representatives, old.Unit, old.PositiveDirection);
             }
@@ -92,12 +117,12 @@ public sealed partial class Studies
             {
                 var source = SpatialSeries(dataset, report.Conditions, token);
                 sites = PlatePlanner.Stream(dataset.Grid, SourceWindow(dataset), dataset.Component, source.Dates,
-                    SpatialFingerprint(dataset), chosen, crs, command.Options, source.Scan, PublishLayout, token);
+                    SpatialFingerprint(dataset), chosen, crs, options, source.Scan, PublishLayout, token);
             }
             context.Progress(new("export", "Saving coverage and station coordinates.", 85));
             var labelDigest = parent.Outputs.Single(a => a.Name == "regions.tif").Sha256;
-            var result = new PlateReport(2, ReportInput(dataset), command.RegionJobId, labelDigest, command.Options,
-                sites.Unit, sites.PositiveDirection, sites.Representatives, layouts.ToArray());
+            var result = new PlateReport(origin == null ? 2 : 3, ReportInput(dataset), command.RegionJobId, labelDigest, options,
+                sites.Unit, sites.PositiveDirection, sites.Representatives, layouts.ToArray(), origin);
             var json = Path.Combine(context.Directory, "plates.json");
             StudioJson.Save(json, result, replace: false);
             files.Add(json);
@@ -105,6 +130,12 @@ public sealed partial class Studies
             var current = await jobs.ResultsAsync(command.ProjectId, command.RegionJobId, token);
             if (!parent.Outputs.SequenceEqual(current.Outputs))
                 throw new DomainException("output_changed", "The selected partition has changed.");
+            if (origin != null)
+            {
+                var prior = await jobs.ResultsAsync(command.ProjectId, origin.JobId, token);
+                if (!prior.Outputs.Any(o => o.Name == "moran.json" && o.Sha256 == origin.Sha256))
+                    throw new DomainException("output_changed", "The Moran radius source changed.");
+            }
             return files;
         });
     }
