@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
 using Studio.Backend;
+using Studio.Slope;
 
 namespace Studio.Host;
 
@@ -14,7 +15,17 @@ internal static class Schema
         var envelopes = new JsonArray();
         var options = StudioJson.Options;
         options.MakeReadOnly(populateMissingResolver: true);
-        var exporter = new JsonSchemaExporterOptions { TreatNullObliviousAsNonNullable = true };
+        var exporter = new JsonSchemaExporterOptions
+        {
+            TreatNullObliviousAsNonNullable = true,
+            TransformSchemaNode = (context, node) =>
+            {
+                // Array element nullability is lost at runtime. A valid slope may still have missing interior samples.
+                if (context.TypeInfo.Type == typeof(SlopeSample[]))
+                    node["items"]!["type"] = new JsonArray("object", "null");
+                return node;
+            }
+        };
 
         JsonObject Reference(Type type)
         {

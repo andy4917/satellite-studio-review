@@ -72,7 +72,7 @@ public sealed partial class Studies
 
     // The reference and the requested windows must see the same files. Read them in order
     // under one lease, including the final source check, even when the anchor is off screen.
-    private static void VisitWithReference(Dataset input, StudyReference? basis, RasterWindow[] windows,
+    internal static void VisitWithReference(Dataset input, StudyReference? basis, IReadOnlyList<RasterWindow> windows,
         Action<int, RasterSeries, RelativeSeries> consume, CancellationToken token, bool captureExclusions = false)
     {
         if (basis?.Point is not { } point)

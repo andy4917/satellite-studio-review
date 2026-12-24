@@ -106,6 +106,17 @@ internal static class LocalCheck
                     Check(profiles[i].Millimetres.SequenceEqual(sample.Millimetres) &&
                         profiles[i].X == sample.X && profiles[i].Column == sample.Column);
                 }
+
+                var relativeId = Guid.NewGuid();
+                empty.Datasets.Attach(new(project.Id, empty.Workspace.Open(project.Id).Revision,
+                    relativeId, new(input)), limit.Token);
+                var relative = empty.Datasets.Profiles(new(project.Id, relativeId,
+                    [new(0, 1), new(1, 0), new(0, 1)], new(new(0, 0), new(2024, 1, 6))), limit.Token);
+                Check(relative.Length == 3 && relative[1].Millimetres.All(v => v is null) &&
+                    relative[0].Millimetres.SequenceEqual(relative[2].Millimetres));
+                Near(relative[0].Millimetres[0], 1);
+                Near(relative[0].Millimetres[1], 0);
+                Near(relative[0].Millimetres[4], -5);
             }
             await Call("", "plan", input, folder, "velocity", "--point", "0,1", "--mask", Path.Combine(root, "mask.h5"),
                 "--reference", "0,0", "--reference-date", "2024-01-06", "--exclude", "2024-01-21");

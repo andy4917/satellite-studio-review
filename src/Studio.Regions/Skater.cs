@@ -5,6 +5,8 @@ namespace Studio.Regions;
 /// <summary>Euclidean minimum spanning forest and deterministic, greedy within-tree SSE cuts.</summary>
 public static class Skater
 {
+    public const int MaximumK = 50;
+
     public static SkaterSweep Sweep(RasterSeries series, int[] sectors, SkaterOptions options,
         CancellationToken cancellationToken = default)
     {
@@ -69,8 +71,8 @@ public static class Skater
         if (sectors.Length != cells || sectors.Any(id => id < 0))
             throw new ArgumentException("Supply one nonnegative sector ID per raster cell. Use zero for exclusions.",
                 nameof(sectors));
-        if (maxK is < 1 or > 50)
-            throw new ArgumentOutOfRangeException(nameof(maxK), "Maximum k must be between 1 and 50.");
+        if (maxK is < 1 or > MaximumK)
+            throw new ArgumentOutOfRangeException(nameof(maxK), $"Maximum k must be between 1 and {MaximumK}.");
         return new RegionBudget(maxBytes).Take(cells, 16, "valid cell indices");
     }
 

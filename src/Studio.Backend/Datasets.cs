@@ -6,7 +6,8 @@ namespace Studio.Backend;
 
 public sealed record AttachDataset(Guid ProjectId, long ExpectedRevision, Guid DatasetId, DatasetInput Input);
 public sealed record DatasetKey(Guid ProjectId, Guid DatasetId);
-public sealed record ProfileRequest(Guid ProjectId, Guid DatasetId, StudyPoint[] Points);
+public sealed record ProfileRequest(Guid ProjectId, Guid DatasetId, StudyPoint[] Points,
+    StudyReference? RelativeTo = null);
 
 public sealed class Datasets(Workspace store)
 {
@@ -93,7 +94,14 @@ public sealed class Datasets(Workspace store)
         }
         var result = new PixelSeries[points.Length];
         int next = 0;
-        VisitWindows(snapshot, windows, (_, line) =>
+        if (request.RelativeTo is null)
+            VisitWindows(snapshot, windows, Collect, token);
+        else
+            Studies.VisitWithReference(snapshot, request.RelativeTo, windows,
+                (index, line, basis) => Collect(index, basis.Apply(line, token)), token);
+        return result;
+
+        void Collect(int _, RasterSeries line)
         {
             for (int column = 0; column < line.Grid.Width; column++)
             {
@@ -107,8 +115,7 @@ public sealed class Datasets(Workspace store)
                 };
                 foreach (var index in group) result[index] = series;
             }
-        }, token);
-        return result;
+        }
     }
 
     internal static void VisitWindows(Dataset snapshot, IReadOnlyList<RasterWindow> windows,

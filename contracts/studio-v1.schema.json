@@ -2909,6 +2909,44 @@
             ],
             "additionalProperties": false
           }
+        },
+        "relativeTo": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "point": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "row": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "row",
+                "column"
+              ],
+              "additionalProperties": false,
+              "default": null
+            },
+            "date": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date",
+              "default": null
+            }
+          },
+          "additionalProperties": false,
+          "default": null
         }
       },
       "required": [
@@ -8310,7 +8348,10 @@
                         "samples": {
                           "type": "array",
                           "items": {
-                            "type": "object",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
                             "properties": {
                               "displacement": {
                                 "type": "object",
@@ -10608,6 +10649,9 @@
         },
         "slopeDates": {
           "type": "integer"
+        },
+        "regionMaxK": {
+          "type": "integer"
         }
       },
       "required": [
@@ -10627,7 +10671,8 @@
         "displacementMapCells",
         "slopeCells",
         "slopeSamples",
-        "slopeDates"
+        "slopeDates",
+        "regionMaxK"
       ],
       "additionalProperties": false
     },
