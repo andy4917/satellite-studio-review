@@ -15,6 +15,7 @@ try
     await AcquisitionCheck.Run();
     int science = await ScienceChecks.RunAsync();
     Console.WriteLine($"PASS · 3 science kernel checks · {science} decisions agreed with the product.");
+    await PhysicalChecks.Run();
     return 0;
 }
 catch (Exception error)
