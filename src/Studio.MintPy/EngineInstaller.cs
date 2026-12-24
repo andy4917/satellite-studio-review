@@ -21,7 +21,21 @@ public static class EngineInstaller
     private static FileStream LockStore(string root) =>
         new(LocalPaths.Absolute(Path.Combine(root, "install.lock")), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
 
-    public static InstallationState Status(bool lastVerified = false)
+    // On Windows ReplaceFile can briefly leave the record absent or exclusively held.
+    private static T WithStatusLock<T>(Func<T> body)
+    {
+        using var gate = new Mutex(false, "SatSonar.EngineStatus",
+            new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false });
+        try
+        {
+            if (!gate.WaitOne(TimeSpan.FromSeconds(5))) throw new IOException("Engine status is busy.");
+        }
+        catch (AbandonedMutexException) { }
+        try { return body(); }
+        finally { gate.ReleaseMutex(); }
+    }
+
+    public static InstallationState Status(bool lastVerified = false) => WithStatusLock<InstallationState>(() =>
     {
         var root = Root;
         var path = LocalPaths.Absolute(Path.Combine(root, lastVerified ? "verified.json" : "installation.json"));
@@ -48,7 +62,7 @@ public static class EngineInstaller
             return state with { Stage = "interrupted", Error = "interrupted" };
         }
         catch (IOException ex) when ((ex.HResult & 0xffff) is 32 or 33) { return state; }
-    }
+    });
 
     private static string PythonPath(string root, Guid id) => Path.Combine(root, $"{id:N}", "python.exe");
 
@@ -92,9 +106,12 @@ public static class EngineInstaller
             try
             {
                 File.WriteAllBytes(pending, JsonSerializer.SerializeToUtf8Bytes(state));
-                // Windows MoveFileEx cannot overwrite a read handle even when it shares delete.
-                if (File.Exists(destination)) File.Replace(pending, destination, null);
-                else File.Move(pending, destination);
+                WithStatusLock(() =>
+                {
+                    if (File.Exists(destination)) File.Replace(pending, destination, null);
+                    else File.Move(pending, destination);
+                    return state;
+                });
             }
             finally { File.Delete(pending); }
             timer.Restart();

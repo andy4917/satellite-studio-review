@@ -26,6 +26,7 @@ public sealed partial class MintPyEngine
                 "MintPy did not return finite displacement on the requested acquisition dates and grid.", 0, run.LogPath);
         return run.Result(data.EngineVersion, ["timeseries.h5", "velocity.h5", "validation.json"],
             "temporalCoherence.h5", "maskTempCoh.h5", "numInvIfgram.h5",
-            "corrections.json", "correction_velocity_change.tif", "displacement.he5");
+            "corrections.json", "correction_velocity_change.tif", "displacement.he5",
+            "timeseries_before_corrections.h5", "timeseries_before_dem_error.h5", "demErr.h5");
     }
 }
