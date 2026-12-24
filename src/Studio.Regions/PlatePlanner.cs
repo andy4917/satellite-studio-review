@@ -13,41 +13,89 @@ public static class PlatePlanner
         ArgumentNullException.ThrowIfNull(selection);
         ArgumentNullException.ThrowIfNull(crs);
         ArgumentNullException.ThrowIfNull(options);
-        int count = RegionInput.Validate(series, options.MaxBytes, cancellationToken);
-        Validate(series, selection, crs, options, cancellationToken);
+        RegionInput.Validate(series, options.MaxBytes, cancellationToken);
+        var layouts = new List<PlateLayout>();
+        var sites = Solve(series.Grid, series.Window, series.Component, series.Dates,
+            RegionInput.Fingerprint(series, cancellationToken), selection, crs, options,
+            visitor => visitor(series, 0), layouts.Add, true, cancellationToken);
+        return new PlatePlan(sites.Representatives, [.. layouts], sites.Unit, sites.PositiveDirection);
+    }
+
+    /// <summary>Consume each layout before the next solve. Do not retain borrowed masks.</summary>
+    public static PlateSites Stream(RasterGrid grid, RasterWindow window, string component, DateOnly[] dates,
+        string fingerprint, SkaterSelection selection, ProjectedMetricCrs crs, PlateOptions options, RegionScan scan,
+        Action<PlateLayout> publish, CancellationToken cancellationToken) =>
+        Solve(grid, window, component, dates, fingerprint, selection, crs, options, scan, publish, false, cancellationToken);
+
+    private static PlateSites Solve(RasterGrid grid, RasterWindow window, string component, DateOnly[] dates,
+        string fingerprint, SkaterSelection selection, ProjectedMetricCrs crs, PlateOptions options, RegionScan scan,
+        Action<PlateLayout> publish, bool retain, CancellationToken cancellationToken)
+    {
+        int count = checked(grid.Width * grid.Height);
+        Validate(grid, dates, fingerprint, selection, crs, options);
+        int active = selection.Labels.Count(label => label > 0);
         var budget = new RegionBudget(options.MaxBytes)
-            .Take(count, 48, "representative values and group indices")
+            .Take(count, 17, "labels, representative values and fixed sites")
+            .Take(active, 40, "group indices")
             .Take(options.RadiiMeters.Length, 64, "radius list");
         var radii = options.RadiiMeters.Distinct().Order().ToArray();
-        budget = budget.Take(radii.Length, 256L + 2L * count, "initial and verified coverage maps");
+        budget = budget.Take(retain ? radii.Length : 1, 256L + 2L * count, "initial and verified coverage maps");
 
         var interval = new RegionInterval(options.Start, options.End);
-        var values = CalendarFeatures.Evaluate(series, interval, options.Quantity,
-            options.ReferenceDate ?? options.Start, options.MaxGapDays, options.MinimumSamples, cancellationToken);
-        // Preserve the V11 representative convention: reverse the original sign,
-        // without converting LOS to a vertical displacement.
-        for (int i = 0; i < values.Length; i++) values[i] = -values[i];
-        var groups = Groups(series, selection, options, values, ref budget, cancellationToken);
+        var values = GC.AllocateUninitializedArray<double>(count);
+        int next = 0;
+        scan((strip, offset) =>
+        {
+            int n = strip.Network.Length;
+            if (offset != next || n < 1 || n > count - offset)
+                throw new InvalidDataException("Unexpected placement input block.");
+            next += n;
+            var target = values.AsSpan(offset, n);
+            CalendarFeatures.Evaluate(strip, interval, options.Quantity, options.ReferenceDate ?? options.Start,
+                options.MaxGapDays, options.MinimumSamples, cancellationToken, target);
+            for (int i = 0; i < n; i++)
+            {
+                if (selection.Labels[offset + i] != 0 && !RegionInput.Usable(strip, i))
+                    throw new InvalidDataException("The selected groups include excluded cells.");
+                target[i] = -target[i];
+            }
+        });
+        if (next != count) throw new InvalidDataException("Incomplete placement input.");
+        var groups = Groups(selection, options, values, ref budget, cancellationToken);
         budget = budget.Take(groups.Length, 192L * radii.Length, "per-group coverage summaries");
-        var layouts = new PlateLayout[radii.Length];
-        for (int i = 0; i < radii.Length; i++)
+        bool[]? initial = null, covered = null;
+        foreach (double radius in radii)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            layouts[i] = Layout(series, options, radii[i], groups, ref budget, cancellationToken);
+            if (initial == null || retain)
+            {
+                initial = new bool[count];
+                covered = new bool[count];
+            }
+            else
+            {
+                Array.Clear(initial);
+                Array.Clear(covered!);
+            }
+            publish(Layout(grid, window, options, radius, groups, initial, covered!, ref budget, cancellationToken));
         }
-        var sign = series.Component switch { "los" => "away-from-satellite", "east" => "west", _ => "down" };
-        return new PlatePlan(groups.Select(group => group.Representative).ToArray(), layouts,
+        string sign = component switch
+        {
+            "los" => "away-from-satellite", "east" => "west", "up" => "down",
+            _ => throw new InvalidDataException("Unsupported motion component.")
+        };
+        return new PlateSites(groups.Select(group => group.Representative).ToArray(),
             CalendarFeatures.IsRate(options.Quantity) ? "m/year" : "m", sign);
     }
 
-    private static void Validate(RasterSeries series, SkaterSelection selection, ProjectedMetricCrs crs,
-        PlateOptions options, CancellationToken token)
+    private static void Validate(RasterGrid grid, DateOnly[] dates, string fingerprint, SkaterSelection selection,
+        ProjectedMetricCrs crs, PlateOptions options)
     {
-        CalendarFeatures.CheckPeriod(series, options.Start, options.End, options.MaxGapDays, options.MinimumSamples);
+        CalendarFeatures.CheckPeriod(dates, options.Start, options.End, options.MaxGapDays, options.MinimumSamples);
         if (options.ReferenceDate is { } reference && (options.Quantity != RegionQuantity.Cumulative ||
-            reference < series.Dates[0] || reference > options.Start))
+            reference < dates[0] || reference > options.Start))
             throw new ArgumentException("A cumulative reference must be observed or bracketed on or before the interval start.");
-        if (crs.Epsg != series.Grid.Epsg || !crs.IsProjected || crs.Epsg is 4326 or 4979 ||
+        if (crs.Epsg != grid.Epsg || !crs.IsProjected || crs.Epsg is 4326 or 4979 ||
             !double.IsFinite(crs.MetresPerUnit) || Math.Abs(crs.MetresPerUnit - 1) > 1e-12)
             throw new InvalidDataException("Choose a raster in a confirmed projected metre CRS matching the source EPSG.");
         if (!Enum.IsDefined(options.Target) || !Enum.IsDefined(options.Coverage) || !Enum.IsDefined(options.Quantity))
@@ -56,12 +104,12 @@ public static class PlatePlanner
             throw new ArgumentException("Supply one or more positive finite radii in metres.", nameof(options));
         if (options.MaxRelations < 1 || !double.IsFinite(options.TimeLimitSeconds) || options.TimeLimitSeconds <= 0)
             throw new ArgumentException("Choose a positive per-group relation bound and finite positive solver time limit.");
-        if (selection.Labels.Length != series.Network.Length ||
-            !string.Equals(selection.GridFingerprint, RegionInput.Fingerprint(series, token), StringComparison.Ordinal))
+        if (selection.Labels.Length != (long)grid.Width * grid.Height ||
+            !string.Equals(selection.GridFingerprint, fingerprint, StringComparison.Ordinal))
             throw new InvalidDataException("SKATER was calculated for different observations. Repeat grouping on the selected grid.");
     }
 
-    private static Group[] Groups(RasterSeries series, SkaterSelection selection, PlateOptions options,
+    private static Group[] Groups(SkaterSelection selection, PlateOptions options,
         double[] values, ref RegionBudget budget, CancellationToken token)
     {
         var byLabel = new SortedDictionary<long, List<int>>();
@@ -82,7 +130,7 @@ public static class PlatePlanner
             if ((cell & 1023) == 0) token.ThrowIfCancellationRequested();
             long label = selection.Labels[cell];
             if (label == 0) continue;
-            if (!byLabel.TryGetValue(label, out var ids) || !RegionInput.Usable(series, cell))
+            if (!byLabel.TryGetValue(label, out var ids))
                 throw new InvalidDataException("Group labels disagree with the SKATER support. Recalculate the partition.");
             ids.Add(cell);
         }
@@ -146,23 +194,21 @@ public static class PlatePlanner
         return value < previous ? target < midpoint : target > midpoint;
     }
 
-    private static PlateLayout Layout(RasterSeries series, PlateOptions options, double radius,
-        Group[] groups, ref RegionBudget budget, CancellationToken token)
+    private static PlateLayout Layout(RasterGrid grid, RasterWindow window, PlateOptions options, double radius,
+        Group[] groups, bool[] initial, bool[] covered, ref RegionBudget budget, CancellationToken token)
     {
-        var initial = new bool[series.Network.Length];
-        var covered = new bool[initial.Length];
         var stations = new List<PlateStation>();
         var reports = new List<PlateGroup>(groups.Length);
         foreach (var group in groups)
         {
             token.ThrowIfCancellationRequested();
             var scratch = budget.Take(group.Cells.Length, 272, "per-group coverage search");
-            var matrix = CoverageMatrix.Build(series.Grid, group.Cells, radius, options.Coverage,
+            var matrix = CoverageMatrix.Build(grid, group.Cells, radius, options.Coverage,
                 options.MaxRelations, scratch, token);
             var solver = new FiniteCover(matrix, group.Fixed, token);
             var solution = solver.Solve(options.TimeLimitSeconds);
             budget = budget.Take(solution.Stations.Length, 128, "selected plate stations");
-            var report = Verify(series, group, matrix, solution, radius, options.Coverage, initial, covered,
+            var report = Verify(grid, window, group, matrix, solution, radius, options.Coverage, initial, covered,
                 stations, token);
             reports.Add(report);
         }
@@ -174,7 +220,7 @@ public static class PlatePlanner
             [.. reports], [.. stations], initial, covered);
     }
 
-    private static PlateGroup Verify(RasterSeries series, Group group, CoverageMatrix matrix,
+    private static PlateGroup Verify(RasterGrid grid, RasterWindow window, Group group, CoverageMatrix matrix,
         CoverSolution solution, double radius, CoverageMode mode, bool[] initial, bool[] covered,
         List<PlateStation> stations, CancellationToken token)
     {
@@ -191,7 +237,6 @@ public static class PlatePlanner
                 throw new InvalidOperationException("Unexpected or duplicate station in the proposed cover.");
             selected[site] = true;
         }
-        var grid = series.Grid;
         int verified = 0;
         for (int i = 0; i < matrix.Count; i++)
         {
@@ -201,8 +246,8 @@ public static class PlatePlanner
             if (required[i] && !selected[i])
                 throw new InvalidOperationException("A fixed station is missing from the proposed cover.");
             if (selected[i])
-                stations.Add(new PlateStation(group.Block, group.Label, cell, series.Window.Row + row,
-                    series.Window.Column + column, grid.XFirst + (column + .5) * grid.XStep,
+                stations.Add(new PlateStation(group.Block, group.Label, cell, window.Row + row,
+                    window.Column + column, grid.XFirst + (column + .5) * grid.XStep,
                     grid.YFirst + (row + .5) * grid.YStep, group.Representative.Cell == cell, required[i]));
             foreach (int site in matrix.Row(i))
             {

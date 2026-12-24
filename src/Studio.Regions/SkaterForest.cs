@@ -5,14 +5,17 @@ internal sealed class SkaterForest
 {
     private readonly List<int> _nodes;
     private readonly int _degree;
+    private readonly int[]? _offsets;
+    private int ValueIndex(int cell) => _offsets?[cell] ?? cell;
     private readonly int[] _neighbours;
     private readonly byte[] _sizes;
     private readonly int[] _parent, _order, _group, _subtreeSize;
     private readonly double[] _sum, _difference;
 
-    internal SkaterForest(List<int> nodes, Adjacency adjacency)
+    internal SkaterForest(List<int> nodes, Adjacency adjacency, int[]? offsets)
     {
         _nodes = nodes;
+        _offsets = offsets;
         _degree = adjacency == Adjacency.Queen ? 8 : 4;
         if (nodes.Count > Array.MaxLength / _degree)
             throw new InvalidDataException("Sector exceeds the adjacency array limit. Select a smaller grid.");
@@ -46,7 +49,7 @@ internal sealed class SkaterForest
             double norm = 0;
             foreach (var feature in features)
             {
-                double delta = feature[_nodes[i]] - feature[cell];
+                double delta = feature[ValueIndex(_nodes[i])] - feature[ValueIndex(cell)];
                 norm += delta * delta;
             }
             if (!double.IsFinite(norm))
@@ -95,7 +98,7 @@ internal sealed class SkaterForest
         return node;
     }
 
-    internal SkaterBlock Partition(int block, int k, int initial, long[] labels, double[][] cuts,
+    internal SkaterBlock Partition(int block, int k, int initial, long[]? labels, double[][] cuts,
         bool split, bool annual, CancellationToken token)
     {
         var roots = new int[k];
@@ -104,8 +107,9 @@ internal sealed class SkaterForest
         var total = new double[k];
         var sse = new double[k];
         Array.Clear(_difference);
-        for (int i = 0; i < _nodes.Count; i++)
-            labels[_nodes[i]] = block * 1000L + _group[i] + 1;
+        if (labels != null)
+            for (int i = 0; i < _nodes.Count; i++)
+                labels[_nodes[i]] = block * 1000L + _group[i] + 1;
         foreach (var feature in cuts)
         {
             token.ThrowIfCancellationRequested();
@@ -114,7 +118,7 @@ internal sealed class SkaterForest
             {
                 int g = _group[i];
                 // Center before summing to preserve exact zero for constant histories.
-                _sum[i] = feature[_nodes[i]] - feature[_nodes[roots[g]]];
+                _sum[i] = feature[ValueIndex(_nodes[i])] - feature[ValueIndex(_nodes[roots[g]])];
                 total[g] += _sum[i];
             }
             for (int i = 0; i < _nodes.Count; i++)

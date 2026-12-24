@@ -2,9 +2,11 @@ using System.Text.Json;
 using Studio.Gis;
 using Studio.Raster;
 using Studio.Regions;
+using Studio.Science;
 
 namespace Studio.Backend;
 
+public sealed record SpatialConditions(StudyReference? RelativeTo = null, DateOnly[]? Exclude = null);
 public sealed record BoundaryRequest(Guid ProjectId, Guid JobId, Guid DatasetId, BoundaryStroke[] Strokes,
     Guid? ParentJobId = null, bool RepairDiagonals = false, Dictionary<int, string>? Names = null);
 
@@ -191,11 +193,47 @@ public sealed partial class Studies
         return StudioJson.Read<T>(file);
     }
 
-    private static void VisitSpatial(Dataset input, CancellationToken token, Action<RasterSeries, int> consume)
+    private static (DateOnly[] Dates, RegionScan Scan) SpatialSeries(
+        Dataset input, SpatialConditions? conditions, CancellationToken token)
+    {
+        var basis = conditions?.RelativeTo;
+        var excludes = conditions?.Exclude ?? [];
+        var omitted = excludes.ToHashSet();
+        if (omitted.Count != excludes.Length || omitted.Any(d => Array.BinarySearch(input.Dates, d) < 0) ||
+            basis?.Date is DateOnly origin && omitted.Contains(origin))
+            throw new ArgumentException("Exclude distinct acquisition dates other than the reference date.");
+        int[]? indices = omitted.Count == 0 ? null :
+            Enumerable.Range(0, input.Dates.Length).Where(i => !omitted.Contains(input.Dates[i])).ToArray();
+        DateOnly[] dates = indices is null ? input.Dates : Array.ConvertAll(indices, i => input.Dates[i]);
+        if (dates.Length < 2) throw new ArgumentException("Keep at least two acquisition dates.");
+        void Scan(Action<RasterSeries, int> consume)
+        {
+            RelativeSeries? transform = basis is null || basis.Point != null ? null : Unanchored(input, basis);
+            double[]? values = null;
+            VisitSpatial(input, token, (strip, offset) =>
+            {
+                var samples = transform?.ApplyToScanBlock(strip, token) ?? strip;
+                if (indices != null)
+                {
+                    int size = samples.Network.Length;
+                    int length = checked(size * indices.Length);
+                    if (values?.Length != length) values = GC.AllocateUninitializedArray<double>(length);
+                    for (int i = 0; i < indices.Length; i++)
+                        Array.Copy(samples.ValuesMeters, indices[i] * size, values, i * size, size);
+                    samples = samples with { Dates = dates, ValuesMeters = values };
+                }
+                consume(samples, offset);
+            }, basis?.Point, point => transform = new RelativeSeries(input.Dates, input.Component, point, basis?.Date));
+        }
+        return (dates, Scan);
+    }
+
+    private static void VisitSpatial(Dataset input, CancellationToken token, Action<RasterSeries, int> consume,
+        StudyPoint? reference = null, Action<RasterSeries>? setReference = null)
     {
         int offset = 0;
         var area = SourceWindow(input);
-        Datasets.Scan(input, null, _ => { }, strip =>
+        Datasets.Scan(input, reference, setReference ?? (_ => { }), strip =>
         {
             var tile = strip.Window;
             if (tile.Row != area.Row + offset / area.Width || tile.Column != area.Column + offset % area.Width ||

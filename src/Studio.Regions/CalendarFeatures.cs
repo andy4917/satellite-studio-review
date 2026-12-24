@@ -3,47 +3,47 @@ using Studio.Raster;
 namespace Studio.Regions;
 
 internal sealed record FeatureSet(
-    double[][] Network, double[][] Cuts, RegionInterval[] Intervals, string SseUnit, RegionBudget Budget);
+    double[][] Network, double[][] Cuts, RegionInterval[] Intervals, string SseUnit, RegionBudget Budget, int[]? FeatureIndex = null);
 
 internal static class CalendarFeatures
 {
-    internal static FeatureSet Create(RasterSeries series, SkaterOptions options, RegionBudget budget,
-        CancellationToken token)
+    internal static FeatureSet Create(DateOnly[] dates, int[] sectors, SkaterOptions options, RegionBudget budget,
+        RegionScan scan, CancellationToken token)
     {
-        CheckPeriod(series, options.Start, options.End, options.MaxGapDays, options.MinimumSamples);
+        CheckPeriod(dates, options.Start, options.End, options.MaxGapDays, options.MinimumSamples);
         if (!Enum.IsDefined(options.Network) || !Enum.IsDefined(options.Cut) ||
             !Enum.IsDefined(options.Objective) || !Enum.IsDefined(options.Period))
             throw new ArgumentException("Unknown SKATER time aggregation or cut objective.", nameof(options));
         if (options.Network == RegionQuantity.Stored && options.Period != RegionPeriod.Observed)
             throw new ArgumentException("Stored year-end features require actual observations.", nameof(options));
-        int cells = series.Network.Length;
-        var periods = new List<RegionInterval>();
-        foreach (var interval in Windows(series.Dates, options))
+        var intervals = Intervals(dates, options);
+        int first = options.Objective == CutObjective.Last ? intervals.Length - 1 : 0;
+        var cells = FeatureDomain.Create(sectors, ref budget, token);
+        var network = cells.Allocate(intervals.Length, "SKATER network features", ref budget);
+        var cuts = options.Cut == options.Network ? network[first..] :
+            cells.Allocate(intervals.Length - first, "SKATER cut features", ref budget);
+        cells.Read(scan, network, (strip, i, output) =>
         {
-            token.ThrowIfCancellationRequested();
-            budget = budget.Take(1, 96L + sizeof(double) * (long)cells, "SKATER network features");
-            periods.Add(interval);
-        }
-        if (periods.Count == 0)
+            var interval = intervals[i];
+            Evaluate(strip, interval, options.Network, options.Start,
+                options.MaxGapDays, options.MinimumSamples, token, output);
+        }, token, options.Cut == options.Network ? null : cuts, (strip, i, output) =>
+        {
+            int j = i + first;
+            var interval = intervals[j];
+            if (options.Network == RegionQuantity.Stored && j > 0)
+                interval = interval with { Start = intervals[j - 1].End };
+            Evaluate(strip, interval, options.Cut, options.Start,
+                options.MaxGapDays, options.MinimumSamples, token, output);
+        });
+        return new FeatureSet(network, cuts, intervals, IsRate(options.Cut) ? "(m/year)²" : "m²", budget, cells.Index);
+    }
+
+    internal static RegionInterval[] Intervals(DateOnly[] dates, SkaterOptions options)
+    {
+        var intervals = Windows(dates, options).ToArray();
+        return intervals.Length != 0 ? intervals :
             throw new InvalidDataException("No complete interval fits the selected dates. Adjust the period or include partial intervals.");
-        int first = options.Objective == CutObjective.Last ? periods.Count - 1 : 0;
-        if (options.Cut != options.Network)
-            budget = budget.Take(periods.Count - first, 32L + sizeof(double) * (long)cells, "SKATER cut features");
-        var network = new double[periods.Count][];
-        var cuts = new double[periods.Count - first][];
-        for (int i = 0; i < periods.Count; i++)
-        {
-            network[i] = Evaluate(series, periods[i], options.Network, options.Start,
-                options.MaxGapDays, options.MinimumSamples, token);
-            if (i < first) continue;
-            var interval = periods[i];
-            if (options.Network == RegionQuantity.Stored && i > 0)
-                interval = interval with { Start = periods[i - 1].End };
-            cuts[i - first] = options.Cut == options.Network ? network[i] :
-                Evaluate(series, interval, options.Cut, options.Start, options.MaxGapDays, options.MinimumSamples, token);
-        }
-        string sseUnit = IsRate(options.Cut) ? "(m/year)²" : "m²";
-        return new FeatureSet(network, cuts, [.. periods], sseUnit, budget);
     }
 
     // Historical plate calculations use stored observation values for the MST
@@ -77,11 +77,16 @@ internal static class CalendarFeatures
 
     internal static bool IsRate(RegionQuantity quantity) => quantity is RegionQuantity.Rate or RegionQuantity.Ols;
 
-    internal static void CheckPeriod(RasterSeries series, DateOnly start, DateOnly end, int gap, int minimum)
+    internal static void CheckPeriod(RasterSeries series, DateOnly start, DateOnly end, int gap, int minimum) =>
+        CheckPeriod(series.Dates, start, end, gap, minimum);
+
+    internal static void CheckPeriod(DateOnly[] dates, DateOnly start, DateOnly end, int gap, int minimum)
     {
+        if (dates.Length < 2)
+            throw new InvalidDataException("At least two observation dates are required.");
         if (start >= end)
             throw new ArgumentException("Choose a start date before the end date.");
-        if (start < series.Dates[0] || end > series.Dates[^1])
+        if (start < dates[0] || end > dates[^1])
             throw new InvalidDataException("The selected period extends beyond the observations. Extrapolation is disabled.");
         if (gap < 0 || minimum < 2)
             throw new ArgumentException("Use a nonnegative interpolation gap and at least two regression samples.");
@@ -139,8 +144,19 @@ internal static class CalendarFeatures
     internal static double[] Evaluate(RasterSeries series, RegionInterval interval, RegionQuantity quantity,
         DateOnly reference, int maxGap, int minimum, CancellationToken token)
     {
+        var values = new double[series.Network.Length];
+        Evaluate(series, interval, quantity, reference, maxGap, minimum, token, values);
+        return values;
+    }
+
+    internal static void Evaluate(RasterSeries series, RegionInterval interval, RegionQuantity quantity,
+        DateOnly reference, int maxGap, int minimum, CancellationToken token, Span<double> values)
+    {
         if (quantity == RegionQuantity.Ols)
-            return Regression(series, interval, minimum, token);
+        {
+            Regression(series, interval, minimum, token, values);
+            return;
+        }
         DateOnly start = quantity == RegionQuantity.Cumulative ? reference : interval.Start;
         var end = Bracket.Find(series.Dates, interval.End, maxGap);
         if (quantity == RegionQuantity.Stored && !end.Exact)
@@ -149,7 +165,6 @@ internal static class CalendarFeatures
         int days = interval.End.DayNumber - start.DayNumber;
         if (quantity == RegionQuantity.Rate && days <= 0)
             throw new InvalidDataException("An average velocity requires a nonzero time interval.");
-        var values = new double[series.Network.Length];
         for (int cell = 0; cell < values.Length; cell++)
         {
             if ((cell & 1023) == 0) token.ThrowIfCancellationRequested();
@@ -166,7 +181,6 @@ internal static class CalendarFeatures
                 throw new InvalidDataException("Displacement calculation overflowed. Check the input values and units.");
             values[cell] = value;
         }
-        return values;
     }
 
     private readonly record struct Bracket(int Left, int Right, double Weight)
@@ -196,12 +210,11 @@ internal static class CalendarFeatures
         }
     }
 
-    private static double[] Regression(RasterSeries series, RegionInterval interval, int minimum,
-        CancellationToken token)
+    private static void Regression(RasterSeries series, RegionInterval interval, int minimum,
+        CancellationToken token, Span<double> values)
     {
         int start = Array.BinarySearch(series.Dates, interval.Start);
         if (start < 0) start = ~start;
-        var values = new double[series.Network.Length];
         for (int cell = 0; cell < values.Length; cell++)
         {
             if ((cell & 1023) == 0) token.ThrowIfCancellationRequested();
@@ -226,6 +239,5 @@ internal static class CalendarFeatures
             if (!double.IsFinite(values[cell]))
                 throw new InvalidDataException("Regression overflowed. Check input displacements and units.");
         }
-        return values;
     }
 }

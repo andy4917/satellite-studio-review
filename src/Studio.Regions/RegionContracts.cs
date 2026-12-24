@@ -77,3 +77,13 @@ public sealed record PlateLayout(
 
 public sealed record PlatePlan(
     PlateRepresentative[] Representatives, PlateLayout[] Layouts, string Unit, string PositiveDirection);
+
+public sealed record SkaterRange(int Block, int KMin, int KMax, double[] Sse);
+
+/// <summary>Means of clustering features in native direction, metres or metres per year.</summary>
+public sealed record SkaterMeans(long Label, double[] Network, double[] Cuts);
+
+public sealed record SkaterProfile(SkaterSweep Sweep, SkaterRange[] Ranges, SkaterSelection? Selected,
+    SkaterMeans[] Means);
+
+public sealed record PlateSites(PlateRepresentative[] Representatives, string Unit, string PositiveDirection);
