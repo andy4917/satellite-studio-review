@@ -77,6 +77,12 @@ internal static class Operations
         Sync<ImportProject, Project>("project.import", (s, p, t) => s.Datasets.Import(p, t), reads: true);
         Sync<RenameProject, Project>("project.rename", (s, p, _) => s.Workspace.Rename(p));
         Sync<CopyProject, Project>("project.copy", (s, p, t) => s.Workspace.Copy(p, t));
+        Async<ProjectPackage, ProjectPackageInfo>("project.package", (s, p, t) =>
+            s.Workspace.PackageAsync(s.Jobs, p, t), reads: true);
+        Async<FileInput, ProjectPackageInfo>("project.inspectPackage", (s, p, t) =>
+            s.Workspace.InspectPackageAsync(p.Path, t), reads: true);
+        Async<UnpackProject, Project>("project.unpack", (s, p, t) =>
+            s.Workspace.UnpackAsync(s.Jobs, p, t), reads: true);
         Sync<ProjectChange, ProjectSummary>("project.delete", (s, p, _) =>
             s.Jobs.WhileIdle(p.ProjectId, () => s.Workspace.Delete(p)));
         Sync<ProjectChange, Project>("project.restore", (s, p, _) => s.Workspace.Restore(p));

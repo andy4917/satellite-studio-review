@@ -104,7 +104,7 @@ public static class StudyArchive
     private static async Task<Artifact[]> VerifyStreamAsync(FileStream stream, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        CheckDirectory(stream);
+        CheckDirectory(stream, 6, 7, 65536, TotalLimit);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
         var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.Ordinal);
         foreach (var entry in archive.Entries)
@@ -240,12 +240,13 @@ public static class StudyArchive
 
     // ZipArchive materializes the central directory on first use. Before it can
     // allocate, bound the directory of this fixed, single-volume, comment-free format.
-    private static void CheckDirectory(FileStream stream)
+    internal static (int Count, long Start) CheckDirectory(FileStream stream, int minCount, int maxCount,
+        int maxDirectory, long maxBytes)
     {
         const uint End = 0x06054b50, Locator64 = 0x07064b50, End64 = 0x06064b50;
         const int Footer = 22, ExtendedFooter = 56 + 20 + Footer;
-        static InvalidDataException Invalid() => new("Invalid or oversized study ZIP directory.");
-        if (stream.Length is < Footer or > TotalLimit) throw Invalid();
+        static InvalidDataException Invalid() => new("Invalid or oversized ZIP directory.");
+        if (stream.Length < Footer || stream.Length > maxBytes) throw Invalid();
         using var reader = new BinaryReader(stream, Utf8, leaveOpen: true);
         long end = stream.Length - Footer;
         stream.Position = end;
@@ -269,7 +270,9 @@ public static class StudyArchive
             if (reader.ReadUInt32() != Locator64 || reader.ReadUInt32() != 0 ||
                 reader.ReadInt64() != end || reader.ReadUInt32() != 1) throw Invalid();
         }
-        if (count is not (6 or 7) || size is <= 0 or > 65536 || size > end || start != end - size) throw Invalid();
+        if (count < minCount || count > maxCount || size <= 0 || size > maxDirectory ||
+            size > end || start != end - size) throw Invalid();
         stream.Position = 0;
+        return ((int)count, start);
     }
 }
