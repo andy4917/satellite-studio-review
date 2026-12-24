@@ -7,7 +7,20 @@ public static partial class GeoRaster
 {
     /// <summary>Publish one new Float64 GeoTIFF. NaN is missing, and true zero remains valid.</summary>
     public static void Write(string path, RasterGrid grid, double[] values, string unit,
-        string description, CancellationToken token = default)
+        string description, CancellationToken token = default) =>
+        WriteFile(path, grid, values, unit, description, token);
+
+    public static void WriteIntegers(string path, RasterGrid grid, int[] values, string description,
+        CancellationToken token = default) => WriteFile(path, grid, values, "1", description, token);
+
+    public static void WriteIntegers(string path, RasterGrid grid, long[] values, string description,
+        CancellationToken token = default) => WriteFile(path, grid, values, "1", description, token);
+
+    public static void WriteMask(string path, RasterGrid grid, bool[] values, string description,
+        CancellationToken token = default) => WriteFile(path, grid, values, "1", description, token);
+
+    private static void WriteFile(string path, RasterGrid grid, Array values, string unit,
+        string description, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var target = TiffPath(path);
@@ -79,10 +92,10 @@ public static partial class GeoRaster
             throw new IOException("The output or its GDAL sidecars already exist. Choose a new file.");
     }
 
-    private static void WriteTiles(Band band, RasterGrid grid, double[] values, CancellationToken token)
+    private static void WriteTiles(Band band, RasterGrid grid, Array values, CancellationToken token)
     {
-        // Bound both the managed buffer and GDAL's temporary native copy.
         const int tileSize = 256;
+        var tile = new double[Math.Min(grid.Height, tileSize) * Math.Min(grid.Width, tileSize)];
         for (var row = 0; row < grid.Height;)
         {
             var height = Math.Min(tileSize, grid.Height - row);
@@ -90,10 +103,17 @@ public static partial class GeoRaster
             {
                 token.ThrowIfCancellationRequested();
                 var width = Math.Min(tileSize, grid.Width - col);
-                var tile = new double[height * width];
                 for (var y = 0; y < height; y++)
-                    Array.Copy(values, (row + y) * grid.Width + col, tile, y * width, width);
-                if (Array.Exists(tile, double.IsInfinity))
+                {
+                    int start = (row + y) * grid.Width + col;
+                    int dest = y * width;
+                    if (values is bool[] mask)
+                    {
+                        for (int x = 0; x < width; x++) tile[dest + x] = mask[start + x] ? 1 : 0;
+                    }
+                    else Array.Copy(values, start, tile, dest, width);
+                }
+                if (values is double[] && tile.AsSpan(0, height * width).ContainsAny(double.NegativeInfinity, double.PositiveInfinity))
                     throw new ArgumentException("Infinite pixels are not valid. Use NaN for missing data.", nameof(values));
                 Check(band.WriteRaster(col, row, width, height, tile, width, height, 0, 0));
                 col += width;

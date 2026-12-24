@@ -24,7 +24,7 @@ public sealed class MapBuilder
     private int _offset;
     private SummaryBuilder _stats;
 
-    // Include a network byte, sample count and the double conversion for sample export.
+    // Preserve the map budget, including one Float64 plane of headroom for export.
     public static int MaxCells(Measure measure) =>
         (int)(RasterLimits.DefaultBytes / (sizeof(byte) + sizeof(int) +
             sizeof(double) * (measure == Measure.Velocity ? 3 : 2)));

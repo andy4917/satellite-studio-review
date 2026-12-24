@@ -194,6 +194,7 @@ internal static class LocalCheck
                 throw new InvalidDataException("변경된 지도 조각을 이전 원본의 값으로 읽었습니다.");
             }
             catch (SourceChangedException error) { Check(error.Path == copy); }
+            CheckTileWrites(root, limit.Token);
 
             stage = "현장 계측과 공통 관측일";
             string[] compare = ["compare", folder, Path.Combine(root, "field.csv"), "--positive", "down", "--incidence", "60",
@@ -326,6 +327,25 @@ internal static class LocalCheck
     {
         if (actual is not double value || !double.IsFinite(value) || Math.Abs(value - expected) > 1e-7)
             throw new InvalidDataException($"기대값 {expected}, 실제 {actual}");
+    }
+
+    private static void CheckTileWrites(string root, CancellationToken token)
+    {
+        var grid = new RasterGrid(259, 257, 32652, 400000, 4100000, 20, -20);
+        var all = new RasterWindow(0, 0, grid.Height, grid.Width);
+        int size = grid.Height * grid.Width;
+        int[] counts = Enumerable.Range(0, size).Select(i => i % 131).ToArray();
+        long[] labels = Enumerable.Range(0, size).Select(i => i == 0 ? 0L : 8_000_000_000L + i).ToArray();
+        bool[] flags = Array.ConvertAll(counts, n => n % 3 == 1);
+        string a = Path.Combine(root, "counts.tif"), b = Path.Combine(root, "zones.tif"), c = Path.Combine(root, "mask.tif");
+        GeoRaster.WriteIntegers(a, grid, counts, "Samples", token);
+        GeoRaster.WriteIntegers(b, grid, labels, "Labels", token);
+        GeoRaster.WriteMask(c, grid, flags, "Covered", token);
+        var samples = GeoRaster.ReadWindow(a, all, token).Values;
+        var zones = GeoRaster.ReadWindow(b, all, token).Values;
+        var coverage = GeoRaster.ReadWindow(c, all, token).Values;
+        for (int i = 0; i < size; i++)
+            Check(samples[i] == counts[i] && zones[i] == labels[i] && coverage[i] == (flags[i] ? 1 : 0));
     }
 
     private static void WriteInputs(string root)

@@ -57,7 +57,7 @@ public sealed partial class Studies
                 string Mask(string kind, bool[] flags)
                 {
                     string path = Path.Combine(context.Directory, $"{prefix}-{kind}.tif");
-                    GeoRaster.Write(path, data.Grid, Array.ConvertAll(flags, b => b ? 1.0 : 0.0), "1",
+                    GeoRaster.WriteMask(path, data.Grid, flags,
                         $"Plate coverage ({kind}, 1 = covered)", token);
                     files.Add(path);
                     return Path.GetFileName(path);

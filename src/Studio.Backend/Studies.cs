@@ -178,7 +178,9 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
                 $"{layer.Summary.Component} {layer.Summary.Measure} (+{layer.Summary.PositiveDirection})");
             if (layer.FitRmseMm is not null)
                 WriteRaster(name + "-fit-rmse", layer.FitRmseMm, "mm", "Trend fit residual RMS");
-            WriteRaster(name + "-samples", Array.ConvertAll(layer.Samples, n => (double)n), "1", "Usable acquisitions");
+            string counts = Path.Combine(context.Directory, name + "-samples.tif");
+            GeoRaster.WriteIntegers(counts, layer.Summary.Grid, layer.Samples, "Usable acquisitions", context.Token);
+            outputs.Add(counts);
         }
         foreach (var (name, observations) in series ?? [])
         {

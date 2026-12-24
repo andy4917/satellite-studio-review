@@ -38,7 +38,7 @@ public sealed partial class Studies
                 var chosen = Skater.Select(sweep, k, command.KByBlock, context.Token);
                 selected = new PartitionScore(chosen.K, chosen.Sse, chosen.Blocks);
                 string labels = Path.Combine(context.Directory, "regions.tif");
-                GeoRaster.Write(labels, data.Grid, Array.ConvertAll(chosen.Labels, n => (double)n), "1",
+                GeoRaster.WriteIntegers(labels, data.Grid, chosen.Labels,
                     "SKATER label (block * 1000 + group, 0 = excluded)", context.Token);
                 files.Add(labels);
             }
