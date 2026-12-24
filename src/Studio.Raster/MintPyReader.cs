@@ -6,6 +6,7 @@ namespace Studio.Raster;
 public static class MintPyReader
 {
     private delegate RasterSeries ReadBlock(RasterWindow window);
+    private sealed record QualityLayer(Hdf.TileReader Reader, HashSet<double> Missing, double? Threshold);
 
     public static RasterInfo Inspect(string path, string dataset = "timeseries",
         CancellationToken cancellationToken = default, Func<int, string>? coordinateUnit = null)
@@ -20,7 +21,7 @@ public static class MintPyReader
     public static RasterSeries Read(string path, RasterReadOptions? options = null,
         CancellationToken cancellationToken = default)
     {
-        return Open(path, options ?? new(), cancellationToken, (_, window, _, read) => read(window));
+        return Open(path, options ?? new(), cancellationToken, (scan, _, read) => read(scan.Window));
     }
 
     /// <summary>
@@ -36,12 +37,22 @@ public static class MintPyReader
     /// <summary>Consume an optional reference pixel before the first block, under the
     /// same leases and final fingerprint check. Its coordinates are relative to the scan.
     /// As with a block, copy needed values before returning from the callback.</summary>
+    public delegate RasterScan ReadBlocks((int Row, int Column, Action<RasterSeries> Consume)? reference,
+        Action<RasterSeries>? visit);
+
     public static RasterScan Scan(string path, RasterReadOptions options,
         (int Row, int Column, Action<RasterSeries> Consume)? reference,
-        Action<RasterSeries>? visit, CancellationToken cancellationToken)
+        Action<RasterSeries>? visit, CancellationToken cancellationToken) =>
+        WithScan(path, options, (_, run) => run(reference, visit), cancellationToken);
+
+    /// <summary>All companion files are leased before the callback. Consume the blocks
+    /// synchronously and publish only after the final fingerprint check returns.</summary>
+    public static T WithScan<T>(string path, RasterReadOptions options, Func<RasterScan, ReadBlocks, T> consume,
+        CancellationToken cancellationToken)
     {
-        return Open(path, options, cancellationToken, (info, window, chunk, read) =>
+        return Open(path, options, cancellationToken, (scan, chunk, read) => consume(scan, (reference, visit) =>
         {
+            var window = scan.Window;
             if (reference is { } point)
             {
                 var pixel = new RasterWindow(point.Row, point.Column, 1, 1);
@@ -49,17 +60,15 @@ public static class MintPyReader
                     throw new ArgumentOutOfRangeException(nameof(reference));
                 point.Consume(read(pixel with { Row = window.Row + point.Row, Column = window.Column + point.Column }));
             }
-            int capacity = new ReadBudget(options.MaxBytes).ScanCapacity(info.Dates.Length);
-            SourceFingerprint[]? sources = null;
+            int capacity = new ReadBudget(options.MaxBytes).ScanCapacity(scan.Native.Dates.Length);
             foreach (var tile in ReadBudget.Tiles(window, capacity, chunk?.Rows ?? 1, chunk?.Columns ?? 1))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var part = read(tile);
-                sources ??= [.. part.Sources];
                 visit?.Invoke(part);
             }
-            return new RasterScan(info, Crop(info.Grid, window), window, sources!);
-        }, scan: true);
+            return scan;
+        }), scan: true);
     }
 
     /// <summary>Read selected windows under one set of source leases. Positions are relative
@@ -70,8 +79,9 @@ public static class MintPyReader
         ArgumentNullException.ThrowIfNull(requests);
         ArgumentNullException.ThrowIfNull(visit);
         if (requests.Count == 0) throw new ArgumentException("Select at least one window.");
-        Open(path, options, token, (_, area, _, read) =>
+        Open(path, options, token, (scan, _, read) =>
         {
+            var area = scan.Window;
             for (int i = 0; i < requests.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
@@ -86,7 +96,7 @@ public static class MintPyReader
     }
 
     private static T Open<T>(string path, RasterReadOptions options, CancellationToken cancellationToken,
-        Func<RasterInfo, RasterWindow, Hdf.SeriesChunk?, ReadBlock, T> process, bool scan = false)
+        Func<RasterScan, Hdf.SeriesChunk?, ReadBlock, T> process, bool scan = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -109,9 +119,27 @@ public static class MintPyReader
             if (chunk is not null)
                 budget = budget.Reserve(chunk.ExtraBytes, 1, "displacement chunk cache");
             double[]? previous = null;
-            return process(info, window, chunk, Read);
+            return WithQuality(options.MaskPath, "mask", null, mask =>
+                WithQuality(options.CoherencePath, "temporalCoherence", options.CoherenceThreshold, coherence =>
+                    ObservationNetwork.WithReader(Path.GetDirectoryName(path)!, files, info, metadata, cancellationToken,
+                        network => process(new(info, Crop(native, window), window, files.Snapshot()), chunk,
+                            block => Read(block, mask, coherence, network)))));
 
-            RasterSeries Read(RasterWindow block)
+            T WithQuality(string? input, string name, double? threshold, Func<QualityLayer?, T> consume)
+            {
+                if (input is null) return consume(null);
+                return Hdf.WithFile(files.Required(input), owner =>
+                {
+                    var plane = Hdf.Required(owner, name);
+                    var shape = Hdf.Dimensions(plane, 2);
+                    var meta = new RasterMetadata(owner, plane);
+                    meta.RequireAligned(shape[0], shape[1], info, name);
+                    return consume(new(new(plane), meta.NoData(), threshold));
+                });
+            }
+
+            RasterSeries Read(RasterWindow block, QualityLayer? mask, QualityLayer? coherence,
+                ObservationNetwork.Reader readNetwork)
             {
                 int depth = info.Dates.Length;
                 long cells = (long)block.Height * block.Width;
@@ -129,15 +157,12 @@ public static class MintPyReader
                 }
                 var eligible = new bool[(int)cells];
                 Array.Fill(eligible, true);
-                if (options.MaskPath is { } maskPath)
-                    ApplyQuality(files.Required(maskPath), "mask", null, info, block, eligible, exclusions,
-                        workspace, cancellationToken);
-                if (options.CoherencePath is { } qualityPath)
-                    ApplyQuality(files.Required(qualityPath), "temporalCoherence", options.CoherenceThreshold,
-                        info, block, eligible, exclusions, workspace, cancellationToken);
+                if (mask is not null)
+                    ApplyQuality(mask, block, eligible, exclusions, workspace, cancellationToken);
+                if (coherence is not null)
+                    ApplyQuality(coherence, block, eligible, exclusions, workspace, cancellationToken);
 
-                var network = ObservationNetwork.Read(Path.GetDirectoryName(path)!, files, info,
-                    metadata, block, workspace, cancellationToken);
+                var network = readNetwork(block, workspace);
                 for (int cell = 0; cell < eligible.Length; cell++)
                     if (network[cell] is NetworkStatus.Missing or NetworkStatus.Disconnected)
                         eligible[cell] = false;
@@ -207,34 +232,26 @@ public static class MintPyReader
                 nameof(options));
     }
 
-    private static void ApplyQuality(string path, string name, double? threshold, RasterInfo info,
-        RasterWindow window, bool[] eligible, QualityExclusion[]? exclusions, ReadBudget workspace, CancellationToken token)
+    private static void ApplyQuality(QualityLayer layer, RasterWindow window, bool[] eligible,
+        QualityExclusion[]? exclusions, ReadBudget workspace, CancellationToken token)
     {
-        Hdf.WithFile(path, file =>
+        var (reader, missing, threshold) = layer;
+        workspace.CheckChunk(reader.Data);
+        int offset = 0;
+        foreach (var tile in workspace.Tiles(window, 16))
         {
-            var data = Hdf.Required(file, name);
-            var shape = Hdf.Dimensions(data, 2);
-            var metadata = new RasterMetadata(file, data);
-            metadata.RequireAligned(shape[0], shape[1], info, name);
-            workspace.CheckChunk(data);
-            var missing = metadata.NoData();
-            int offset = 0;
-            foreach (var tile in workspace.Tiles(window, 16))
+            token.ThrowIfCancellationRequested();
+            foreach (double value in reader.Read(tile))
             {
-                token.ThrowIfCancellationRequested();
-                foreach (double value in Hdf.ReadTile(data, tile))
-                {
-                    bool valid = double.IsFinite(value) && !missing.Contains(value);
-                    if (valid && (threshold.HasValue ? value is < 0 or > 1 : value is not (0 or 1)))
-                        throw new InvalidDataException($"Invalid {name} value: {value}.");
-                    bool keep = valid && value >= (threshold ?? 1);
-                    if (!keep && eligible[offset] && exclusions is not null)
-                        exclusions[offset] = threshold.HasValue ? QualityExclusion.Coherence : QualityExclusion.Mask;
-                    eligible[offset++] &= keep;
-                }
+                bool valid = double.IsFinite(value) && !missing.Contains(value);
+                if (valid && (threshold.HasValue ? value is < 0 or > 1 : value is not (0 or 1)))
+                    throw new InvalidDataException($"Invalid {reader.Data.Name} value: {value}.");
+                bool keep = valid && value >= (threshold ?? 1);
+                if (!keep && eligible[offset] && exclusions is not null)
+                    exclusions[offset] = threshold.HasValue ? QualityExclusion.Coherence : QualityExclusion.Mask;
+                eligible[offset++] &= keep;
             }
-            return offset;
-        });
+        }
     }
 
     private static void ReadValues(IH5Dataset data, RasterInfo info, RasterWindow window,

@@ -29,8 +29,8 @@ public sealed record LocalStudy(int Schema, StudyDraft Draft, string PlanId, Gui
     {
         var root = LocalPaths.Absolute(directory);
         var draft = new StudyDraft(Guid.NewGuid(), Guid.NewGuid(), period, basis, focus);
-        var data = Datasets.ForPlanning(draft.DatasetId, input, token);
-        var plan = Studies.Plan(draft, data, token);
+        var (data, plan) = Datasets.WithScan(draft.DatasetId, input,
+            (dataset, run) => (dataset, Studies.Plan(draft, dataset, token, run)), token);
         token.ThrowIfCancellationRequested();
         if (!plan.CanRun) return plan;
         // Do not create a project, directory or lock until all scientific choices are valid.

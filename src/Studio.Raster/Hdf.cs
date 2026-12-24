@@ -106,19 +106,26 @@ internal static class Hdf
         return data.Read<string[]>();
     }
 
-    internal static double[] Numbers(IH5Dataset data, ulong[] start, ulong[] size)
+    internal static double[] Numbers(IH5Dataset data, ulong[] start, ulong[] size, H5DatasetAccess access = default)
     {
         var selection = new HyperslabSelection(start.Length, start, size);
-        return Numeric(data.Type, null, data, selection);
+        return Numeric(data.Type, null, data, selection, access: access);
     }
 
-    internal static double[] ReadTile(IH5Dataset data, RasterWindow tile, int? epoch = null)
+    /// <summary>Chunk identifiers are dataset-local. Retain one bounded cache per open dataset.</summary>
+    internal sealed class TileReader(IH5Dataset data)
     {
-        ulong r = (ulong)tile.Row, c = (ulong)tile.Column;
-        ulong h = (ulong)tile.Height, w = (ulong)tile.Width;
-        return epoch.HasValue
-            ? Numbers(data, [(ulong)epoch.Value, r, c], [1, h, w])
-            : Numbers(data, [r, c], [h, w]);
+        private readonly H5DatasetAccess _access = new(ChunkCache: ChunkCache.DefaultReadingChunkCacheFactory());
+        internal IH5Dataset Data => data;
+
+        internal double[] Read(RasterWindow tile, int? epoch = null)
+        {
+            ulong r = (ulong)tile.Row, c = (ulong)tile.Column;
+            ulong h = (ulong)tile.Height, w = (ulong)tile.Width;
+            return epoch.HasValue
+                ? Numbers(data, [(ulong)epoch.Value, r, c], [1, h, w], _access)
+                : Numbers(data, [r, c], [h, w], _access);
+        }
     }
 
     internal sealed record SeriesChunk(int Days, int Rows, int Columns, H5DatasetAccess Access, long ExtraBytes)
@@ -180,11 +187,12 @@ internal static class Hdf
     }
 
     private static double[] Numeric(IH5DataType type, IH5Attribute? attribute,
-        IH5Dataset? data, Selection? selection, SeriesBuffer? buffer = null, int count = 0)
+        IH5Dataset? data, Selection? selection, SeriesBuffer? buffer = null, int count = 0,
+        H5DatasetAccess access = default)
     {
         T[] Read<T>() where T : unmanaged => buffer is not null
             ? buffer.Decode<T>(selection!, count)
-            : attribute is null ? data!.Read<T[]>(fileSelection: selection) : attribute.Read<T[]>();
+            : attribute is null ? ((NativeDataset)data!).Read<T[]>(access, fileSelection: selection) : attribute.Read<T[]>();
 
         double[] ConvertValues<T>() where T : unmanaged, INumberBase<T> =>
             buffer is not null ? buffer.Convert(Read<T>(), count) :

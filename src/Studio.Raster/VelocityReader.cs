@@ -8,7 +8,8 @@ public static class VelocityReader
 {
     private sealed record Plane(IH5Dataset Data, HashSet<double> Missing)
     {
-        public double[] Values(RasterWindow block) => Hdf.ReadTile(Data, block);
+        private readonly Hdf.TileReader _reader = new(Data);
+        public double[] Values(RasterWindow block) => _reader.Read(block);
         public bool Present(double value) => double.IsFinite(value) && !Missing.Contains(value);
     }
 

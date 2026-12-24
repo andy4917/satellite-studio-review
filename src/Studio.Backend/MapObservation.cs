@@ -13,7 +13,7 @@ public sealed partial class Studies
     }
 
     private static Observation ObserveMap(Dataset input, Period period, StudyReference? basis, StudyPoint? focus,
-        CancellationToken token, Action<ProgressInfo>? progress = null)
+        CancellationToken token, Action<ProgressInfo>? progress = null, MintPyReader.ReadBlocks? prepared = null)
     {
         token.ThrowIfCancellationRequested();
         var grid = input.Grid;
@@ -45,7 +45,7 @@ public sealed partial class Studies
             }
             offset += block.Network.Length;
             progress?.Invoke(new("fit", "Processing observation blocks.", 5 + (int)(65L * offset / network.Length)));
-        }, token);
+        }, token, prepared);
         var gaps = Reference().Gaps(basis?.Date is DateOnly date ? dates.Append(date).Distinct().Order().ToArray() : dates);
         var result = fit.Finish();
         PointReading? reading = target is int i

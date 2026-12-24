@@ -15,9 +15,10 @@ public sealed partial class Studies
         return Plan(draft, store.Find(draft.ProjectId, draft.DatasetId), token);
     }
 
-    internal static StudyPlan Plan(StudyDraft draft, Dataset input, CancellationToken token)
+    internal static StudyPlan Plan(StudyDraft draft, Dataset input, CancellationToken token,
+        MintPyReader.ReadBlocks? prepared = null)
     {
-        var observed = ObserveMap(input, draft.Period, draft.RelativeTo, draft.Focus, token);
+        var observed = ObserveMap(input, draft.Period, draft.RelativeTo, draft.Focus, token, prepared: prepared);
         return Describe(draft, input, observed, token);
     }
 

@@ -48,6 +48,7 @@ static async Task Compare()
         "Desk.bounds proves Desk.Containment using [Desk.within] with axioms #[propext, Classical.choice, Quot.sound]",
         "Desk.extendRow proves Desk.RowExtension using [Desk.adjacent, Desk.within] with axioms #[Quot.sound, propext, Classical.choice]",
         "Desk.excluded proves Desk.NoFit using [Desk.skipFit, Desk.cell, Desk.read, Desk.adjust, Desk.offset] with axioms #[propext, Quot.sound]",
+        "Desk.reuse proves Desk.BudgetSafety using [Desk.covers] with axioms #[propext, Quot.sound]",
         "Desk.advance proves Desk.Progress using [Desk.extent] with axioms #[Classical.choice, propext, Quot.sound]"
     ];
     var checks = audit.ReplaceLineEndings("\n").TrimEnd().Split('\n');
@@ -140,6 +141,34 @@ static async Task Compare()
                 throw new InvalidDataException("Unexpected support, rate or residual.");
             Match("skip", gate, link, skipped);
         }
+
+    void Budgets(IEnumerable<long> limits)
+    {
+        ReadBudget? previous = null;
+        foreach (long room in limits)
+        {
+            var current = new ReadBudget(room);
+            bool hit = current.Covers(previous);
+            if (!hit) previous = current;
+            Match("budget", room, hit, previous!.Value.Bytes);
+        }
+    }
+    long[] limits = [0, 1, RasterLimits.DefaultBytes, long.MaxValue];
+    foreach (long a in limits)
+        foreach (long b in limits)
+            foreach (long c in limits)
+                Budgets([a, b, c]);
+    long budgetSeed = 102721;
+    for (int i = 0; i < 32; i++)
+    {
+        var trace = new long[128];
+        for (int j = 0; j < trace.Length; j++)
+        {
+            budgetSeed = budgetSeed * 48271 % int.MaxValue;
+            trace[j] = budgetSeed % (RasterLimits.DefaultBytes + 1);
+        }
+        Budgets(trace);
+    }
 
     void Walk(int start, int size, int limit, int edge)
     {

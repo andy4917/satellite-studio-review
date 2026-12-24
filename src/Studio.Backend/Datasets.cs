@@ -23,28 +23,24 @@ public sealed class Datasets(Workspace store)
     private static Dataset Inspect(Guid datasetId, DatasetInput selection, CancellationToken token)
     {
         var input = Normalise(selection);
-        // Inspect the complete selection before committing it. A readable footprint with
-        // no usable samples can be explored, but StudyPolicy still blocks publication.
         var scan = MintPyReader.Scan(input.Path, Options(input), cancellationToken: token);
-        var series = scan.Native;
         token.ThrowIfCancellationRequested();
+        return FromScan(datasetId, input, scan);
+    }
+
+    private static Dataset FromScan(Guid datasetId, DatasetInput input, RasterScan scan)
+    {
+        var series = scan.Native;
         return new Dataset(datasetId, DateTimeOffset.UtcNow, input, scan.Grid, series.Dates,
             series.Component, series.PositiveDirection, series.SourceUnit, series.Reference, scan.Sources);
     }
 
-    /// <summary>For a local plan the subsequent fit checks every cell. Establish the source
-    /// identity and native pixel origin here without decoding the entire cube twice.</summary>
-    internal static Dataset ForPlanning(Guid id, DatasetInput selection, CancellationToken token)
+    internal static T WithScan<T>(Guid id, DatasetInput selection, Func<Dataset, MintPyReader.ReadBlocks, T> consume,
+        CancellationToken token)
     {
         var input = Normalise(selection);
-        var native = MintPyReader.Inspect(input.Path, input.Dataset, token, Gis.GeoRaster.CoordinateUnit).Grid;
-        var area = input.Window ?? new RasterWindow(0, 0, native.Height, native.Width);
-        if (!area.Fits(native.Height, native.Width))
-            throw new ArgumentOutOfRangeException(nameof(selection), "원본 격자 안의 영역을 선택하세요.");
-        var cell = Load(input with { Window = area with { Height = 1, Width = 1 } }, token);
-        var grid = cell.Grid with { Height = area.Height, Width = area.Width };
-        return new Dataset(id, DateTimeOffset.UtcNow, input, grid, cell.Dates, cell.Component,
-            cell.PositiveDirection, cell.SourceUnit, cell.Reference, cell.Sources);
+        return MintPyReader.WithScan(input.Path, Options(input) with { CaptureExclusions = true },
+            (scan, run) => consume(FromScan(id, input, scan), run), token);
     }
 
     public static RasterSeries Read(Dataset snapshot, CancellationToken token)
@@ -105,7 +101,9 @@ public sealed class Datasets(Workspace store)
                 var group = cells[next++];
                 var series = Displacement.Sample(line, 0, column) with
                 {
-                    Row = group.Key.Row, Column = group.Key.Column, X = line.ColumnCenter(column)
+                    Row = group.Key.Row,
+                    Column = group.Key.Column,
+                    X = line.ColumnCenter(column)
                 };
                 foreach (var index in group) result[index] = series;
             }
@@ -154,27 +152,27 @@ public sealed class Datasets(Workspace store)
         new(input.Dataset, input.Window, input.MaskPath, input.CoherencePath, input.CoherenceThreshold)
         { CoordinateUnit = Gis.GeoRaster.CoordinateUnit };
 
-    private static RasterSeries Load(DatasetInput input, CancellationToken token) =>
-        MintPyReader.Read(input.Path, Options(input), token);
-
     internal static void Scan(Dataset snapshot, StudyPoint? point, Action<RasterSeries> setReference,
-        Action<RasterSeries> consume, CancellationToken token)
+        Action<RasterSeries> consume, CancellationToken token, MintPyReader.ReadBlocks? prepared)
     {
         var input = Normalise(snapshot.Input);
         (int, int, Action<RasterSeries>)? reference = point is null ? null : (point.Row, point.Column, cell =>
         {
             CheckWindow(snapshot, new(point.Row, point.Column, 1, 1), cell);
             setReference(cell);
-        });
-        var options = Options(input) with { CaptureExclusions = true };
-        var scan = MintPyReader.Scan(input.Path, options, reference, block =>
+        }
+        );
+        void Accept(RasterSeries block)
         {
             if (!snapshot.Sources.SequenceEqual(block.Sources) || !snapshot.Dates.SequenceEqual(block.Dates) ||
                 snapshot.Component != block.Component || snapshot.SourceUnit != block.SourceUnit ||
                 snapshot.Reference != block.Reference)
                 throw new SourceChangedException(input.Path);
             consume(block);
-        }, token);
+        }
+        var scan = prepared is null
+            ? MintPyReader.Scan(input.Path, Options(input) with { CaptureExclusions = true }, reference, Accept, token)
+            : prepared(reference, Accept);
         if (scan.Grid != snapshot.Grid || !snapshot.Sources.SequenceEqual(scan.Sources))
             throw new SourceChangedException(input.Path);
     }

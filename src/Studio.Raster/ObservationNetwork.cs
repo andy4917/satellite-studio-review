@@ -7,24 +7,27 @@ internal static class ObservationNetwork
 {
     private readonly record struct Edge(int Plane, int A, int B, double Reference);
 
-    private sealed record Graph(IH5Dataset Phase, IH5Dataset? Quality, double? Threshold,
+    private sealed record Graph(Hdf.TileReader Phase, Hdf.TileReader? Quality, double? Threshold,
         HashSet<double> PhaseMissing, HashSet<double> QualityMissing, List<Edge> Edges, int ReferenceRow,
         int ReferenceColumn, bool Connected);
 
-    internal static NetworkStatus[] Read(string folder, SourceFiles files, RasterInfo info,
-        RasterMetadata metadata, RasterWindow window, ReadBudget budget, CancellationToken token)
+    internal delegate NetworkStatus[] Reader(RasterWindow window, ReadBudget budget);
+
+    internal static T WithReader<T>(string folder, SourceFiles files, RasterInfo info,
+        RasterMetadata metadata, CancellationToken token, Func<Reader, T> process)
     {
-        var states = new NetworkStatus[window.Height * window.Width];
         if (info.Component != "los")
-        {
-            Array.Fill(states, NetworkStatus.NotApplicable);
-            return states;
-        }
+            return process((window, _) =>
+            {
+                var states = new NetworkStatus[window.Height * window.Width];
+                Array.Fill(states, NetworkStatus.NotApplicable);
+                return states;
+            });
 
         string? countPath = files.Optional(Path.Combine(folder, "numInvIfgram.h5"));
         string? stackPath = files.Optional(Path.Combine(folder, "inputs", "ifgramStack.h5"));
         if (countPath is null)
-            return states;
+            return process((window, _) => new NetworkStatus[window.Height * window.Width]);
 
         return Hdf.WithFile(countPath, countsFile =>
         {
@@ -32,11 +35,28 @@ internal static class ObservationNetwork
             var shape = Hdf.Dimensions(counts, 2);
             var countMetadata = new RasterMetadata(countsFile, counts);
             countMetadata.RequireAligned(shape[0], shape[1], info, "numInvIfgram", checkReference: true);
-            budget.CheckChunk(counts);
             var missing = countMetadata.NoData();
+            var reader = new Hdf.TileReader(counts);
 
-            NetworkStatus[] Calculate(Graph? graph)
+            T WithStack(IH5Group? stack)
             {
+                Graph? graph = null;
+                ReadBudget? checkedBudget = null;
+                return process((window, budget) =>
+                {
+                    budget.CheckChunk(counts);
+                    if (stack is not null && !budget.Covers(checkedBudget))
+                    {
+                        graph = Build(stack, metadata, info, budget, token);
+                        checkedBudget = budget;
+                    }
+                    return Calculate(window, budget, graph);
+                });
+            }
+
+            NetworkStatus[] Calculate(RasterWindow window, ReadBudget budget, Graph? graph)
+            {
+                var states = new NetworkStatus[window.Height * window.Width];
                 int dates = info.Dates.Length;
                 var workspace = budget.Reserve(graph?.Edges.Capacity ?? 0, 32, "interferogram edges");
                 // Per pixel: count, edge data and conversion buffers, two counters and one forest.
@@ -45,7 +65,7 @@ internal static class ObservationNetwork
                 foreach (var tile in workspace.Tiles(window, bytes))
                 {
                     token.ThrowIfCancellationRequested();
-                    var values = Hdf.ReadTile(counts, tile);
+                    var values = reader.Read(tile);
                     for (int i = 0; i < values.Length; i++)
                     {
                         double count = values[i];
@@ -63,8 +83,7 @@ internal static class ObservationNetwork
                 return states;
             }
 
-            return stackPath is null ? Calculate(null) :
-                Hdf.WithFile(stackPath, stack => Calculate(Build(stack, metadata, info, budget, token)));
+            return stackPath is null ? WithStack(null) : Hdf.WithFile(stackPath, WithStack);
         });
     }
 
@@ -144,7 +163,7 @@ internal static class ObservationNetwork
         }
         if (!present.All(seen => seen))
             return null;
-        return new Graph(phase, quality, threshold, phaseMissing,
+        return new Graph(new(phase), quality is null ? null : new(quality), threshold, phaseMissing,
             qualityMetadata?.NoData() ?? [], edges, row, column, components == 1);
     }
 
@@ -158,7 +177,7 @@ internal static class ObservationNetwork
             states.Replace(NetworkStatus.Unknown, NetworkStatus.Disconnected);
             return;
         }
-        if (graph.Quality is { Name: "coherence" } && graph.Threshold is null) return;
+        if (graph.Quality is { Data.Name: "coherence" } && graph.Threshold is null) return;
         int row = graph.ReferenceRow - tile.Row, column = graph.ReferenceColumn - tile.Column;
         if (row >= 0 && row < tile.Height && column >= 0 && column < tile.Width)
         {
@@ -176,8 +195,8 @@ internal static class ObservationNetwork
         foreach (var edge in graph.Edges)
         {
             token.ThrowIfCancellationRequested();
-            var phase = Hdf.ReadTile(graph.Phase, tile, edge.Plane);
-            var quality = graph.Quality is null ? null : Hdf.ReadTile(graph.Quality, tile, edge.Plane);
+            var phase = graph.Phase.Read(tile, edge.Plane);
+            var quality = graph.Quality?.Read(tile, edge.Plane);
             for (int i = 0; i < counts.Length; i++)
             {
                 if (states[i] != NetworkStatus.Unknown)

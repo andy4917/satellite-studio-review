@@ -158,6 +158,24 @@ theorem excluded : NoFit := by
     specialize h .Connected false false (some 0) none none none
     cases g <;> cases n <;> simp_all [skipFit, cell, read, adjust, offset]
 
+-- The previous budget is valid only for the same open stack. A miss rechecks
+-- the graph against the new budget before recording it.
+def covers (prior : Option Nat) (room : Nat) : Bool :=
+  prior.any (fun n => decide (n ≤ room))
+
+def BudgetSafety : Prop := ∀ prior room,
+  covers prior room = true ↔
+    ∃ bound, prior = some bound ∧ ∀ need : Nat, need ≤ bound → need ≤ room
+
+theorem reuse : BudgetSafety := by
+  intro prior room
+  cases prior with
+  | none => simp [covers]
+  | some n =>
+    simp only [covers, Option.any, decide_eq_true_eq, Option.some.injEq]
+    exact ⟨fun h => ⟨n, rfl, fun _ lower => Nat.le_trans lower h⟩,
+      fun ⟨_, eq, fits⟩ => fits n (Nat.le_of_eq eq)⟩
+
 -- The end of a block is a cut in a half-open interval of addressable cells.
 def extent (a left cap align : Nat) : Nat :=
   if left ≤ cap then left else
@@ -191,6 +209,7 @@ elab "reviewLaws" : term => do
     (``bounds, ``Containment, [``within]),
     (``extendRow, ``RowExtension, [``adjacent, ``within]),
     (``excluded, ``NoFit, [``skipFit, ``cell, ``Desk.read, ``adjust, ``offset]),
+    (``reuse, ``BudgetSafety, [``covers]),
     (``advance, ``Progress, [``extent])]
   for (proof, law, core) in required do
     let some (.thmInfo info) := env.checked.get.find? proof | throwError "missing proof {proof}"
@@ -225,6 +244,13 @@ private def walk (start size limit edge : Nat) : IO Unit := do
     emit ("tile" :: [a, left, cap, align, n, a + n, left - n].map toString)
     a := a + n
 
+private def budgets (entries : List Nat) : IO Unit := do
+  let mut prior : Option Nat := none
+  for room in entries do
+    let hit := covers prior room
+    if !hit then prior := some room
+    emit ["budget", toString room, digit hit, toString (prior.getD 0)]
+
 def main : IO Unit := do
   IO.eprintln reviewLaws
   let flags := [false, true]
@@ -255,6 +281,15 @@ def main : IO Unit := do
         digit (adjacent row col height width 0 x)]
   for gate in [Gate.None, .Mask, .Coherence] do for link in links do
     emit ["skip", tag gate, tag link, digit (skipFit gate link)]
+  let limits : List Nat := [0, 1, 536870912, 9223372036854775807]
+  for a in limits do for b in limits do for c in limits do budgets [a,b,c]
+  let mut seed := 102721
+  for _ in [:32] do
+    let mut trace := []
+    for _ in [:128] do
+      seed := seed * 48271 % 2147483647
+      trace := (seed % 536870913) :: trace
+    budgets trace.reverse
   for size in [1:7] do for start in [0, 3, 2147483647 - size] do
     for cap in [1:5] do for align in [1:5] do walk start size cap align
   walk (2147483647 - 65536) 65536 0 0

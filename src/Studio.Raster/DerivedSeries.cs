@@ -157,10 +157,11 @@ public static class DerivedSeries
                 Hdf.Attribute(file, "X_UNIT") != axisUnit || Hdf.Attribute(file, "Y_UNIT") != axisUnit ||
                 data.Type.Class != H5DataTypeClass.FloatingPoint || data.Type.Size != sizeof(double))
                 throw new InvalidDataException("Derived series metadata failed read-back verification.");
+            var reader = new Hdf.TileReader(data);
             foreach (var (day, tile, offset) in Tiles(series))
             {
                 token.ThrowIfCancellationRequested();
-                var actual = Hdf.ReadTile(data, tile, day);
+                var actual = reader.Read(tile, day);
                 var expected = series.ValuesMeters.AsSpan(offset, tile.Height * tile.Width);
                 if (!MemoryMarshal.AsBytes(expected).SequenceEqual(MemoryMarshal.AsBytes(actual.AsSpan())))
                     throw new InvalidDataException("Derived observations failed read-back verification.");

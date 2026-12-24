@@ -5,6 +5,8 @@ namespace Studio.Raster;
 /// <summary>Bounds decoded arrays and temporary tiles, not the runtime's process working set.</summary>
 internal readonly record struct ReadBudget(long Bytes)
 {
+    internal bool Covers(ReadBudget? verified) => verified is { } prior && prior.Bytes <= Bytes;
+
     internal ReadBudget Reserve(long count, long itemSize, string purpose)
     {
         if (count < 0 || count > Array.MaxLength || itemSize <= 0 || count > Bytes / itemSize)
