@@ -71,8 +71,8 @@ function Dates({ item: { dates }, conditions: c }: { item: Dataset; conditions: 
         <Field label={c.measure === 'epoch' ? '날짜' : '끝'}><select value={c.end} onChange={(event) => edit({ end: event.target.value })}>{options((date) => c.measure === 'epoch' || date > dates[0]!)}</select></Field>
       </div>
       {c.measure === 'velocity' && <>
-        <Field label="계산에 필요한 최소 관측일 수"><NumberInput value={c.minimumSamples} min={2} max={includedDates(c, dates).length} step={1} unit="개" onChange={(value) => { if (value) edit({ minimumSamples: value }) }} /></Field>
-        {between.length > 0 && <fieldset className="dates"><legend>계산에 넣을 날짜</legend>{between.map((date) => <Check key={date} checked={!c.exclude.includes(date)} onChange={(on) => edit({ exclude: on ? c.exclude.filter((other) => other !== date) : [...c.exclude, date] })}>{date}</Check>)}</fieldset>}
+        <Field label="최소 관측일"><NumberInput value={c.minimumSamples} min={2} max={includedDates(c, dates).length} step={1} unit="개" onChange={(value) => { if (value) edit({ minimumSamples: value }) }} /></Field>
+        {between.length > 0 && <fieldset className="dates"><legend>쓸 날짜</legend>{between.map((date) => <Check key={date} checked={!c.exclude.includes(date)} onChange={(on) => edit({ exclude: on ? c.exclude.filter((other) => other !== date) : [...c.exclude, date] })}>{date}</Check>)}</fieldset>}
       </>}
     </>}</Popover>
   )

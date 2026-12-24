@@ -31,8 +31,8 @@ const room = async (name) => { await sleep(500); await h.still(); return page.ev
 }, name) }
 const uneven = [], fits = async (kind, name) => { for (const [view, width, height] of VIEWS) { await app.view(width, height, 1); const { ok, ...found } = await room(name); uneven.push(...(await audit(page)).filter((text) => /^(단추 길이|끝이 둥글지)/.test(text)).map((text) => `${kind} ${view} ${text}`)); check(`${kind} ${view}: 다음 단추까지 스크롤 없이 보임`, ok, JSON.stringify(found)) } await app.view(1440, 900, 1); await sleep(400) }
 const divide = async (k, before) => { if (before) await before(); await button('구역 나누기').click(); await radio(`${k}구역`).waitFor({ timeout: 30_000 }); await radio(`${k}구역`).click(); await page.waitForFunction((k) => document.querySelector('.counts [aria-checked=true]')?.textContent === String(k) && [...document.querySelectorAll('.summary .line')].some((e) => /구역별 칸 수/.test(e.textContent)) && !document.querySelector('.summary .busy'), k, { timeout: 60_000 }); await sleep(600) }
-const options = async (act) => { await line('세부 조건').click(); await page.getByRole('dialog', { name: '세부 조건' }).locator('input').first().waitFor(); await act(); await page.keyboard.press('Escape'); await sleep(250) }
-const again = async () => { const redo = button('조건 바꿔 다시 계산하기'); if (await redo.count()) await redo.click() }
+const options = async (act) => { await line('조건').click(); await page.getByRole('dialog', { name: '조건' }).locator('input').first().waitFor(); await act(); await page.keyboard.press('Escape'); await sleep(250) }
+const again = async () => { const redo = button('조건 바꾸기'); if (await redo.count()) await redo.click() }
 const record = async (name) => { await nav('기록'); await page.locator('.records button', { hasText: name }).first().click(); await sleep(900) }
 
 try {
@@ -59,7 +59,7 @@ try {
     await record('침하판 자리'); const text = await flat(summary); check('기록에서 침하판 자리를 열면 그 결과가 보임', text.startsWith('침하판 자리') && await button('다시 찾기').count() === 1, text.slice(0, 60))
   })
   await step('지도에는 있고 구역에는 없는 칸', async () => {
-    await nav('지도'); await nav('구역'); await sleep(500); await again(); await divide(2, () => options(() => page.getByLabel('기간을 나누는 단위').selectOption('observed'))); await radio('기간 변화').click(); await h.settled(); await sleep(400); seen.observed = await flat(summary); await radio('연간 속도').click(); await h.settled()
+    await nav('지도'); await nav('구역'); await sleep(500); await again(); await divide(2, () => options(() => page.getByLabel('나누는 단위').selectOption('observed'))); await radio('기간 변화').click(); await h.settled(); await sleep(400); seen.observed = await flat(summary); await radio('연간 속도').click(); await h.settled()
   })
   for (const [name, a, b] of SLOPES) await step(`비탈면, ${name}`, async () => {
     await nav('비탈면'); await sleep(400); await again(); await pick('A', a); await pick('B', b); await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check(); await button('비탈면 계산하기').click(); await summary.locator('.big').waitFor({ timeout: 30_000 }); await h.still()
@@ -83,10 +83,10 @@ try {
   })
   await step('기록의 비탈면', async () => { await record('비탈면 0행 3열에서 0행 0열'); const text = await flat(summary.locator('.reading')); check('기록에서 앞의 비탈면을 열면 그 결과가 보임', text === seen.slopes['내려간 경우'].says, text) })
   await step('구역 수의 한도', async () => {
-    await nav('구역'); await sleep(400); await again(); const go = button('구역 나누기'), blocked = async (value) => { await options(() => page.getByLabel('가장 많이 나눌 구역 수').fill(String(value))); return await go.getAttribute('aria-disabled') === 'true' }; seen.limit = { 50: await blocked(50), 51: await blocked(51) }
+    await nav('구역'); await sleep(400); await again(); const go = button('구역 나누기'), blocked = async (value) => { await options(() => page.getByLabel('최대 구역 수').fill(String(value))); return await go.getAttribute('aria-disabled') === 'true' }; seen.limit = { 50: await blocked(50), 51: await blocked(51) }
   })
   await step('많은 구역', async () => {
-    await h.openSeries(join(testInput('실측 대조/상행.h5'), '실측 대조', '상행.h5')); await nav('구역'); await divide(12, () => options(() => page.getByLabel('가장 많이 나눌 구역 수').fill('15')))
+    await h.openSeries(join(testInput('실측 대조/상행.h5'), '실측 대조', '상행.h5')); await nav('구역'); await divide(12, () => options(() => page.getByLabel('최대 구역 수').fill('15')))
     seen.many = { text: await flat(line('구역별 칸 수')), whole: await line('구역별 칸 수').locator('b').evaluate((e) => e.scrollWidth <= e.clientWidth), list: await popup(line('구역별 칸 수'), '구역별 칸 수') }; await app.shot('results-구역-12')
   })
   check('화면 오류 없음', app.errors.length === 0, app.errors.join(' | ').slice(0, 300))
@@ -102,7 +102,7 @@ await step('엔진의 답과 대조', async () => {
     const { jobs, found: two } = await load((job) => job.process === 'analysis.regions' && job.parameters.k === 2 && job.parameters.options.period === 'total'), { report, labels } = await read(two), period = { start: report.options.start, end: report.options.end }
     const velocity = await map(two, { measure: 'velocity', ...period }), change = await map(two, { measure: 'change', ...period }), extra = (values, labels) => labels.filter((label, i) => label && values[i] === null).length, left = (values, labels) => labels.filter((label, i) => !label && values[i] !== null).length
     const n = extra(velocity, labels); check('구역이 쓴 칸과 지도에 값이 있는 칸이 실제로 다름 (대조군)', n > 0 && left(velocity, labels) === 0 && extra(change, labels) === 0 && left(change, labels) === 0, `연간 속도에 없는 칸 ${n}, 기간 변화에 없는 칸 ${extra(change, labels)}`)
-    const tells = (text) => new RegExp(`연간 속도 지도에 값이 없는 ${n}칸도 .*관측되어`).test(text ?? ''); check('구역: 지도에 값이 없는데 든 칸의 수와 까닭을 말함', tells(seen.velocity), seen.velocity?.slice(0, 160)); check('침하판: 지도에 값이 없는데 든 칸의 수와 까닭을 말함', tells(seen.plates), seen.plates?.slice(0, 160))
+    const tells = (text) => new RegExp(`연간 속도 지도에 값이 없는 ${n}칸도 .*관측이 있어`).test(text ?? ''); check('구역: 지도에 값이 없는데 든 칸의 수와 까닭을 말함', tells(seen.velocity), seen.velocity?.slice(0, 160)); check('침하판: 지도에 값이 없는데 든 칸의 수와 까닭을 말함', tells(seen.plates), seen.plates?.slice(0, 160))
     check('구역: 같은 칸을 쓰는 지도로 바꾸면 그 말이 없음', seen.same === 'true' && !/지도에 값이/.test(seen.change), seen.change?.slice(0, 120)); check('구역: 나눈 칸 수가 엔진과 같음', seen.velocity?.includes(`${report.validCells}칸을`) && labels.filter(Boolean).length === report.validCells, report.validCells)
     const sizes = order(labels); check('구역별 칸 수가 뺄셈으로 읽히지 않고 가장 적은 칸과 많은 칸을 이름 붙여 말함', !/\d\s*[–−-]\s*\d/.test(seen.sizes) && seen.sizes === `구역별 칸 수 최소 ${Math.min(...sizes)}, 최대 ${Math.max(...sizes)}`, seen.sizes); check('구역별 칸 수의 목록이 지도에 적힌 번호의 순서와 같음', seen.list === listed(sizes) && sizes.join() === report.selected.blocks[0].groupSizes.join(), `${seen.list} / ${listed(sizes)}`)
     const plates = (await call('result.plates', { projectId: two.projectId, jobId: jobs.find((job) => job.process === 'analysis.plates').id })).layouts[0]; check('침하판: 덮는 칸 수가 엔진과 같음', seen.plates?.includes(`${plates.stations.length} 곳`) && seen.plates.includes(`${plates.cells}칸을 모두`) && plates.coverageComplete, `${plates.stations.length}곳, ${plates.coveredCount}/${plates.cells}`)

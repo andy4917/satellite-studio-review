@@ -64,13 +64,13 @@ function Sheet({ path, first }: { path: string; first: VelocityReport }) {
           <Scale source={source} layer={active} onLayer={(next) => morph(() => setLayer(next))} scaling={scaling} names={names} hover={hover} selected={cell} />
           <div className="lines">
             {!merged && <Missing source={source} layer={active} onLayer={(next) => morph(() => setLayer(next))} before={same(read.input, { path }) ? kept?.missing : undefined} />}
-            <Popover wide className="line" label="품질 조건" trigger={<><span>품질 조건</span><b>{conditionOf(read.input)}</b></>}>{() => <>
+            <Popover wide className="line" label="조건" trigger={<><span>조건</span><b>{conditionOf(read.input)}</b></>}>{() => <>
               <Field label="마스크 파일" error={onMask ? describe(refused) : null}><PathInput value={wanted.maskPath ?? ''} onChange={(next) => setWanted({ ...wanted, maskPath: next })} title="마스크" filter={FILTERS.raster} /></Field>
               <Field label="일관성 파일" error={onCoherence ? describe(refused) : null}><PathInput value={wanted.coherencePath ?? ''} onChange={(next) => setWanted({ ...wanted, coherencePath: next })} title="일관성 파일" filter={FILTERS.raster} /></Field>
               <Reveal>{wanted.coherencePath && <Field label="이 값보다 낮은 칸 빼기"><NumberInput value={wanted.coherenceThreshold ?? null} min={0} max={1} onChange={(coherenceThreshold) => setWanted({ ...wanted, coherenceThreshold })} /></Field>}</Reveal>
               <Reveal>{refused && !onMask && !onCoherence && <Trouble error={refused} />}</Reveal>
-              <Reveal>{refused && <p className="note">지도는 바뀌지 않았습니다. 적용된 조건: {conditionOf(read.input)}</p>}</Reveal>
-              <div className="save"><Fade>{refused ? <Button label="지도의 조건으로 되돌리기" icon={<Undo2 size={16} />} onClick={back} /> : applied && (read.input.maskPath || read.input.coherencePath) && <Button label="조건 모두 빼기" icon={<FilterX size={16} />} onClick={() => { setWanted({ path, coherenceThreshold: 0.7 }); void summarise({ path }) }} />}</Fade><Button kind="primary" label="적용하기" icon={<Tick size={16} />} busy={busy} blocked={busy ? '읽고 있습니다.' : applied ? '지도에 이미 적용된 조건입니다.' : asked.coherencePath && asked.coherenceThreshold === null ? '일관성 기준을 0에서 1 사이로 적으세요.' : null} onClick={() => void summarise(asked)} /></div>
+              <Reveal>{refused && <p className="note">지도는 그대로입니다. 지금 조건: {conditionOf(read.input)}</p>}</Reveal>
+              <div className="save"><Fade>{refused ? <Button label="되돌리기" icon={<Undo2 size={16} />} onClick={back} /> : applied && (read.input.maskPath || read.input.coherencePath) && <Button label="조건 모두 빼기" icon={<FilterX size={16} />} onClick={() => { setWanted({ path, coherenceThreshold: 0.7 }); void summarise({ path }) }} />}</Fade><Button kind="primary" label="적용하기" icon={<Tick size={16} />} busy={busy} blocked={busy ? '읽고 있습니다.' : applied ? '이미 적용한 조건입니다.' : asked.coherencePath && asked.coherenceThreshold === null ? '일관성 기준을 0에서 1 사이로 적으세요.' : null} onClick={() => void summarise(asked)} /></div>
             </>}</Popover>
             {!merged && <Popover className="line" label="파일 정보" trigger={<><span>기간</span><b>{report.start && report.end ? `${report.start} – ${report.end}` : '적혀 있지 않음'}</b></>}>{() => <dl className="facts">
               <div><dt>측정 방향</dt><dd>{names.name}, {names.positive}이 +</dd></div>

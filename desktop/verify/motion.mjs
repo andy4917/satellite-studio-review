@@ -43,7 +43,7 @@ try {
     await pair('놓기 안내', '.drop', () => drag('dragEnter'), leave)
   })
   await h.step('알림', async () => {
-    await pair('알림', '.toast', async () => { await page.locator('.opener.title').click(); await h.button('원본이 그대로인지 확인').click() }, () => page.locator('.toast').getByRole('button', { name: '알림 닫기' }).click())
+    await pair('알림', '.toast', async () => { await page.locator('.opener.title').click(); await h.button('원본 확인').click() }, () => page.locator('.toast').getByRole('button', { name: '알림 닫기' }).click())
   })
   await h.step('색 범위', async () => {
     await h.button('색 범위').click(); const end = page.getByLabel(/^끝값/); await end.waitFor()

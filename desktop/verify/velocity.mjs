@@ -63,7 +63,7 @@ const say = (value, digits) => value !== 0 && Math.abs(value) < 0.5 * 10 ** -dig
 const n = (value) => value.toLocaleString('ko-KR'), fact = (label) => summary.locator('dl.facts > div', { has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) }).locator('dd').innerText()
 const empty = async () => (await flat(controls.locator('.line', { hasText: '값 없는 칸' }).locator('b')))
 const layer = async (name) => { await controls.locator('.scale-head .opener').first().click(); await button(name).click(); await h.settled() }
-const layers = async () => { const text = await h.popup(controls.locator('.scale-head .opener').first(), '지도에 표시할 내용'); return text }
+const layers = async () => { const text = await h.popup(controls.locator('.scale-head .opener').first(), '지도에서 볼 것'); return text }
 /** 화면이 엔진에 보내는 속도 조각 요청을 처음 몇 개만 보내고 잠시 붙잡는다. 답을 꾸미지 않고 시점만 늦춘다. */
 const hold = (pass = 0) => page.evaluate((pass) => { const view = window.chrome.webview, send = view.postMessage.bind(view); let on = true, left = pass; window.__held = []; view.postMessage = (message) => { if (on && JSON.stringify(message).includes('raster.velocityWindows') && left-- <= 0) window.__held.push(message); else send(message) }; window.__release = () => { on = false; window.__held.splice(0).forEach((message) => send(message)); view.postMessage = send } }, pass)
 try {
@@ -73,7 +73,7 @@ try {
     const r = truth.wide.report; await h.drop(wide.path); await h.settled(); await app.shot('속도-지도')
     check('전체 분포를 그리고 파일 이름을 밝힘', (await flat(page.locator('.name'))).includes('넓은 속도.h5') && (await flat(controls)).includes('연간 속도'))
     check('화면의 칸 수가 요약과 같음', await empty() === n(r.noDataCells + r.filteredCells), await empty())
-    const why = await h.popup(controls.locator('.line', { hasText: '값 없는 칸' }), '값이 없는 이유'); check('값이 없는 이유마다 센 칸 수가 요약과 같음', why.includes(`원본에 없음 ${n(r.noDataCells)}`) && !why.includes('품질 부족'), why)
+    const why = await h.popup(controls.locator('.line', { hasText: '값 없는 칸' }), '값이 없는 이유'); check('값이 없는 이유마다 센 칸 수가 요약과 같음', why.includes(`원본에 없음 ${n(r.noDataCells)}`) && !why.includes('조건으로 뺌'), why)
     for (const point of truth.wide.points) { const seen = await cell(point.row, point.column), wanted = point.status === 'numeric' ? say(point.millimetresPerYear, 1) : '값 없음'; check(`${point.row}행 ${point.column}열이 한 점 조회와 같음`, wanted === null || seen.replace('+', '').startsWith(wanted), seen) }
     await cell(410, 640); check('원본 표준편차를 따로 보여줌', (await fact('표준편차')).startsWith(say(truth.wide.points[2].sourceStdMillimetresPerYear, 2)), await fact('표준편차'))
     const zero = await cell(595, 20); check('0은 값이 없다고도, 어느 쪽으로 움직였다고도 하지 않음', zero.startsWith('0.0 mm/년') && !/값 없음|멀어|가까|움직이지 않/.test(zero), zero)
@@ -92,11 +92,11 @@ try {
     const before = [await look(), await ruler()]; for (let i = 0; i < 5; i++) { await page.keyboard.press('+'); await sleep(120) } await h.settled(); await sleep(500); const near = [await look(), await ruler()]; await app.shot('속도-확대'); check('더하기로 확대하면 화면에 맞춘 상태가 풀림', near[0] !== before[0], `${before[1]} → ${near[1]}`)
     await page.keyboard.press('0'); await h.settled(); await sleep(700); check('0으로 전체 보기', await look() === before[0], await ruler())
   })
-  await step('품질 조건', async () => {
-    const r = truth.filtered.report; await controls.locator('.line', { hasText: '품질 조건' }).click(); await page.getByLabel('마스크 파일', { exact: true }).fill(filtered.maskPath); await page.getByLabel('일관성 파일', { exact: true }).fill(filtered.coherencePath); await page.getByLabel('이 값보다 낮은 칸 빼기').fill('0.6'); await button('적용하기').click()
+  await step('조건', async () => {
+    const r = truth.filtered.report; await controls.locator('.line', { hasText: '조건' }).click(); await page.getByLabel('마스크 파일', { exact: true }).fill(filtered.maskPath); await page.getByLabel('일관성 파일', { exact: true }).fill(filtered.coherencePath); await page.getByLabel('이 값보다 낮은 칸 빼기').fill('0.6'); await button('적용하기').click()
     await page.waitForFunction((wanted) => [...document.querySelectorAll('.controls .line')].some((line) => line.innerText.includes('값 없는 칸') && line.innerText.includes(wanted)), n(r.noDataCells + r.filteredCells), { timeout: 20_000 }); await page.keyboard.press('Escape'); await h.settled()
-    const why = await h.popup(controls.locator('.line', { hasText: '값 없는 칸' }), '값이 없는 이유'); check('조건을 바꾸면 요약과 분포를 다시 읽음', why.includes(`품질 부족 ${n(r.filteredCells)}`) && why.includes(`원본에 없음 ${n(r.noDataCells)}`), why)
-    const [out, none] = [await cell(90, 600), await cell(300, 710)]; check('품질로 뺀 칸은 원본에 없는 칸과 다르게 말함', out.startsWith('값 없음') && out.includes('일관성 기준에 맞지 않아 뺐습니다') && none.startsWith('값 없음') && none.includes('적혀 있지 않'), `${out} / ${none}`)
+    const why = await h.popup(controls.locator('.line', { hasText: '값 없는 칸' }), '값이 없는 이유'); check('조건을 바꾸면 요약과 분포를 다시 읽음', why.includes(`조건으로 뺌 ${n(r.filteredCells)}`) && why.includes(`원본에 없음 ${n(r.noDataCells)}`), why)
+    const [out, none] = [await cell(90, 600), await cell(300, 710)]; check('품질로 뺀 칸은 원본에 없는 칸과 다르게 말함', out.startsWith('값 없음') && out.includes('조건에 맞지 않아 뺐습니다') && none.startsWith('값 없음') && none.includes('적혀 있지 않'), `${out} / ${none}`)
     const names = await layers(); check('일관성 층이 생김', names.includes('일관성'), names); await layer('값이 없는 이유'); await app.shot('속도-품질-제외'); await layer('움직임')
   })
   await step('표준편차 없는 파일', async () => { await h.drop(small.path); await page.locator('.name', { hasText: 'velocity.h5' }).waitFor(); await h.settled(); await cell(10, 10); const names = await layers(); check('표준편차가 없는 파일은 그 층과 칸의 표준편차를 보이지 않음', !names.includes('표준편차') && !(await flat(summary)).includes('표준편차'), names) })

@@ -28,7 +28,7 @@ export function Records() {
     <ul className="records">{jobs.slice(0, shown).map((job) => <li key={job.id}><Swap id={isActive(job) ? 'busy' : phase(job)}>{(() => {
       const now = phase(job), engine = job.process.startsWith('engine.'), series = job.outputs.find((file) => /\.h5$/i.test(file.name))
       if (isActive(job)) return <><strong>{what(job, jobs)}</strong><Running job={job} /></>
-      if (now !== 'done') return <><strong>{what(job, jobs)}</strong><p><b>{PHASES[now]}</b>{job.error && now === 'failed' ? `, ${explain(job.error).title}` : ''}</p>{!engine && job.process !== 'study.export' && <Button label={job.process === 'study.run' ? '이 조건의 지도 보기' : '같은 조건으로 다시'} icon={job.process === 'study.run' ? <MapIcon size={16} /> : <RotateCw size={16} />} onClick={() => morph(() => void retry(job))} />}</>
+      if (now !== 'done') return <><strong>{what(job, jobs)}</strong><p><b>{PHASES[now]}</b>{job.error && now === 'failed' ? `, ${explain(job.error).title}` : ''}</p>{!engine && job.process !== 'study.export' && <Button label={job.process === 'study.run' ? '지도 보기' : '같은 조건으로 다시'} icon={job.process === 'study.run' ? <MapIcon size={16} /> : <RotateCw size={16} />} onClick={() => morph(() => void retry(job))} />}</>
       if (job.process === 'engine.sme2.run') return <><strong>{what(job, jobs)}</strong><Files job={job} /></>
       return <button type="button" onClick={() => { if (job.process === 'study.export') { const map = mapOf(job, jobs); void saveProduct(job, zipOf(job), map && zipName(map)) } else if (engine) { if (series) void attachResult(job, series.name) } else morph(() => openJob(job)) }}><strong>{what(job, jobs)}</strong><span>{time(job.finishedUtc ?? job.createdUtc)}</span></button>
     })()}</Swap></li>)}</ul>

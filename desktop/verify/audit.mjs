@@ -17,6 +17,7 @@ export const audit = (page) => page.evaluate(() => {
   }
   // 하고 있는 일은 "~고 있습니다"로 말한다.
   for (const [e] of texts) if (/ 중(입니다)?[.…]?$|추세/.test(e.innerText?.trim() ?? '')) found.push(`상태를 문장으로 말하지 않음: ${label(e)}`)
+  for (const [e] of texts) if (/품질 조건|세부 조건|시선방향|합성 자료/.test(e.innerText ?? '')) found.push(`군말이나 어려운 말: ${label(e)}`)
   // 나란하거나 쌓인 단추는 길이가 같고, 고르는 막대와 단추의 끝은 완전히 둥글다. 그림만 있는 단추는 정사각형이다.
   for (const group of top.querySelectorAll('.save:not(.busy), .row, .stack, .pickers')) {
     const widths = [...group.querySelectorAll('button')].filter((e) => !e.matches('.only') && !e.closest('.popover:not(:popover-open), [inert]') && e.checkVisibility() && e.closest('.save, .row, .stack, .pickers') === group).map((e) => e.getBoundingClientRect().width)

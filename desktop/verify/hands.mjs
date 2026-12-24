@@ -56,8 +56,8 @@ export function hands(app) {
     if (!asked.includes(`${name}를`)) await page.getByRole('button', { name: new RegExp(`^${name} `) }).click()
     await bar.waitFor(); const before = await bar.innerText(); await press(...at); await page.waitForFunction((before) => document.querySelector('.picking-bar')?.innerText !== before, before, { timeout: 10_000 })
   }
-  /** 자료를 열기 전의 품질과 영역 조건을 편다. */
-  const quality = async () => { if (!await page.getByRole('dialog', { name: '열 조건' }).isVisible()) await page.locator('.ask .line', { hasText: '품질과 영역' }).click(); await page.getByLabel('마스크 파일 (있으면)', { exact: true }).waitFor() }
+  /** 자료를 열기 전의 조건 조건을 편다. */
+  const quality = async () => { if (!await page.getByRole('dialog', { name: '열 조건' }).isVisible()) await page.locator('.ask .line', { hasText: '조건' }).click(); await page.getByLabel('마스크 파일 (있으면)', { exact: true }).waitFor() }
   const save = async () => { await button('지도 저장').click(); await page.locator('[aria-label=저장됨]').waitFor({ timeout: 60_000 }) }
   /** 저장 단추 자리의 목록에서 하나를 골라 실제 저장 창에 이름을 적는다. */
   const file = (name) => page.locator('.popover:popover-open .maps button', { hasText: name })

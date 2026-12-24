@@ -389,7 +389,7 @@ internal sealed partial class MainForm : Form
         {
             Caption = "SatSonar",
             Heading = "화면이 응답하지 않습니다",
-            Text = "닫으면 지금 하는 작업은 취소되고 결과가 남지 않습니다. 이미 저장한 지도는 그대로 있습니다.",
+            Text = "닫으면 작업이 취소됩니다. 저장한 지도는 그대로 있습니다.",
             Buttons = { new TaskDialogButton("기다리기"), close },
             AllowCancel = true
         };

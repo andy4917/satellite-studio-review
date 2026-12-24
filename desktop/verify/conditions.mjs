@@ -42,7 +42,7 @@ try {
   await start(); await h.button('가상 자료로 해 보기').click(); await h.settled()
   await h.step('기간을 좁혔다 넓힘', async () => {
     const { page } = app, end = page.getByRole('slider', { name: '종료일' }), days = () => page.evaluate(() => [...document.querySelectorAll('.day')].map((e) => e.classList.contains('left-out') ? '뺌' : e.classList.contains('on') ? '씀' : '밖').join(' '))
-    const least = async () => { await h.button('기간과 날짜').click(); const value = await page.getByLabel('계산에 필요한 최소 관측일 수').inputValue(); await page.keyboard.press('Escape'); await sleep(200); return value }
+    const least = async () => { await h.button('기간과 날짜').click(); const value = await page.getByLabel('최소 관측일').inputValue(); await page.keyboard.press('Escape'); await sleep(200); return value }
     await h.radio('연간 속도').click(); await h.settled(); const first = await h.cell(1, 2), count = await least(), trip = async () => { await end.focus(); for (let i = 0; i < 2; i++) { await page.keyboard.press('ArrowLeft'); await h.settled() } const between = await days(); await page.keyboard.press('End'); await h.settled(); return between }
     await trip(); const back = await least(); check('기간을 좁혔다 넓혀도 최소 관측일 수가 그대로', count === '3' && back === count, `${count} → ${back}`)
     await page.locator('.day').nth(1).click({ force: true }); await h.settled(); const out = await days(), value = await h.flat(h.summary.locator('.reading')), between = await trip(), now = await days(), after = await h.flat(h.summary.locator('.reading'))
@@ -74,7 +74,7 @@ try {
     await h.drop(none); await sleep(1500); await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check(); await sleep(300); const go = page.getByRole('button', { name: /대조하기$/ }), tip = await go.getAttribute('data-tip'); check('실측으로 표시된 값이 없으면 대조를 막고 이유를 말함', await go.getAttribute('aria-disabled') === 'true' && /직접 쟀다고/.test(tip ?? ''), tip ?? '막지 않음'); await h.button('현장 대조 닫기').click()
   })
   await h.step('맞지 않는 구역 조건', async () => {
-    const { page } = app; await h.nav('구역'); await h.summary.locator('.line', { hasText: '세부 조건' }).click(); await page.getByLabel('비교할 값').selectOption('ols'); await page.getByLabel('기간을 나누는 단위').selectOption('observed'); await page.keyboard.press('Escape'); await sleep(250); const go = h.button('구역 나누기'), why = await go.getAttribute('data-tip')
+    const { page } = app; await h.nav('구역'); await h.summary.locator('.line', { hasText: '조건' }).click(); await page.getByLabel('비교할 값').selectOption('ols'); await page.getByLabel('나누는 단위').selectOption('observed'); await page.keyboard.press('Escape'); await sleep(250); const go = h.button('구역 나누기'), why = await go.getAttribute('data-tip')
     check('관측 간격마다 직선을 맞추는 구역은 막고 이유를 말함', await go.getAttribute('aria-disabled') === 'true' && /세 번/.test(why ?? ''), why ?? '막지 않음')
   })
   await h.step('다른 자료의 침하판', async () => {

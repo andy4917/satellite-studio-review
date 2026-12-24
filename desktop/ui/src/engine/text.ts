@@ -31,13 +31,13 @@ export const MEASURES: Record<Measure, { name: string; short: string }> = {
 }
 
 export const COMPONENTS: Record<string, { name: string; short: string; positive: string; negative: string; less: string; more: string }> = {
-  los: { name: '위성 시선방향', short: '시선방향', positive: '위성 쪽', negative: '위성 반대쪽', less: '멀어짐', more: '가까워짐' },
+  los: { name: '위성 방향', short: '위성 방향', positive: '위성 쪽', negative: '위성 반대쪽', less: '멀어짐', more: '가까워짐' },
   up: { name: '수직 방향', short: '수직', positive: '위', negative: '아래', less: '내려감', more: '올라감' },
   east: { name: '동서 방향', short: '동서', positive: '동쪽', negative: '서쪽', less: '서쪽', more: '동쪽' }
 }
 export const component = (name: string) => COMPONENTS[name] ?? { name, short: name, positive: '+', negative: '−', less: '−', more: '+' }
 
-/** 부호가 뜻하는 방향만 말한다. 시선방향 값을 침하라고 바꿔 말하지 않는다. */
+/** 부호가 뜻하는 방향만 말한다. 위성 방향 값을 침하라고 바꿔 말하지 않는다. */
 export function direction(name: string, measure: Measure, value: number): string {
   if (value === 0) return { velocity: '어느 한쪽으로 움직이고 있지 않습니다', change: '시작일과 종료일의 값이 같습니다', epoch: '쌓인 움직임이 0입니다' }[measure]
   const toward = value > 0, side = toward ? '+' : '−', [now, moved, stands] = name === 'los' ? (toward ? ['위성에 가까워지고', '위성에 가까워졌', '위성에 가까워져'] : ['위성에서 멀어지고', '위성에서 멀어졌', '위성에서 멀어져'])
@@ -86,20 +86,20 @@ export const VELOCITY_STATES: Record<(typeof VELOCITY_ORDER)[number], { name: st
   numeric: { name: '값 있음', detail: '원본 파일에 적힌 속도입니다.' },
   zero: { name: '값이 0', detail: '원본에 0으로 적혀 있습니다.' },
   noData: { name: '원본에 없음', detail: '원본 파일에 값이 적혀 있지 않습니다.' },
-  filtered: { name: '품질 부족', detail: '원본에는 값이 있지만, 고른 마스크나 일관성 기준에 맞지 않아 뺐습니다.' }
+  filtered: { name: '조건으로 뺌', detail: '원본에는 값이 있지만, 조건에 맞지 않아 뺐습니다.' }
 }
 
 export const NOTES: Record<Note, { title: string; detail: string; weight: 'caution' | 'info' }> = {
-  noObservations: { title: '쓸 수 있는 관측이 없습니다', detail: '기간이나 기준점, 품질 조건을 바꿔 보세요.', weight: 'caution' },
+  noObservations: { title: '쓸 수 있는 관측이 없습니다', detail: '기간이나 기준점을 바꿔 보세요.', weight: 'caution' },
   lineOfSight: { title: '땅이 가라앉은 양과는 다른 값입니다', detail: '위성과 땅 사이의 거리가 얼마나 변했는지 잰 값입니다. 이 값만으로는 땅이 얼마나 가라앉았는지 알 수 없습니다.', weight: 'caution' },
   referenceUndeclared: { title: '원본에 기준 정보가 빠져 있습니다', detail: '빠진 항목은 저장한 지도의 기준에서 확인하세요.', weight: 'caution' },
   relativeToPoint: { title: '기준점을 바꿨습니다', detail: '날마다 기준점이 움직인 만큼을 뺍니다. 기준점이 실제로 움직였다면 다른 칸의 값도 함께 달라집니다.', weight: 'caution' },
   referenceGaps: { title: '기준점에 관측이 없는 날이 있습니다', detail: '그날은 계산에서 뺍니다.', weight: 'caution' },
-  networkUnknown: { title: '관측한 날이 서로 이어졌는지 모르는 칸이 있습니다', detail: '지도에 표시할 내용을 관측망으로 바꾸면 어느 칸인지 보입니다.', weight: 'caution' },
-  partialCoverage: { title: '값이 없는 칸이 있습니다', detail: '관측이 모자라거나 품질이 낮아 뺀 곳입니다. 움직이지 않았다는 뜻은 아닙니다.', weight: 'caution' },
+  networkUnknown: { title: '관측한 날이 서로 이어졌는지 모르는 칸이 있습니다', detail: '지도에서 볼 것을 관측망으로 바꾸면 어느 칸인지 보입니다.', weight: 'caution' },
+  partialCoverage: { title: '값이 없는 칸이 있습니다', detail: '관측이 모자라거나 조건에 맞지 않아 뺀 곳입니다. 움직이지 않았다는 뜻은 아닙니다.', weight: 'caution' },
   focusUnavailable: { title: '고른 칸에 값이 없습니다', detail: '관측 수와 관측망을 확인하세요.', weight: 'caution' },
   twoSampleFit: { title: '관측 두 번으로만 계산한 칸이 있습니다', detail: '점 두 개를 이은 직선이라 얼마나 잘 맞는지 확인할 수 없습니다.', weight: 'caution' },
-  noExtraFilter: { title: '품질이 낮은 칸을 빼지 않았습니다', detail: '마스크나 일관성 기준을 쓰지 않았습니다.', weight: 'info' },
+  noExtraFilter: { title: '조건으로 뺀 칸이 없습니다', detail: '마스크나 일관성 기준을 쓰지 않았습니다.', weight: 'info' },
   fitResidual: { title: '속도는 관측값에 맞춘 직선의 기울기입니다', detail: '실제로 지난 날수로 계산하고 1년은 365.25일로 봅니다. 관측값이 직선에서 벗어난 정도는 측정이 정확한 정도와 다릅니다.', weight: 'info' }
 }
 
@@ -163,7 +163,7 @@ const ERRORS: Record<string, Explanation> = {
   output_changed: { title: '결과 파일이 저장할 때와 다릅니다', action: '이 결과는 쓸 수 없습니다. 같은 조건으로 다시 계산하세요.' },
   result_unavailable: { title: '쓸 수 있는 결과가 없습니다', action: '작업이 끝났는지 확인하세요.' },
   plan_changed: { title: '그사이 조건이나 자료가 바뀌었습니다', action: '조건을 확인하고 다시 저장하세요.' },
-  no_observations: { title: '계산할 관측이 없습니다', action: '기간이나 기준점, 품질 조건을 바꿔 보세요.' },
+  no_observations: { title: '계산할 관측이 없습니다', action: '기간이나 기준점을 바꿔 보세요.' },
   single_epoch: { title: '하루치 지도로는 대조할 수 없습니다', action: '기간 변화나 연간 속도 지도를 고르세요.' },
   reference_unconfirmed: { title: '기준점이 같은지 확인되지 않았습니다', action: '현장 기록도 같은 기준점으로 정리했는지 확인하고 표시하세요.' },
   journal_write_failed: { title: '작업 기록을 저장하지 못했습니다', action: '저장 공간과 권한을 확인한 뒤 새로 실행하세요. 폴더에 남은 파일은 결과가 아닙니다.' },
@@ -171,8 +171,8 @@ const ERRORS: Record<string, Explanation> = {
   cancelled: { title: '취소했습니다', action: '저장된 결과가 없습니다.' },
   needs_map: { title: '현장 기록은 지도와 함께 씁니다', action: '대조할 지도를 연 다음 이 파일을 놓으세요.' },
   offline: { title: '온라인 검색이 꺼져 있습니다', action: '온라인 검색을 켜면 찾을 수 있습니다. 이 PC에 있는 자료는 그대로 쓸 수 있습니다.' },
-  engine_not_configured: { title: '위성자료 처리 프로그램이 없습니다', action: '설정에서 MintPy가 설치된 Python 실행 파일을 고르세요.' },
-  engine_start_failed: { title: '위성자료 처리 프로그램을 시작하지 못했습니다', action: '설정한 실행 파일과 설치 상태를 확인하세요.' },
+  engine_not_configured: { title: '처리 프로그램이 없습니다', action: '설정에서 MintPy가 설치된 Python 실행 파일을 고르세요.' },
+  engine_start_failed: { title: '처리 프로그램을 시작하지 못했습니다', action: '설정한 실행 파일과 설치 상태를 확인하세요.' },
   timeout: { title: '정한 시간을 넘겼습니다', action: '범위를 줄이거나 다시 시도하세요.' },
   engine_exit: { title: '계산 엔진이 멈췄습니다', action: '다시 연결하면 저장된 지도를 불러옵니다.' },
   engine_blocked: { title: '계산 엔진을 시작하지 못했습니다', action: '백신이나 보안 설정이 막았는지 확인한 뒤 다시 연결하세요.' },
@@ -198,9 +198,9 @@ const DETAILS: Array<[RegExp, string]> = [
   [/Dataset .*requires an explicit displacement unit|Explicit displacement unit/, '변위 단위(mm, cm, m)가 적혀 있지 않습니다.'],
   [/Expected a MintPy velocity product/, '속도 지도(velocity) 파일이 아닙니다.'],
   [/No cell has enough usable observations/, '필요한 관측 수를 채운 칸이 없습니다.'],
-  [/LOS requires explicit zero horizontal motion/, '시선방향 자료를 쓰려면 입사각(0°와 90° 사이)을 적고, 땅이 옆으로 움직이지 않았는지 확인해야 합니다.'],
+  [/LOS requires explicit zero horizontal motion/, '위성 방향 자료를 쓰려면 입사각(0°와 90° 사이)을 적고, 땅이 옆으로 움직이지 않았는지 확인해야 합니다.'],
   [/LOS geometries are singular/, '두 위성이 본 방향이 너무 비슷해 동서와 수직을 나눌 수 없습니다.'],
-  [/Two different LOS sources/, '서로 다른 두 시선방향 자료가 필요합니다.'],
+  [/Two different LOS sources/, '서로 다른 두 위성 방향 자료가 필요합니다.'],
   [/grids must already be aligned/, '두 자료의 격자가 다릅니다. 같은 격자의 자료가 필요합니다.'],
   [/Two or more common acquisitions/, '두 자료를 함께 관측한 날이 이틀 이상 있어야 합니다.'],
   [/reference cell must be valid on every/, '두 자료를 함께 관측한 날 가운데 기준 칸의 값이 없는 날이 있습니다. 다른 기준 칸을 고르세요.'],
@@ -220,7 +220,7 @@ export interface ErrorText { title: string; action: string; detail: string; code
 export function explain(error: Pick<EngineError, 'code' | 'message'>): ErrorText {
   const base = ERRORS[error.code]
     ?? (error.code.startsWith('survey_') ? { title: '현장 기록을 읽지 못했습니다', action: '파일을 고친 뒤 다시 고르세요.' }
-      : error.code.startsWith('engine_') ? { title: '위성자료 처리 프로그램에서 오류가 났습니다', action: '입력과 설치 상태를 확인하세요.' }
+      : error.code.startsWith('engine_') ? { title: '처리 프로그램에서 오류가 났습니다', action: '입력과 설치 상태를 확인하세요.' }
       : error.code.startsWith('catalog_') ? { title: '위성자료를 조회하지 못했습니다', action: '조건을 확인하고 다시 시도하세요.' }
       : { title: '처리하지 못했습니다', action: '다시 시도하세요. 계속되면 앱을 닫았다가 다시 여세요.' })
   const known = DETAILS.find(([pattern]) => pattern.test(error.message))?.[1]
@@ -233,11 +233,11 @@ export function explain(error: Pick<EngineError, 'code' | 'message'>): ErrorText
 
 const REMARKS: Array<[RegExp, string]> = [
   [/^LOS is positive toward the satellite\. It is not/, '위성에 가까워지면 +인 값입니다. 땅이 가라앉은 양과는 다릅니다.'],
-  [/^LOS is positive toward the satellite\. Up equals/, '시선방향 값을 입사각의 코사인으로 나눠 수직 값으로 바꿨습니다.'],
+  [/^LOS is positive toward the satellite\. Up equals/, '위성 방향 값을 입사각의 코사인으로 나눠 수직 값으로 바꿨습니다.'],
   [/^Relative displacement/, '기준과 비교한 움직임입니다. 현장에서 잰 값으로 보정하지 않았습니다.'],
   [/^Relative to the chosen reference/, '고른 기준과 비교한 값입니다. 다른 자료로 보정하지 않았습니다.'],
   [/^Some (selected )?cells have unverified/, '관측한 날이 서로 이어졌는지 모르는 칸이 있습니다.'],
-  [/^No additional quality filter/, '품질이 낮은 칸을 따로 빼지 않았습니다.'],
+  [/^No additional quality filter/, '조건으로 뺀 칸이 없습니다.'],
   [/^Fit RMSE is/, '관측값이 직선에서 벗어난 정도(mm)는 측정이 정확한 정도와 다릅니다.'],
   [/^Descriptive Moran/, 'Moran’s I는 이웃 칸끼리 얼마나 비슷한지 나타냅니다. 우연인지, 원인이 무엇인지는 알 수 없습니다.'],
   [/^Zero northward motion/, '땅이 남북으로는 움직이지 않았다고 보았습니다.'],
@@ -253,6 +253,6 @@ const REMARKS: Array<[RegExp, string]> = [
   [/^No strip has two usable/, '양 끝을 같은 날 관측한 단면이 없습니다.'],
   [/^Original grid/, '원본의 격자와 측정 방향을 그대로 썼습니다.'],
   [/^Elapsed days/, '1년을 365.25일로 계산했습니다.'],
-  [/^See study\.json/, '쓴 자료와 기준, 날짜, 품질 조건은 study.json에 있습니다.']
+  [/^See study\.json/, '쓴 자료와 조건은 study.json에 있습니다.']
 ]
 export const remark = (text: string) => REMARKS.find(([pattern]) => pattern.test(text))?.[1] ?? text

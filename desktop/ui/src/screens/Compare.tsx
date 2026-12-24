@@ -19,7 +19,7 @@ export function ComparePanel({ item, conditions }: { item: Dataset; conditions: 
   const comparison = useStudy((state) => state.comparison)
   return <>
     <header><h2>현장 대조</h2><Button kind="quiet" label="현장 대조 닫기" icon={<X size={16} />} onClick={() => morph(() => show(null))} /></header>
-    {item.component === 'east' ? <p>동서 방향 자료는 땅이 내려간 양과 대조할 수 없습니다. 수직이나 시선방향 자료를 여세요.</p>
+    {item.component === 'east' ? <p>동서 방향 자료는 땅이 내려간 양과 대조할 수 없습니다. 수직이나 위성 방향 자료를 여세요.</p>
       : conditions.measure === 'epoch' ? <><p>하루치 지도로는 대조할 수 없습니다.</p><Button onClick={() => edit({ measure: 'change' })}>기간 변화로 바꾸기</Button></>
       : comparison ? <Compared /> : <Setup item={item} conditions={conditions} />}
   </>
@@ -75,9 +75,9 @@ function Setup({ item, conditions }: { item: Dataset; conditions: Conditions }) 
   const readings = stations.flatMap((station) => station.observations), actual = readings.filter((entry) => entry.isActual === true).length, left = readings.length - actual
   const declared = survey?.document.signDeclared ? survey.document.inputPositive === 'up' ? 'up' as const : 'down' as const : null, sign = declared ?? (positive || null)
   const blocked = !path ? '현장 기록 파일을 고르세요.' : reading || !survey ? trouble ? '현장 기록의 문제를 먼저 고치세요.' : '현장 기록을 읽고 있습니다.'
-    : !actual ? '직접 쟀다고 표시된 값이 없어 대조할 수 없습니다.' : !located ? '측점 좌표 표를 고르세요.' : !sign ? '현장값의 + 방향을 고르세요.'
+    : !actual ? '직접 쟀다고 표시된 값이 없어 대조할 수 없습니다.' : !located ? '측점 좌표를 고르세요.' : !sign ? '현장값의 + 방향을 고르세요.'
     : los && incidence === null ? '입사각을 적으세요.' : los && !vertical ? '땅이 옆으로 움직이지 않았는지 확인하세요.'
-    : conditions.referencePoint && !sameReference ? '현장 기록이 같은 기준점을 쓰는지 확인하세요.' : minimum === null ? '함께 잰 날의 최소 횟수를 적으세요.' : saved && engine === 'ready' ? null : cannotSave({ seen, conditions }, engine)
+    : conditions.referencePoint && !sameReference ? '현장 기록이 같은 기준점을 쓰는지 확인하세요.' : minimum === null ? '최소 횟수를 적으세요.' : saved && engine === 'ready' ? null : cannotSave({ seen, conditions }, engine)
   const run = async () => {
     setRunning(true); setTrouble(null)
     try {
@@ -98,16 +98,16 @@ function Setup({ item, conditions }: { item: Dataset; conditions: Conditions }) 
     <Reveal>{trouble?.on === 'file' && <Trouble error={trouble.error} />}</Reveal>
     <Reveal>{survey && <>
       <p>측점 {count(stations.length)}곳에서 직접 잰 값 {count(actual)}건을 씁니다.{left > 0 && ` 직접 쟀다는 표시가 없는 ${count(left)}건은 뺍니다.`}{stations.length > located && ` 위치를 모르는 측점이 ${stations.length - located}곳입니다.`}</p>
-      <Reveal>{(coordinates || located < stations.length) && <Field label="측점 좌표 표 (CSV)"><PathInput value={coordinates} onChange={setCoordinates} title="측점 좌표 표" filter={FILTERS.table} /></Field>}</Reveal>
+      <Reveal>{(coordinates || located < stations.length) && <Field label="측점 좌표 (CSV)"><PathInput value={coordinates} onChange={setCoordinates} title="측점 좌표" filter={FILTERS.table} /></Field>}</Reveal>
       {!declared && <div className="field"><span>현장값에서 +는</span><Segmented label="현장값에서 +는" value={positive} options={[{ value: 'down', label: '내려간 양' }, { value: 'up', label: '올라간 양' }]} onChange={setPositive} /></div>}
       {los && <><Field label="위성 입사각"><NumberInput value={incidence} min={0.1} max={89.9} unit="°" onChange={setIncidence} /></Field>
         <Check checked={vertical} onChange={setVertical}>땅이 옆으로는 움직이지 않았습니다.</Check></>}
       {conditions.referencePoint && <Check checked={sameReference} onChange={setSameReference}>현장 기록도 {place(conditions.referencePoint)}과 같은 기준점을 씁니다.</Check>}
-      <div className="lines"><Popover className="line" label="세부 조건" trigger={<><span>같은 날 잰 횟수</span><b>{minimum === null ? '' : `${minimum}번 이상`}</b></>}>{() => <Field label="함께 잰 날의 최소 횟수"><NumberInput value={minimum} min={2} step={1} unit="번" onChange={setMinimum} /></Field>}</Popover></div>
+      <div className="lines"><Popover className="line" label="조건" trigger={<><span>같은 날 잰 횟수</span><b>{minimum === null ? '' : `${minimum}번 이상`}</b></>}>{() => <Field label="최소 횟수"><NumberInput value={minimum} min={2} step={1} unit="번" onChange={setMinimum} /></Field>}</Popover></div>
     </>}</Reveal>
     <Reveal>{trouble?.on === 'run' && <Trouble error={trouble.error} />}</Reveal>
     <Swap id={saving && saving.stage !== 'failed' ? 'save' : active ? 'run' : 'idle'}>{saving && saving.stage !== 'failed' ? <Saving /> : active ? <Running job={active} />
-      : <div className="save"><Button kind="primary" label={saved ? '대조하기' : '지도를 저장하고 대조하기'} busy={running} icon={<Play size={16} />} blocked={blocked ?? (running ? '대조하고 있습니다.' : null)} onClick={() => void run()} /></div>}</Swap>
+      : <div className="save"><Button kind="primary" label={saved ? '대조하기' : '저장하고 대조하기'} busy={running} icon={<Play size={16} />} blocked={blocked ?? (running ? '대조하고 있습니다.' : null)} onClick={() => void run()} /></div>}</Swap>
   </>
 }
 
@@ -122,15 +122,15 @@ function Compared() {
     <Readout><div className="reading"><p className="big"><strong>{num(station.rmseMm, 2)}</strong><span>mm 차이(RMSE)</span></p><p>{bias ? <>위성으로 보면 {station.id}에서 직접 잰 것보다 평균 {num(Math.abs(bias), 2)} mm {bias > 0 ? '더' : '덜'} 내려갔습니다</> : <>{station.id}에서 위성과 현장의 평균이 같습니다</>}</p></div></Readout>
     <DatePlot taking title="내려간 양 (mm)" marks={<><span><svg viewBox="-8 -9 16 14" aria-hidden><path className="field-mark" d={TRIANGLE} /></svg>현장</span><span><svg viewBox="-6 -6 12 12" aria-hidden><circle className="sample" r="3.4" /></svg>위성</span></>}>{(frame) => <Series label={`${station.id}의 내려간 양, 현장과 위성 ${station.pairs.length}쌍, 단위 mm`} pairs={station.pairs.map((pair) => ({ date: pair.date, field: pair.measuredDownMm, satellite: pair.satelliteDownMm }))} down height={148} {...frame} />}</DatePlot>
     <div className="lines">
-      {station.sourceComponent === 'los' && <Popover className="line" label="수직으로 바꾼 방법" trigger={<><span>수직으로 바꿈</span><b>입사각 {num(angle ?? 0, 0)}°</b></>}>{() => <div className="prose"><p>지도의 {seen?.value != null && <>{signed(seen.value)} {unit(seen.conditions.measure === 'velocity' ? 'mm/year' : 'mm')}</>} 값은 위성 시선방향입니다.</p><p>땅이 옆으로 움직이지 않았다고 보고 입사각의 코사인으로 나눴습니다.</p></div>}</Popover>}
+      {station.sourceComponent === 'los' && <Popover className="line" label="수직으로 바꾼 방법" trigger={<><span>수직으로 바꿈</span><b>입사각 {num(angle ?? 0, 0)}°</b></>}>{() => <div className="prose"><p>지도의 {seen?.value != null && <>{signed(seen.value)} {unit(seen.conditions.measure === 'velocity' ? 'mm/year' : 'mm')}</>} 값은 위성 방향으로 잰 것입니다.</p><p>땅이 옆으로 움직이지 않았다고 보고 입사각의 코사인으로 나눴습니다.</p></div>}</Popover>}
       <Popover wide className="line" label="날짜별 내려간 양" trigger={<><span>날짜별 값</span><b>{count(station.pairs.length)}일</b></>}>{() => <>
         <table aria-label="날짜별 내려간 양"><thead><tr><th>날짜</th><th>현장</th><th>위성</th><th>차이</th></tr></thead>
           <tbody>{station.pairs.map((pair) => <tr key={pair.date}><th>{pair.date}</th><td>{num(pair.measuredDownMm)}</td><td>{num(pair.satelliteDownMm)}</td><td>{signed(pair.residualMm)}</td></tr>)}</tbody></table>
         {(left > 0 || interpolated > 0) && <p className="note">{left > 0 && `같은 날 위성 관측이 없는 현장값 ${count(left)}건은 뺐습니다. `}{interpolated > 0 && `직접 재지 않고 계산해 채운 값 ${count(interpolated)}건은 쓰지 않았습니다.`}</p>}</>}</Popover>
-      {report.excluded.length > 0 && <Popover className="line" label="대조하지 못한 측점" trigger={<><span>대조하지 못한 측점</span><b>{count(report.excluded.length)}</b></>}>{() => <ul className="reasons">{report.excluded.map((entry) => <li key={entry.station}><strong>{entry.station}</strong><p>{EXCLUDED[entry.reason] ?? entry.reason}</p></li>)}</ul>}</Popover>}
+      {report.excluded.length > 0 && <Popover className="line" label="뺀 측점" trigger={<><span>뺀 측점</span><b>{count(report.excluded.length)}</b></>}>{() => <ul className="reasons">{report.excluded.map((entry) => <li key={entry.station}><strong>{entry.station}</strong><p>{EXCLUDED[entry.reason] ?? entry.reason}</p></li>)}</ul>}</Popover>}
     </div>
     <div className="save">
-      <Button label="조건 바꿔 다시 대조하기" icon={<SlidersHorizontal size={16} />} onClick={() => morph(() => setStudy({ comparison: null }))} />
+      <Button label="조건 바꾸기" icon={<SlidersHorizontal size={16} />} onClick={() => morph(() => setStudy({ comparison: null }))} />
       {job?.outputs.filter((file) => file.name.endsWith('.csv')).slice(0, 1).map((file) => <Button key={file.name} label="CSV로 내보내기" icon={<FileOutput size={16} />} onClick={() => void saveProduct(job, file.name, `현장 대조 ${file.name}`)} />)}
     </div>
   </>

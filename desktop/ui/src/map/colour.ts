@@ -4,7 +4,7 @@ export type Rgb = [number, number, number]
 const rgb = (hex: string): Rgb => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)) as Rgb
 const ramp = (...stops: string[]) => stops.map(rgb)
 
-/** 0을 옅은 회색에 두는 발산형. 주황이 음수(시선방향에서는 멀어짐), 파랑이 양수다. 화면 틀은 흑백이라 색은 모두 값이다. 0도 잰 값이므로 비어 있는 흰 바탕과 구별된다. */
+/** 0을 옅은 회색에 두는 발산형. 주황이 음수(위성 방향에서는 멀어짐), 파랑이 양수다. 화면 틀은 흑백이라 색은 모두 값이다. 0도 잰 값이므로 비어 있는 흰 바탕과 구별된다. */
 const RAMPS = {
   light: {
     diverging: ramp('#7a2600', '#c24a0a', '#ee8434', '#f7c08f', '#ececec', '#a9cdf0', '#559ce0', '#1b67bb', '#0b3873'),

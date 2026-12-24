@@ -49,15 +49,15 @@ try {
     await register(survey('수직.h5')); await radio('기간 변화').click(); await h.settled()
     const value = await cell(2, 3); check('수직 자료의 2행 3열 기간 변화', value.startsWith('−12.0 mm'), value)
     check('실제 자료 여부를 단정하지 않고 연습용 표시도 없음', !(await flat(page.locator('.app'))).match(/가상 자료|연습용|실제 자료/))
-    await nav('현장 대조'); const record = input('현장 기록 (CSV, Excel)'), go = button('지도를 저장하고 대조하기').or(button('대조하기'))
+    await nav('현장 대조'); const record = input('현장 기록 (CSV, Excel)'), go = button('저장하고 대조하기').or(button('대조하기'))
     for (const [file, words] of REFUSED) {
       await record.fill(survey(file)); await page.waitForFunction((pattern) => new RegExp(pattern).test(document.querySelector('.summary .trouble')?.innerText ?? ''), words.source, { timeout: 15_000 }); const text = await flat(summary.locator('.trouble')); await app.shot(`현장-${file}`)
       check(`${file} 거절, 위치를 알려줌`, words.test(text) && /행/.test(text) && h.plain(text), text); check(`${file}로는 대조를 시작할 수 없음`, await go.getAttribute('aria-disabled') === 'true')
     }
     const compare = async () => { await go.click(); await button('CSV로 내보내기').waitFor({ timeout: 40_000 }); await sleep(400); return flat(summary) }, exact = (text) => text.includes('0.00 mm 차이(RMSE)') && /날짜별 값 4일/.test(text)
     await record.fill(survey('침하.csv')); await summary.getByText('직접 잰 값 4건을 씁니다').waitFor({ timeout: 15_000 }); let text = await compare(); check('CSV 대조, 잔차 0', exact(text), text.slice(0, 120))
-    await button('조건 바꿔 다시 대조하기').click(); await record.fill(survey('침하.xlsx')); await summary.getByText('직접 잰 값 4건을 씁니다').waitFor({ timeout: 15_000 }); text = await flat(summary); check('위치가 없는 엑셀은 좌표 표를 요구', text.includes('위치를 모르는 측점이 1곳') && await go.getAttribute('data-tip') === '측점 좌표 표를 고르세요.', text.slice(0, 200))
-    const table = join(data, '측점 좌표.csv'); writeFileSync(table, 'gauge_id,lon,lat\nP1,126.035,36.975\n'); await input('측점 좌표 표 (CSV)').fill(table); await page.waitForFunction(() => !document.querySelector('.summary').innerText.includes('위치를 모르는'), null, { timeout: 15_000 }); await page.waitForFunction(() => document.querySelector('.summary').innerText.includes('직접 잰 값 4건'), null, { timeout: 15_000 })
+    await button('조건 바꾸기').click(); await record.fill(survey('침하.xlsx')); await summary.getByText('직접 잰 값 4건을 씁니다').waitFor({ timeout: 15_000 }); text = await flat(summary); check('위치가 없는 엑셀은 좌표 표를 요구', text.includes('위치를 모르는 측점이 1곳') && await go.getAttribute('data-tip') === '측점 좌표를 고르세요.', text.slice(0, 200))
+    const table = join(data, '측점 좌표.csv'); writeFileSync(table, 'gauge_id,lon,lat\nP1,126.035,36.975\n'); await input('측점 좌표 (CSV)').fill(table); await page.waitForFunction(() => !document.querySelector('.summary').innerText.includes('위치를 모르는'), null, { timeout: 15_000 }); await page.waitForFunction(() => document.querySelector('.summary').innerText.includes('직접 잰 값 4건'), null, { timeout: 15_000 })
     check('방향이 적히지 않은 엑셀은 양수 방향을 묻기', await go.getAttribute('data-tip') === '현장값의 + 방향을 고르세요.' && await page.getByRole('radiogroup', { name: '현장값에서 +는' }).isVisible()); await radio('내려간 양').click(); await sleep(700); text = await compare(); check('엑셀 cm 대조, 잔차 0', exact(text), text.slice(0, 120))
   })
   await step('기준과 기간', async () => {
@@ -72,7 +72,7 @@ try {
     const angles = { '상행 입사각': 36.86989764584402, '상행 방위각': 90, '하행 입사각': 36.86989764584402 }, choose = async (label, name) => { const list = page.getByRole('combobox', { name: label, exact: true }); await list.selectOption(await list.locator('option', { hasText: name }).first().getAttribute('value')) }
     const fill = async (down, azimuth) => {
       await choose('상행 자료', '상행.h5'); await choose('하행 자료', down); for (const [label, value] of Object.entries({ ...angles, '하행 방위각': azimuth })) await page.getByLabel(new RegExp(`^${label}`)).fill(String(value))
-      await page.getByRole('button', { name: /^기준점 / }).click(); await pickCell(1, 1); await page.getByRole('checkbox', { name: /남북으로는/ }).check(); await summary.locator('.line', { hasText: '0으로 볼 날짜' }).click(); await page.getByRole('dialog', { name: '세부 조건' }).getByRole('combobox').selectOption('2019-12-31'); await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: /^기준점 / }).click(); await pickCell(1, 1); await page.getByRole('checkbox', { name: /남북으로는/ }).check(); await summary.locator('.line', { hasText: '0으로 볼 날짜' }).click(); await page.getByRole('dialog', { name: '조건' }).getByRole('combobox').selectOption('2019-12-31'); await page.keyboard.press('Escape')
     }
     await fill('방향중복.h5', 90); await button('동서와 수직으로 나누기').click(); const wrong = summary.locator('.trouble'); await wrong.waitFor({ timeout: 20_000 }); const text = await flat(wrong); await app.shot('방향-중복'); check('방향이 같은 두 자료는 분해를 거절', /방향|궤도/.test(text) && h.plain(text), text)
     await add(survey('하행.h5')); await nav('방향 나누기'); await fill('하행.h5', -90); await button('동서와 수직으로 나누기').click(); await button('동서 방향 지도 열기').waitFor({ timeout: 30_000 }); await app.shot('방향-분해')

@@ -1,4 +1,4 @@
-// 1343×795 창에서 속도 지도의 품질 조건이 실패하고, 고쳐지고, 되돌아올 때 화면의 말이 서로 어긋나지 않는지 확인한다.
+// 1343×795 창에서 속도 지도의 조건이 실패하고, 고쳐지고, 되돌아올 때 화면의 말이 서로 어긋나지 않는지 확인한다.
 // 자료를 열 때의 조건, 검색, 현장 기록 칸도 고치면 앞의 오류가 남지 않는지 본다.
 // 간섭쌍은 짝짓는 조건을 바꿀 때마다 까닭을 바르게 말하는지 본다. 네트워크를 쓰지 않으려고 검색의 답만 만들어 넣고, 짝짓기는 실제 엔진이 한다.
 import { join } from 'node:path'
@@ -32,11 +32,11 @@ check('흉내: 만든 검색 답을 실제 엔진이 다섯 가지로 짝지음 
 
 const data = folder(), app = await launch({ data }), h = hands(app), { page, button, summary, controls, flat, step } = h
 const input = (name) => page.getByLabel(name, { exact: true }), mask = input('마스크 파일'), coherence = input('일관성 파일'), threshold = page.getByLabel('이 값보다 낮은 칸 빼기')
-const panel = page.getByRole('dialog', { name: '품질 조건', exact: true }), line = controls.locator('.line', { hasText: '품질 조건' }), error = panel.locator('em[role=alert], .trouble'), empty = () => controls.locator('.line', { hasText: '값 없는 칸' }).locator('b').innerText()
+const panel = page.getByRole('dialog', { name: '조건', exact: true }), line = controls.locator('.line', { hasText: '조건' }), error = panel.locator('em[role=alert], .trouble'), empty = () => controls.locator('.line', { hasText: '값 없는 칸' }).locator('b').innerText()
 const open = async () => { if (!await panel.isVisible()) { await line.click(); await mask.waitFor() } }
 const counts = async (wanted) => { await page.waitForFunction((text) => [...document.querySelectorAll('.controls .line')].some((item) => item.innerText.includes('값 없는 칸') && item.innerText.split('\n').at(-1).trim() === text), wanted, { timeout: 20_000 }); await sleep(400) }
 const apply = async () => { await button('적용하기').click(); await sleep(150) }, fail = async () => { await error.first().waitFor({ timeout: 15_000 }); await sleep(400); return flat(panel) }
-const same = async () => await button('적용하기').getAttribute('aria-disabled') === 'true' && (await button('적용하기').getAttribute('data-tip')).includes('이미 적용된'), quiet = async () => await error.count() === 0 && !(await flat(panel)).includes('바뀌지 않았습니다')
+const same = async () => await button('적용하기').getAttribute('aria-disabled') === 'true' && (await button('적용하기').getAttribute('data-tip')).includes('이미 적용한'), quiet = async () => await error.count() === 0 && !(await flat(panel)).includes('바뀌지 않았습니다')
 try {
   await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 }); await app.view(1343, 795)
   await step('속도 지도 조건', async () => {
@@ -51,7 +51,7 @@ try {
     check('단추를 누를 수 있게 되면 떠 있던 이유가 단추의 이름으로 바뀜', !!before && await button('적용하기').getAttribute('aria-disabled') === null && before !== left && left === '적용하기', `${before} → ${left}`); await threshold.fill('0.6'); await page.mouse.move(2, 2); await sleep(300)
     await mask.fill(other); await apply(); let text = await fail(); await app.shot('조건-실패')
     check('실패한 조건의 칸에 이유를 붙임', await panel.locator('.field', { has: mask }).locator('em').count() === 1 && (await flat(panel.locator('.field', { has: mask }).locator('em'))).includes('격자가 다릅니다') && h.plain(text), text)
-    check('실패해도 지도에 적용된 조건을 함께 밝힘', text.includes('지도는 바뀌지 않았습니다. 적용된 조건: 일관성 0.60 이상') && !(await flat(line)).includes('마스크'), await flat(line))
+    check('실패해도 지도에 적용된 조건을 함께 밝힘', text.includes('지도는 그대로입니다. 지금 조건: 일관성 0.60 이상') && !(await flat(line)).includes('마스크'), await flat(line))
     const seen = await error.first().evaluate((note) => { const a = note.getBoundingClientRect(), b = note.closest('.popover').getBoundingClientRect(); return [a.top - Math.max(0, b.top), Math.min(innerHeight, b.bottom) - a.bottom] }); check('실패한 직후 스크롤하지 않아도 이유가 보임', seen.every((gap) => gap >= 0) && await error.first().evaluate((note) => { const r = note.getBoundingClientRect(); return note.contains(document.elementFromPoint(r.x + 6, r.y + r.height / 2)) }), `위 ${seen[0].toFixed(0)}, 아래 ${seen[1].toFixed(0)} 화소 안쪽`)
     check('이유를 바로 알리는 영역에 넣음', await error.first().getAttribute('role') === 'alert')
     check('실패해도 칸 수와 고른 칸이 그대로', await empty() === some && (await flat(summary)).includes('240행 330열') && (await flat(summary)).includes('−43.8 mm/년'))
@@ -62,8 +62,8 @@ try {
     await mask.fill(both.maskPath); await sleep(300); check('맞는 마스크로 바꾸면 이유가 사라짐', await quiet() && await button('적용하기').getAttribute('aria-disabled') === null)
     await apply(); await counts(few); check('맞는 마스크의 결과', await empty() === few && (await flat(line)).includes('마스크 적용'), few); check('성공한 뒤 이유가 남지 않음', await quiet() && await same())
     await mask.fill(other); await apply(); await fail(); await threshold.fill('0.5'); await sleep(300); check('일관성 값만 바꾸면 앞 이유가 사라짐', await quiet() && await empty() === few)
-    await apply(); text = await fail(); check('바꾼 값으로 실패해도 지도에 적용된 값을 밝힘', text.includes('적용된 조건: 마스크 적용, 일관성 0.60 이상') && await empty() === few, text)
-    await button('지도의 조건으로 되돌리기').click(); await sleep(300); check('되돌리기 단추가 지도의 조건을 넣음', await quiet() && (await mask.inputValue()).endsWith('속도 마스크.h5') && await threshold.inputValue() === '0.6' && await same())
+    await apply(); text = await fail(); check('바꾼 값으로 실패해도 지도에 적용된 값을 밝힘', text.includes('지금 조건: 마스크 적용, 일관성 0.60 이상') && await empty() === few, text)
+    await button('되돌리기').click(); await sleep(300); check('되돌리기 단추가 지도의 조건을 넣음', await quiet() && (await mask.inputValue()).endsWith('속도 마스크.h5') && await threshold.inputValue() === '0.6' && await same())
     await mask.fill(other); await apply(); await fail(); await mask.fill(''); await coherence.fill(''); await sleep(300); check('모든 조건을 비우면 이유가 사라짐', await quiet())
     await apply(); await counts(whole); check('조건을 풀면 원본 칸 수', await empty() === whole && (await flat(line)).endsWith('없음'), whole); await page.keyboard.press('Escape')
   })
@@ -89,7 +89,7 @@ try {
       JSON.parse = (...all) => { const value = parse(...all); if (value?.result?.methods && value.result.offline) value.result.offline = false; if (value?.id in made) value.result = made[value.id]; return value }
     }, scenes)
     const place = input('찾을 곳 (경도, 위도)'), filled = await place.inputValue(); await place.fill(''); check('찾을 곳이 비면 켜기만 한다고 말함', await button('온라인 검색 켜기').isVisible()); check('찾을 곳에 연 지도의 영역이 들어 있음', filled.split(',').map(Number).filter(Number.isFinite).length === 4, filled)
-    await place.fill('127.02, 37.51'); await button('온라인으로 검색하기').click(); await page.locator('.found tbody button').first().click({ timeout: 25_000 }); check('켜고 나면 다시 누르지 않아도 이어서 찾음', await button('검색하기').isVisible()); await button('짝이 될 영상 찾기').click()
+    await place.fill('127.02, 37.51'); await button('온라인으로 검색하기').click(); await page.locator('.found tbody button').first().click({ timeout: 25_000 }); check('켜고 나면 다시 누르지 않아도 이어서 찾음', await button('검색하기').isVisible()); await button('짝 찾기').click()
     const card = page.locator('.card', { has: page.getByRole('heading', { name: '간섭쌍', exact: true }) }), said = []; await card.locator('.reading').waitFor({ timeout: 10_000 })
     for (const [name, channel, days] of PAIRS) { await card.getByLabel('편파').selectOption(channel); await card.getByLabel('최대 날짜 차이').fill(String(days)); await sleep(700); said.push({ big: await flat(card.locator('.big')), text: await flat(card.locator('.reading > p').last()), hollow: await card.locator('circle.unused').count() }); await app.shot(`간섭쌍-${name}`) }
     const [broken, apart, whole, single, none] = said.map(({ text }) => text), all = said.map(({ big, text }) => `${big}: ${text}`).join(' / '), { leaked, started } = await page.evaluate(() => ({ leaked: window.__leaked.length, started: window.__started }))

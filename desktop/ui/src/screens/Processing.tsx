@@ -79,7 +79,7 @@ function Nisar({ kind, busy }: { kind: 'gunw' | 'sme2'; busy: boolean }) {
       <div className="pair">{edge('서쪽', 'west')}{edge('동쪽', 'east')}{edge('남쪽', 'south')}{edge('북쪽', 'north')}</div>
       {kind === 'gunw' ? <><Dem onFound={(next) => { setDem(next); setEllipsoid(false); if (next && empty) setArea(within(next.raster.bounds)) }} /><Check checked={ellipsoid} onChange={setEllipsoid}>표고가 해발고도가 아닌 WGS 84 타원체 높이입니다.</Check>
         <div className="lines"><Popover className="line" label="보정" trigger={<><span>보정</span><b>{Object.values(fixes).filter(Boolean).length || '없음'}</b></>}>{() => <>{([['ionosphere', '전리층'], ['troposphere', '대류권'], ['tides', '고체지구 조석'], ['demError', '표고 오차']] as const).map(([key, label]) => <Check key={key} checked={fixes[key]} onChange={(on) => setFixes({ ...fixes, [key]: on })}>{label}</Check>)}</>}</Popover></div></>
-        : <Check checked={quality} onChange={setQuality}>품질 검사를 통과한 값만 씁니다.</Check>}
+        : <Check checked={quality} onChange={setQuality}>검사를 통과한 값만 씁니다.</Check>}
       <div className="save"><Button kind="primary" label={kind === 'gunw' ? '시계열 만들기' : '토양수분 지도 만들기'} icon={<Play size={16} />} blocked={blocked} onClick={run} /></div></>
       : <Checking busy={check.busy} again={check.error && (() => inspect(files))} />}</Swap>
   </>

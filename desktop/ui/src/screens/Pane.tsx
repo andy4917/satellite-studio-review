@@ -77,7 +77,7 @@ export function Pane({ id, grid, aspect, source, same, behind, layer, scaling, s
         <Button kind="quiet" label={table ? '지도로 보기' : '표로 보기'} icon={table ? <MapIcon size={16} /> : <Table2 size={16} />} onClick={tabulate} />
         <Button kind="quiet" label="작게" icon={<Minus size={16} />} onClick={() => map.current!.zoom(1 / 1.6)} />
         <Button kind="quiet" label="크게" icon={<Plus size={16} />} onClick={() => map.current!.zoom(1.6)} />
-        <Button kind="quiet" label="지도를 화면에 맞추기" icon={<Scan size={16} />} onClick={() => map.current!.fit()} />
+        <Button kind="quiet" label="화면에 맞추기" icon={<Scan size={16} />} onClick={() => map.current!.fit()} />
       </div>
     </main>
   )

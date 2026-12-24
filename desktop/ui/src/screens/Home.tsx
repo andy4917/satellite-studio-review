@@ -121,7 +121,7 @@ function Opened() {
       <dl className="facts"><div><dt>측정 방향</dt><dd>{component(info!.component).name}</dd></div><div><dt>관측 {count(dates.length)}일</dt><dd>{dates.length > 1 ? `${dates[0]} – ${dates.at(-1)}` : dates[0]}</dd></div><div><dt>크기</dt><dd>{count(grid.height)}행 {count(grid.width)}열</dd></div></dl>
       {info!.datasets.length > 1 && <Field label="파일 안의 자료"><select value={input.dataset} onChange={(event) => setInput({ ...input, dataset: event.target.value })}>{info!.datasets.map((name) => <option key={name}>{name}</option>)}</select></Field>}
       {into && <p><strong>{into.name}</strong> 지도에 더합니다.</p>}
-      <div className="lines"><Popover wide className="line" label="열 조건" trigger={<><span>품질과 영역</span><b>{[input.maskPath && '마스크', input.coherencePath && '일관성', part && !large && '일부 영역'].filter(Boolean).join(', ') || '전체'}</b></>}>{() => <>
+      <div className="lines"><Popover wide className="line" label="조건" trigger={<><span>조건</span><b>{[input.maskPath && '마스크', input.coherencePath && '일관성', part && !large && '일부 영역'].filter(Boolean).join(', ') || '전체'}</b></>}>{() => <>
       <Field label="마스크 파일 (있으면)"><PathInput value={input.maskPath ?? ''} onChange={(maskPath) => setInput({ ...input, maskPath })} title="마스크" filter={FILTERS.raster} /></Field>
       <Field label="일관성 파일 (있으면)"><PathInput value={input.coherencePath ?? ''} onChange={(coherencePath) => setInput({ ...input, coherencePath })} title="일관성 파일" filter={FILTERS.raster} /></Field>
       <Reveal>{input.coherencePath && <Field label="이 값보다 낮은 칸 빼기"><NumberInput value={input.coherenceThreshold ?? null} min={0} max={1} onChange={(coherenceThreshold) => setInput({ ...input, coherenceThreshold })} /></Field>}</Reveal>

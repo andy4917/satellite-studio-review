@@ -41,7 +41,7 @@ export function PointPlot(props: PointProps) {
     } else if (measure === 'change' && used.length === 2) fit = { from: [used[0]!.date, used[0]!.value!], to: [used[1]!.date, used[1]!.value!], way }
   }
   const part = measure !== 'epoch' && (conditions.start !== item.dates[0] || conditions.end !== item.dates.at(-1))
-  return <DatePlot title="날짜별 변위 (mm)">{(frame) => empty ? frame.dates ? <p className="note">이 칸은 관측된 날이 없습니다.</p> : null
+  return <DatePlot title="날짜별 변위 (mm)">{(frame) => empty ? frame.dates ? <p className="note">이 칸에는 관측이 없습니다.</p> : null
     : readings.length ? <Series {...frame} label={`${place(point)}의 날짜별 변위 ${readings.length}개, ${component(item.component).name}, 단위 mm`} readings={readings} fit={fit} period={part ? [conditions.start, conditions.end] : null} />
     : <div className="series" style={{ height: frame.height }} role="status">{slow && <span className="busy">날짜별 값을 읽고 있습니다<progress /></span>}</div>}</DatePlot>
 }

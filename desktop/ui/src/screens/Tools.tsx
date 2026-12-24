@@ -43,7 +43,7 @@ function useFailure(process: string, newest: JobRecord | undefined): [JobRecord[
 const Edited = createContext(() => {})
 
 interface FormProps { item: Dataset; conditions: Conditions; /** 앞서 끝낸 같은 계산. 고칠 때는 그 조건에서 시작한다. */ before?: JobRecord; job: JobRecord | null; failure: JobRecord['error']; onDone: () => void; /** 이어지는 계산까지 끝나야 결과를 보인다. */ onHold: (held: boolean) => void; back: ReactNode }
-const AGAIN = '조건 바꿔 다시 계산하기'
+const AGAIN = '조건 바꾸기'
 type Again = () => ReactNode
 /** 지도에 지금 그려진 값. 결과가 지도와 다른 칸을 쓰는지 볼 때 쓴다. */
 export interface Drawn { source: GridSource; conditions: Conditions }
@@ -107,11 +107,11 @@ function SlopeForm({ item, before, job, failure, onDone, back }: FormProps) {
       <Field label="내려가는 방향"><select value={way} onChange={(event) => setWay(event.target.value as Way)}><option value="columns">왼쪽에서 오른쪽</option><option value="columnsReverse">오른쪽에서 왼쪽</option><option value="rows">위에서 아래</option><option value="rowsReverse">아래에서 위</option></select></Field></>}
     {los && <><Field label="위성 입사각"><NumberInput value={incidence} min={0.1} max={89.9} unit="°" onChange={setIncidence} /></Field>
       <Check checked={vertical} onChange={setVertical}>땅이 옆으로는 움직이지 않았습니다.</Check></>}
-    <div className="lines"><Popover className="line" label="세부 조건" trigger={<><span>0으로 볼 날짜</span><b>{reference}</b></>}>{() => <>
+    <div className="lines"><Popover className="line" label="조건" trigger={<><span>0으로 볼 날짜</span><b>{reference}</b></>}>{() => <>
       <Field label="0으로 볼 날짜"><select value={reference} onChange={(event) => setReference(event.target.value)}>{item.dates.map((date) => <option key={date}>{date}</option>)}</select></Field>
       {mode === 'pair' && <div className="pair"><Field label="직접 잰 수평거리"><NumberInput value={far} min={0.001} unit="m" onChange={setFar} /></Field><Field label="직접 잰 높이차"><NumberInput value={height} unit="m" onChange={setHeight} /></Field></div>}
-      <Field label="잰 값이 없을 때 경사비 (높이 ÷ 거리)"><NumberInput value={ratio} onChange={setRatio} /></Field>
-      {easts.length > 0 && <Field label="함께 쓸 동서 방향 자료"><select value={east} onChange={(event) => setEast(event.target.value)}><option value="">쓰지 않음</option>{easts.map((entry) => <option key={entry.id} value={entry.id}>{fileName(entry.input.path)}</option>)}</select></Field>}
+      <Field label="잰 값이 없으면 경사비 (높이 ÷ 거리)"><NumberInput value={ratio} onChange={setRatio} /></Field>
+      {easts.length > 0 && <Field label="동서 방향 자료"><select value={east} onChange={(event) => setEast(event.target.value)}><option value="">쓰지 않음</option>{easts.map((entry) => <option key={entry.id} value={entry.id}>{fileName(entry.input.path)}</option>)}</select></Field>}
     </>}</Popover></div>
     <Go job={job} failure={failure} back={back} blocked={blocked} onClick={() => void run()}>비탈면 계산하기</Go>
   </>
@@ -146,7 +146,7 @@ function SlopeResult({ job, again }: { job: JobRecord; again: Again }) {
 
 
 type Quantity = 'change' | 'cumulative' | 'rate' | 'ols'
-export const RegionsPanel = (props: { item: Dataset; conditions: Conditions; drawn: Drawn | null }) => props.item.dates.length < 2 ? <><ToolHead title="구역" /><p>관측일이 두 개 이상인 자료에서만 나눌 수 있습니다.</p></> : <Tool {...props} whole title="구역" process="analysis.regions" method="result.regions" form={RegionsForm} result={RegionsResult} />
+export const RegionsPanel = (props: { item: Dataset; conditions: Conditions; drawn: Drawn | null }) => props.item.dates.length < 2 ? <><ToolHead title="구역" /><p>이틀 이상 관측한 자료만 나눌 수 있습니다.</p></> : <Tool {...props} whole title="구역" process="analysis.regions" method="result.regions" form={RegionsForm} result={RegionsResult} />
 
 function RegionsForm({ item, conditions, before, job, failure, onDone, onHold, back }: FormProps) {
   const start = conditions.measure === 'epoch' ? item.dates[0]! : conditions.start, end = conditions.measure === 'epoch' ? item.dates.at(-1)! : conditions.end
@@ -166,14 +166,14 @@ function RegionsForm({ item, conditions, before, job, failure, onDone, onHold, b
   return <>
     <p>비슷하게 움직인 이웃 칸끼리 묶습니다.</p>
     <div className="lines"><p className="line"><span>기간</span><b>{start} – {end}</b></p>
-      <Popover className="line" label="세부 조건" trigger={<><span>세부 조건</span><b>{most ?? ''}구역까지</b></>}>{() => <>
-        <Field label="가장 많이 나눌 구역 수"><NumberInput value={most} min={2} max={limit} step={1} unit="개" onChange={setMost} /></Field>
-        <Field label="비교할 값"><select value={quantity} onChange={(event) => setQuantity(event.target.value as Quantity)}><option value="change">구간마다 변한 양</option><option value="cumulative">쌓인 변위</option><option value="rate">구간마다의 속도</option><option value="ols">맞춘 직선의 기울기</option></select></Field>
-        <Field label="기간을 나누는 단위"><select value={period} onChange={(event) => setPeriod(event.target.value as typeof period)}><option value="total">나누지 않음</option><option value="annual">1년</option><option value="quarterly">3개월</option><option value="monthly">1개월</option><option value="observed">관측 간격</option></select></Field>
-        <Field label="관측 사이를 이어 볼 최대 간격"><NumberInput value={gap} min={0} step={1} unit="일" onChange={setGap} /></Field>
+      <Popover className="line" label="조건" trigger={<><span>조건</span><b>{most ?? ''}구역까지</b></>}>{() => <>
+        <Field label="최대 구역 수"><NumberInput value={most} min={2} max={limit} step={1} unit="개" onChange={setMost} /></Field>
+        <Field label="비교할 값"><select value={quantity} onChange={(event) => setQuantity(event.target.value as Quantity)}><option value="change">구간마다 변한 양</option><option value="cumulative">쌓인 변위</option><option value="rate">구간마다의 속도</option><option value="ols">직선의 기울기</option></select></Field>
+        <Field label="나누는 단위"><select value={period} onChange={(event) => setPeriod(event.target.value as typeof period)}><option value="total">나누지 않음</option><option value="annual">1년</option><option value="quarterly">3개월</option><option value="monthly">1개월</option><option value="observed">관측 간격</option></select></Field>
+        <Field label="최대 관측 간격"><NumberInput value={gap} min={0} step={1} unit="일" onChange={setGap} /></Field>
         <Check checked={corners} onChange={setCorners}>모서리만 닿은 칸도 이웃으로 봅니다.</Check></>}</Popover></div>
     {conditions.measure === 'velocity' && conditions.exclude.length > 0 && (quantity === 'ols' || period !== 'total') && <p className="note">지도에서 뺀 관측일도 이 계산에는 들어갑니다.</p>}
-    <Go job={job} failure={failure} back={back} blocked={most === null ? `구역 수를 2에서 ${limit} 사이로 적으세요.` : gap === null ? '간격을 적으세요.' : few ? '직선을 맞추려면 구간마다 관측일이 세 번 이상 필요합니다. 기간이나 나누는 단위를 바꾸세요.' : null} onClick={() => void run()}>구역 나누기</Go>
+    <Go job={job} failure={failure} back={back} blocked={most === null ? `구역 수를 2에서 ${limit} 사이로 적으세요.` : gap === null ? '간격을 적으세요.' : few ? '직선을 맞추려면 구간마다 관측이 세 번 이상 필요합니다. 기간이나 나누는 단위를 바꾸세요.' : null} onClick={() => void run()}>구역 나누기</Go>
   </>
 }
 
@@ -203,8 +203,8 @@ function Apart({ options, regions, drawn, after }: { options: RegionReport['opti
   const map = `${MEASURES[found.conditions.measure].name} 지도에 값이`, when = after ? '두 날' : '구역을 나눈 두 날', rule = after ? '이 조건' : '구역의 조건', cells = (n: number) => found.whole ? `${count(n)}칸` : '칸'
   const same: Partial<Conditions> | null = !whole ? null : slope ? { measure: 'velocity', start, end, minimumSamples, exclude: [] } : { measure: 'change', start, end }
   return <p className="note">
-    {found.extra > 0 && `${map} 없는 ${cells(found.extra)}도 ${days ? `${when}에는 관측되어` : `${rule}에 맞아`} 들어 있습니다. `}
-    {found.left > 0 && `${map} 있는 ${cells(found.left)}은 ${days ? `${when} 가운데 관측되지 않은 날이 있어` : `${rule}에 맞지 않아`} 빠졌습니다. `}
+    {found.extra > 0 && `${map} 없는 ${cells(found.extra)}도 ${days ? `${when}에는 관측이 있어` : `${rule}에 맞아`} 들어 있습니다. `}
+    {found.left > 0 && `${map} 있는 ${cells(found.left)}은 ${days ? `${when} 가운데 관측이 없는 날이 있어` : `${rule}에 맞지 않아`} 빠졌습니다. `}
     {same && !sameConditions({ ...now, ...same }, now) && <button type="button" className="inline" onClick={() => edit(same)}>{now.measure === same.measure ? '같은 기간으로 보기' : `${MEASURES[same.measure!].name}로 보기`}</button>}
   </p>
 }
@@ -230,7 +230,7 @@ function RegionsResult({ item, job, active, again, drawn }: ResultProps) {
   return <><ToolHead title="구역" />
     <Readout><p>{selected ? `${basisOf(options)} ${count(found.validCells)}칸을 ${selected.k}구역으로 나눴습니다` : '나눌 구역 수를 고르세요.'}</p>
     {selected && <Apart after options={options} regions={regions} drawn={drawn} />}</Readout>
-    <div className="plot"><p className="axis-name"><strong>구역 안에 남은 차이 (%)</strong></p>
+    <div className="plot"><p className="axis-name"><strong>구역 안 차이 (%)</strong></p>
       <Lines height={selected ? 112 : 152} label={`구역 수에 따라 남는 차이 ${scores.length}개`} axis={[`${scores[0]!.k}구역`, `${scores.at(-1)!.k}구역`]} says={(k) => `${k}구역`} marked={asked} onPick={choose} tracks={[{ name: '남은 차이', points: scores.map((score) => ({ x: score.k, y: most ? score.sse / most * 100 : 0 })) }]} />
       <div className="counts" role="radiogroup" aria-label="구역 수">{scores.map(({ k }) => <button key={k} type="button" role="radio" aria-checked={k === asked} aria-label={`${k}구역`} data-tip={k === elbow(scores) ? '그래프가 꺾이는 곳' : undefined} onClick={() => choose(k)}>{k}</button>)}</div></div>
     {selected && <div className="lines" onChange={plates.forget}>
@@ -256,8 +256,8 @@ function usePlates(item: Dataset, region: JobRecord) {
   const [radius, setRadius] = useState<number | null>(asked?.radiiMeters[0] ?? Math.round(Math.abs(item.grid.xStep) * 2)), [whole, setWhole] = useState(asked?.coverage !== 'center'), [seconds, setSeconds] = useState<number | null>(asked?.timeLimitSeconds ?? 20)
   const { start, end } = (region.parameters as { options: { start: string; end: string } }).options
   const run = () => submit('analysis.plates', { regionJobId: region.id, options: { start, end, radiiMeters: [radius!], coverage: whole ? 'cell' : 'center', timeLimitSeconds: seconds! } }, 'regions', '침하판 자리')
-  const form = <Popover className="line" label="침하판 조건" trigger={<><span>침하판이 대표할 반경</span><b>{radius === null ? '' : `${count(radius)} m`}</b></>}>{() => <>
-    <Field label="침하판이 대표할 반경"><NumberInput value={radius} min={0.001} unit="m" onChange={setRadius} /></Field>
+  const form = <Popover className="line" label="조건" trigger={<><span>침하판 반경</span><b>{radius === null ? '' : `${count(radius)} m`}</b></>}>{() => <>
+    <Field label="침하판 반경"><NumberInput value={radius} min={0.001} unit="m" onChange={setRadius} /></Field>
     <Check checked={whole} onChange={setWhole}>칸 전체가 반경 안에 들어야 합니다.</Check>
     <Field label="찾는 시간"><NumberInput value={seconds} min={1} max={3600} unit="초" onChange={setSeconds} /></Field></>}</Popover>
   return { active, done: shown?.done, schema: shown?.schema ?? 0, layout: shown?.layout ?? null, reading: report.state === 'loading', opened: !!opened, failure: failure ?? (report.state === 'error' ? report.error as JobRecord['error'] : null), forget, form, run, blocked: !radius ? '반경을 적으세요.' : !seconds ? '시간을 적으세요.' : null }
@@ -294,7 +294,7 @@ function DecomposeForm({ item, conditions, before, job, failure, onDone, back }:
   const [up, down] = [los.find((entry) => entry.id === ids.up), los.find((entry) => entry.id === ids.down)], common = up && down ? up.dates.filter((date) => down.dates.includes(date)) : [], date = common.includes(picked) ? picked : common[0]
   const apart = up && down && (['height', 'width', 'epsg', 'xFirst', 'yFirst', 'xStep', 'yStep'] as const).some((key) => up.grid[key] !== down.grid[key])
   const blocked = !up || !down ? '상행과 하행 자료를 고르세요.' : up === down ? '서로 다른 자료를 고르세요.' : apart ? '두 자료의 격자가 다릅니다.' : common.length < 2 ? '두 자료를 함께 관측한 날이 이틀 이상 있어야 합니다.'
-    : Object.values(angles).includes(null) ? '입사각과 방위각을 모두 적으세요.' : !cell ? '기준점을 고르세요.' : !north ? '땅이 남북으로 움직이지 않았는지 확인하세요.' : margin === null || condition === null ? '세부 조건을 확인하세요.' : null
+    : Object.values(angles).includes(null) ? '입사각과 방위각을 모두 적으세요.' : !cell ? '기준점을 고르세요.' : !north ? '땅이 남북으로 움직이지 않았는지 확인하세요.' : margin === null || condition === null ? '조건을 확인하세요.' : null
   const run = async () => {
     const done = await submit('analysis.decompose', { ascendingId: ids.up, descendingId: ids.down, period: { measure: common.length > 2 ? 'velocity' : 'change', start: common[0]!, end: common.at(-1)!, minimumSamples: Math.min(3, common.length) },
       options: { ascending: { incidenceDegrees: angles.upIn!, azimuthDegrees: angles.upAz! }, descending: { incidenceDegrees: angles.downIn!, azimuthDegrees: angles.downAz! }, referenceRow: cell!.row, referenceColumn: cell!.column, referenceDate: date!, assumeZeroNorth: north, maximumCondition: condition!, margin: margin! } }, 'decompose', '방향 나누기')
@@ -309,10 +309,10 @@ function DecomposeForm({ item, conditions, before, job, failure, onDone, back }:
     <Pick label="기준점" value={cell && place(cell)} prompt="두 자료를 함께 맞출 칸을 누르세요" onPick={setCell} />
     <Check checked={north} onChange={setNorth}>땅이 남북으로는 움직이지 않았습니다.</Check>
     <div className="lines">{common.length > 1 && <p className="line"><span>함께 관측한 기간</span><b>{common[0]} – {common.at(-1)}</b></p>}
-      <Popover className="line" label="세부 조건" trigger={<><span>0으로 볼 날짜</span><b>{date ?? '자료를 고르세요'}</b></>}>{() => <>
+      <Popover className="line" label="조건" trigger={<><span>0으로 볼 날짜</span><b>{date ?? '자료를 고르세요'}</b></>}>{() => <>
       <Field label="0으로 볼 날짜"><select value={date ?? ''} onChange={(event) => setPicked(event.target.value)}>{common.map((entry) => <option key={entry}>{entry}</option>)}</select></Field>
       <Field label="가장자리에서 뺄 폭"><NumberInput value={margin} min={0} step={1} unit="칸" onChange={setMargin} /></Field>
-      <Field label="허용할 조건수"><NumberInput value={condition} min={1} onChange={setCondition} /></Field></>}</Popover></div>
+      <Field label="최대 조건수"><NumberInput value={condition} min={1} onChange={setCondition} /></Field></>}</Popover></div>
     <Go job={job} failure={failure} back={back} blocked={blocked} onClick={() => void run()}>동서와 수직으로 나누기</Go>
   </>
 }

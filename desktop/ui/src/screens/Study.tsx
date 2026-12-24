@@ -156,12 +156,12 @@ function Title({ item }: { item: Dataset }) {
       {input.maskPath && <div><dt>마스크</dt><dd>{fileName(input.maskPath)}</dd></div>}
       {input.coherencePath && <div><dt>일관성</dt><dd>{num(input.coherenceThreshold ?? 0, 2)} 이상</dd></div>}
     </dl>
-    <div className="icons"><Button label="원본 폴더 열기" icon={<FolderOpen size={16} />} onClick={() => void host('file.reveal', { path: input.path }).catch(() => verifySource(item))} /><Button label="원본이 그대로인지 확인" icon={<FileCheck2 size={16} />} onClick={() => { close(); void verifySource(item) }} />
+    <div className="icons"><Button label="원본 폴더 열기" icon={<FolderOpen size={16} />} onClick={() => void host('file.reveal', { path: input.path }).catch(() => verifySource(item))} /><Button label="원본 확인" icon={<FileCheck2 size={16} />} onClick={() => { close(); void verifySource(item) }} />
       <Button label="자료 더하기" icon={<Plus size={16} />} onClick={() => { close(); void browse({ id, name }) }} /></div>
   </>}</Popover>
 }
 
-const MEANINGS: Record<Measure, string> = { velocity: '관측값에 맞춘 직선의 기울기', change: '종료일의 값에서 시작일의 값을 뺀 것', epoch: '고른 날까지 쌓인 움직임' }
+const MEANINGS: Record<Measure, string> = { velocity: '관측값에 맞춘 직선의 기울기', change: '종료일 값에서 시작일 값을 뺀 것', epoch: '고른 날까지 쌓인 움직임' }
 
 /** 고른 칸 하나의 값과 그 값이 나온 관측. */
 function Point(props: { item: Dataset; conditions: Conditions; point: Cell; source: GridSource | null }) {
