@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using Studio.Backend;
 using Studio.Raster;
 using Studio.Regions;
@@ -103,33 +101,19 @@ internal static class RegionEvidenceChecks
         throw new InvalidDataException("The damaged label grid was accepted.");
     }
 
-    private static async Task CompareModel([CallerFilePath] string file = "")
+    private static async Task CompareModel()
     {
-        using var process = Process.Start(new ProcessStartInfo("lake")
-        {
-            ArgumentList = { "env", "lean", "--run", "RegionEvidence.lean" },
-            WorkingDirectory = Path.GetDirectoryName(file)!,
-            CreateNoWindow = true,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        }) ?? throw new IOException("Lean could not start.");
-        var output = process.StandardOutput.ReadToEndAsync();
-        var audit = process.StandardError.ReadToEndAsync();
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        try { await process.WaitForExitAsync(deadline.Token); }
-        catch { if (!process.HasExited) process.Kill(true); throw; }
-        if (process.ExitCode != 0) throw new InvalidDataException(await audit + await output);
+        var (output, audit) = await LeanRunner.Run("RegionEvidence.lean");
         string[] targets =
         [
             "RegionEvidenceModel.neighbourhood proves RegionEvidenceModel.Geometry using [RegionEvidenceModel.adjacent] with axioms #[propext, Classical.choice, Quot.sound]",
             "RegionEvidenceModel.symmetry proves RegionEvidenceModel.Symmetric using [RegionEvidenceModel.adjacent] with axioms #[propext, Classical.choice, Quot.sound]",
             "RegionEvidenceModel.support proves RegionEvidenceModel.Eligibility using [RegionEvidenceModel.reason] with axioms #[propext, Quot.sound]"
         ];
-        if (!(await audit).ReplaceLineEndings("\n").TrimEnd().Split('\n').SequenceEqual(targets))
-            throw new InvalidDataException("Region kernel review failed: " + await audit);
+        if (!audit.ReplaceLineEndings("\n").TrimEnd().Split('\n').SequenceEqual(targets))
+            throw new InvalidDataException("Region kernel review failed: " + audit);
 
-        using var rows = new StringReader(await output);
+        using var rows = LeanRunner.Replay(output);
         int seen = 0;
         void Match(FormattableString expected)
         {

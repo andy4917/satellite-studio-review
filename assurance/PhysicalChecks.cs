@@ -1,39 +1,22 @@
-using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using Studio.Raster;
 using Studio.Science;
 
 internal static class PhysicalChecks
 {
-    public static async Task Run([CallerFilePath] string source = "")
+    public static async Task Run()
     {
-        using var process = Process.Start(new ProcessStartInfo("lake")
-        {
-            ArgumentList = { "env", "lean", "--run", "Physical.lean" },
-            WorkingDirectory = Path.GetDirectoryName(source)!,
-            CreateNoWindow = true,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        }) ?? throw new IOException("Lean could not start.");
-        var output = process.StandardOutput.ReadToEndAsync();
-        var audit = process.StandardError.ReadToEndAsync();
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        try { await process.WaitForExitAsync(deadline.Token); }
-        catch { if (!process.HasExited) process.Kill(true); throw; }
-        if (process.ExitCode != 0) throw new InvalidDataException(await audit + await output);
-
+        var (output, audit) = await LeanRunner.Run("Physical.lean");
         string[] required =
         [
             "Physical.unpack proves Physical.RawDomain using [Physical.decode] with axioms #[propext, Quot.sound]",
             "Physical.capacity proves Physical.Allocation using [Physical.limit] with axioms #[propext, Quot.sound, Classical.choice]",
             "Physical.order proves Physical.ReferenceLast using [Physical.epoch] with axioms #[Classical.choice, propext, Quot.sound]"
         ];
-        if (!(await audit).ReplaceLineEndings("\n").TrimEnd().Split('\n').SequenceEqual(required))
-            throw new InvalidDataException("Physical kernel review failed: " + await audit);
+        if (!audit.ReplaceLineEndings("\n").TrimEnd().Split('\n').SequenceEqual(required))
+            throw new InvalidDataException("Physical kernel review failed: " + audit);
 
-        using var rows = new StringReader(await output);
+        using var rows = LeanRunner.Replay(output);
         int count = 0;
         void Match(FormattableString value)
         {

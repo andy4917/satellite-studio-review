@@ -1,6 +1,4 @@
-using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using Studio.Backend;
 using Studio.Raster;
 using Studio.Regions;
@@ -9,24 +7,7 @@ internal static class SpatialChecks
 {
     internal static async Task RunAsync(CancellationToken token = default)
     {
-        var command = new ProcessStartInfo("lake")
-        {
-            WorkingDirectory = SourceDirectory(),
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WindowStyle = ProcessWindowStyle.Hidden,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            ArgumentList = { "env", "lean", "--run", "Spatial.lean" }
-        };
-        using var child = Process.Start(command) ?? throw new IOException("Could not start the spatial model.");
-        var stdout = child.StandardOutput.ReadToEndAsync(token);
-        var stderr = child.StandardError.ReadToEndAsync(token);
-        try { await child.WaitForExitAsync(token); }
-        catch { if (!child.HasExited) child.Kill(true); throw; }
-        string text = await stdout;
-        string audit = await stderr;
-        if (child.ExitCode != 0) throw new InvalidDataException(audit + text);
+        var (text, audit) = await LeanRunner.Run("Spatial.lean", token);
         string[] required =
         [
             "Spatial.enclosure Spatial.Enclosure [Spatial.encloses] #[propext]",
@@ -44,7 +25,7 @@ internal static class SpatialChecks
         ];
         if (!audit.Replace("\r", "").TrimEnd().Split('\n').SequenceEqual(required))
             throw new InvalidDataException("Unexpected spatial kernel audit. " + audit);
-        using var rows = new StringReader(text);
+        using var rows = LeanRunner.Replay(text);
         int count = 0;
         int[] Next(int length)
         {
@@ -251,6 +232,4 @@ internal static class SpatialChecks
             throw new InvalidDataException("Unexpected spatial model coverage.");
         Console.WriteLine($"PASS · spatial model · {required.Length} kernel checks · {count} cases");
     }
-
-    private static string SourceDirectory([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;
 }

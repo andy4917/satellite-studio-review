@@ -1,27 +1,10 @@
-using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using Studio.Backend;
 
 internal static class AcquisitionCheck
 {
-    public static async Task Run([CallerFilePath] string source = "")
+    public static async Task Run()
     {
-        using var process = Process.Start(new ProcessStartInfo("lake")
-        {
-            ArgumentList = { "env", "lean", "--run", "Acquisition.lean" },
-            WorkingDirectory = Path.GetDirectoryName(source)!,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WindowStyle = ProcessWindowStyle.Hidden,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        }) ?? throw new IOException("Could not start the acquisition model.");
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        var model = process.StandardOutput.ReadToEndAsync();
-        var audit = process.StandardError.ReadToEndAsync();
-        try { await process.WaitForExitAsync(deadline.Token); }
-        catch { if (!process.HasExited) process.Kill(true); throw; }
-        if (process.ExitCode != 0) throw new InvalidDataException(await audit + await model);
+        var (model, audit) = await LeanRunner.Run("Acquisition.lean");
         string[] required =
         [
             "Orders.approval proves Orders.Approval using [Orders.mayPost] with axioms #[propext]",
@@ -30,10 +13,10 @@ internal static class AcquisitionCheck
             "Orders.byteRange proves Orders.ByteRange using [Orders.canAppend] with axioms #[propext, Quot.sound]",
             "Orders.shareScope proves Orders.ShareScope using [Orders.grant, Orders.disclose] with axioms #[propext]"
         ];
-        if (!(await audit).ReplaceLineEndings("\n").TrimEnd().Split('\n').SequenceEqual(required))
-            throw new InvalidDataException("Acquisition kernel audit failed: " + await audit);
+        if (!audit.ReplaceLineEndings("\n").TrimEnd().Split('\n').SequenceEqual(required))
+            throw new InvalidDataException("Acquisition kernel audit failed: " + audit);
 
-        using var traces = new StringReader(await model);
+        using var traces = LeanRunner.Replay(model);
         int seen = 0;
         void Match(FormattableString value)
         {

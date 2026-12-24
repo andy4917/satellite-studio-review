@@ -1,28 +1,11 @@
-using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using Studio.Backend;
 using Studio.Science;
 
 internal static class WorkflowChecks
 {
-    internal static async Task RunAsync([CallerFilePath] string source = "")
+    internal static async Task RunAsync()
     {
-        string folder = Path.GetDirectoryName(source)!;
-        var info = new ProcessStartInfo("lake")
-        {
-            WorkingDirectory = folder,
-            CreateNoWindow = true,
-            UseShellExecute = false,
-            RedirectStandardError = true,
-            RedirectStandardOutput = true,
-            ArgumentList = { "env", "lean", "--run", "Workflow.lean" }
-        };
-        using var child = Process.Start(info) ?? throw new IOException("Could not start the workflow model.");
-        var stdout = child.StandardOutput.ReadToEndAsync();
-        var stderr = child.StandardError.ReadToEndAsync();
-        await child.WaitForExitAsync();
-        string log = await stderr;
-        string text = await stdout;
+        var (text, log) = await LeanRunner.Run("Workflow.lean");
         string[] expected =
         [
             "Workflow.gap Workflow.BoundedGap [Workflow.interpolate] #[propext, Classical.choice, Quot.sound]",
@@ -36,9 +19,9 @@ internal static class WorkflowChecks
             "Workflow.deferUntilUse Workflow.Deferred [Workflow.publish, Workflow.persisted] #[propext]",
             "Workflow.draftSafety Workflow.DraftSafe [Workflow.publish, Workflow.persisted] #[propext]"
         ];
-        if (child.ExitCode != 0 || !expected.SequenceEqual(log.ReplaceLineEndings("\n").TrimEnd().Split('\n')))
-            throw new InvalidDataException($"Workflow proof audit failed ({child.ExitCode}) {log} {text[..Math.Min(text.Length, 800)]}");
-        using var rows = new StringReader(text);
+        if (!expected.SequenceEqual(log.ReplaceLineEndings("\n").TrimEnd().Split('\n')))
+            throw new InvalidDataException($"Workflow proof audit failed {log} {text[..Math.Min(text.Length, 800)]}");
+        using var rows = LeanRunner.Replay(text);
         int count = 0;
         void Check(char kind, params int[] fields)
         {

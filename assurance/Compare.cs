@@ -1,54 +1,41 @@
-using System.Diagnostics;
 using System.Globalization;
-using System.Runtime.CompilerServices;
 using Studio.Backend;
 using Studio.Gis;
 using Studio.Raster;
 using Studio.Science;
 
-// Optional developer check. Not compiled into the product or needed for local diagnostics.
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 try
 {
+    LeanRunner.Configure(args);
     await Compare();
-    await SpatialChecks.RunAsync();
+    await SpatialChecks.RunAsync(LeanRunner.Cancellation);
     await AcquisitionCheck.Run();
     int science = await ScienceChecks.RunAsync();
     Console.WriteLine($"PASS · 3 science kernel checks · {science} decisions agreed with the product.");
     await PhysicalChecks.Run();
-    await PackageChecks.RunAsync();
+    await PackageChecks.RunAsync(LeanRunner.Cancellation);
     int import = await V11Checks.RunAsync();
     Console.WriteLine($"PASS · 3 V11 kernel checks · {import} decisions agreed with the product.");
     await WorkflowChecks.RunAsync();
     await RegionEvidenceChecks.Run();
+    LeanRunner.Cancellation.ThrowIfCancellationRequested();
     return 0;
 }
 catch (Exception error)
 {
-    Console.Error.WriteLine($"FAIL · {(error is OperationCanceledException ? "Lean 시간 초과" : error.Message)}");
+    if (error is OperationCanceledException && LeanRunner.Cancellation.IsCancellationRequested)
+    {
+        Console.Error.WriteLine($"FAIL · {LeanRunner.Stage} verification_cancelled");
+        return 130;
+    }
+    Console.Error.WriteLine($"FAIL · {LeanRunner.Stage} {error.Message}");
     return 1;
 }
 
 static async Task Compare()
 {
-    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-    var command = new ProcessStartInfo("lake")
-    {
-        WorkingDirectory = ModelDirectory(),
-        UseShellExecute = false,
-        CreateNoWindow = true,
-        WindowStyle = ProcessWindowStyle.Hidden,
-        RedirectStandardOutput = true,
-        RedirectStandardError = true,
-        ArgumentList = { "env", "lean", "--run", "Model.lean" }
-    };
-    using var process = Process.Start(command) ?? throw new IOException("Lean could not start.");
-    var stdout = process.StandardOutput.ReadToEndAsync();
-    var stderr = process.StandardError.ReadToEndAsync();
-    try { await process.WaitForExitAsync(deadline.Token); }
-    catch { if (!process.HasExited) process.Kill(true); throw; }
-    var audit = await stderr;
-    if (process.ExitCode != 0) throw new InvalidDataException(audit + await stdout);
+    var (stdout, audit) = await LeanRunner.Run("Model.lean");
     string[] requirements =
     [
         "Desk.support proves Desk.Domain using [Desk.cell, Desk.read, Desk.adjust, Desk.offset, Desk.Available] with axioms #[propext, Quot.sound]",
@@ -68,7 +55,7 @@ static async Task Compare()
     if (!checks.SequenceEqual(requirements, StringComparer.Ordinal))
         throw new InvalidDataException($"Kernel review did not match the required declarations. {audit}");
 
-    using var model = new StringReader(await stdout);
+    using var model = LeanRunner.Replay(stdout);
     int seen = 0;
     void Match(params object[] fields)
     {
@@ -231,8 +218,6 @@ static async Task Compare()
             catch (MapCapacityException) { fits = false; }
             Match("capacity", velocity, n, fits);
         }
-    if (model.ReadLine() != null) throw new InvalidDataException("Unexpected model output.");
+    if (seen != 42556 || model.ReadLine() != null) throw new InvalidDataException("Unexpected model output.");
     Console.WriteLine($"PASS · {requirements.Length} kernel checks · {seen} decisions agreed with the product.");
 }
-
-static string ModelDirectory([CallerFilePath] string path = "") => Path.GetDirectoryName(path)!;

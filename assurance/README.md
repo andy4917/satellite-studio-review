@@ -1,0 +1,29 @@
+# 제품 검증
+
+Windows에서 .NET 10과 TypeScript 실행을 지원하는 Node.js, [지정 도구](lean-toolchain)의 Lean과 Lake를 준비합니다. 저장소 최상위에서 다음 명령을 실행합니다. 비교 도구는 각 모델 소스가 있는 폴더에서 Lake를 실행합니다.
+
+```powershell
+dotnet run --project assurance -c Release
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+node desktop/verify/choose.mjs
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+```
+
+모델 9개 각각이 끝까지 실행되어야 합니다. 명제와 의존 정의, 허용 공리를 확인하고 모든 판단을 마지막 행까지 C#과 대조합니다. 선택 검사는 Lean과 TypeScript를 별도로 비교합니다. 증명의 범위는 모델에 명시된 성질입니다. 파일, Windows 창과 외부 서비스는 별도로 확인합니다.
+
+기본 실행은 처음 시작하는 데 걸리는 시간을 허용합니다. 모델마다 실행 시간 예산이 있다면 `dotnet run --project assurance -c Release -- --model-timeout-seconds 60`처럼 지정합니다. Lake 시작, 컴파일, 두 출력의 읽기가 예산에 포함됩니다. 시간 초과는 재시도 없이 실패하고 Ctrl+C는 검증을 취소합니다. `TRACE`에서 경과 시간과 두 출력별 바이트 수 및 첫 출력까지의 시간(밀리초)을 확인합니다. 첫 출력 시각이 -1이면 해당 출력이 비어 있습니다. 실패 시 기록에 시작, 출력 중, 종료, 명제 검사, 제품 대조 중 어느 단계인지 남습니다.
+
+깨끗한 소스에서 데스크톱의 잠금 파일대로 개발 의존성을 설치하고 [빌드 안내](../README.md#소스에서-빌드하기)에 따라 패키지를 만듭니다. `SATSONAR_DIST`는 압축을 푼 `SatSonar.exe`의 상위 폴더로 지정합니다. 시험 입력에는 새 경로를 사용합니다. 마지막 두 검사는 실제 창을 열므로 같은 데스크톱에서 하나씩 실행합니다.
+
+```powershell
+node assurance/workflows.mjs "$env:SATSONAR_DIST/engine/SatSonar.Engine.exe"
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+dotnet run --project tools/ReviewInputs -c Release -- "$PWD/artifacts/test-input"
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+node assurance/early-cancel.mjs
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+node desktop/verify/run.mjs
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+```
+
+초기 취소 검사는 첫 자료 연결 요청 전에 열기를 중단합니다. 디스크에 남은 항목과 새 프로세스가 조회한 목록을 확인하고 같은 자료를 다시 엽니다. 업무 흐름 검사는 임시 작업 공간에서 삭제, 복구, 해석과 저장된 근거를 확인합니다.

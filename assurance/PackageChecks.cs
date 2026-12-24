@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Studio.Backend;
@@ -7,24 +6,7 @@ internal static class PackageChecks
 {
     internal static async Task RunAsync(CancellationToken token = default)
     {
-        var command = new ProcessStartInfo("lake")
-        {
-            WorkingDirectory = SourceDirectory(),
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WindowStyle = ProcessWindowStyle.Hidden,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            ArgumentList = { "env", "lean", "--run", "Package.lean" }
-        };
-        using var child = Process.Start(command) ?? throw new IOException("Could not start the project transfer model.");
-        var stdout = child.StandardOutput.ReadToEndAsync(token);
-        var stderr = child.StandardError.ReadToEndAsync(token);
-        try { await child.WaitForExitAsync(token); }
-        catch { if (!child.HasExited) child.Kill(true); throw; }
-        string text = await stdout;
-        string audit = await stderr;
-        if (child.ExitCode != 0) throw new InvalidDataException(audit + text);
+        var (text, audit) = await LeanRunner.Run("Package.lean", token);
         string[] required =
         [
             "ProjectPackage.selected ProjectPackage.Selection [ProjectPackage.classify] #[propext]",
@@ -36,7 +18,7 @@ internal static class PackageChecks
         ];
         if (!audit.Replace("\r", "").TrimEnd().Split('\n').SequenceEqual(required))
             throw new InvalidDataException("Unexpected project transfer proof audit. " + audit);
-        using var rows = new StringReader(text);
+        using var rows = LeanRunner.Replay(text);
         int count = 0;
         void Check(params long[] actual)
         {
