@@ -1,16 +1,18 @@
 <Project>
   <!-- Origin paths are relative to SatelliteStudioV11/ in the original source tree.
-       These 12 files were copied byte for byte into the layout used by worker.py.
+       Sha256 pins the current file. OriginalSha256 identifies an adapted source.
        worker.py is the local adapter. It has its own revision history.
        prep_nisar.py retains its MintPy attribution and the existing V11 modifications.
        docs/MintPy-LICENSE.txt is preserved in notices/MintPy-LICENSE.txt. -->
   <ItemGroup>
     <ImportedHelper Include="Python/hyp3_compat.py" Origin="engine_bridge/hyp3_compat.py"
                     Sha256="644A32D353184987C7D976D78D8A4870B5DFB6A88534C2AFF8FDDBFEAE9B1679" />
-    <ImportedHelper Include="Python/nisar_engine.py" Origin="docs/nisar_engine.py"
-                    Sha256="F3E5A85F018FB1AA7D0B2D3C9F6A45A070E9F9BF2B5D1E0894BF54BA18D277C8" />
+    <ImportedHelper Include="Python/studio_nisar/gunw.py" Origin="docs/nisar_engine.py"
+                    OriginalSha256="F3E5A85F018FB1AA7D0B2D3C9F6A45A070E9F9BF2B5D1E0894BF54BA18D277C8"
+                    Sha256="CCA742FDB02395BDF41F14459F106D27745EE53BC47F89512F9BBFC99E086AA7" />
     <ImportedHelper Include="Python/prep_nisar.py" Origin="docs/prep_nisar.py"
-                    Sha256="987CDC9843C46E1EE826F0DF04D75AE882E5E89FDC377CBAE55E228CF4641B50" />
+                    OriginalSha256="987CDC9843C46E1EE826F0DF04D75AE882E5E89FDC377CBAE55E228CF4641B50"
+                    Sha256="1197171D220AE8CD27BF562A9CD6079FC37377B1246768395B750623BF789B13" />
     <ImportedHelper Include="Python/nisar_corrections.py" Origin="docs/nisar_corrections.py"
                     Sha256="A9684CFE4AA74C8046E6EF3330475B3A170DAA61B171482EEF0CA23BD6B22296" />
     <ImportedHelper Include="Python/studio_nisar/products.py" Origin="satellite_studio_v4/input/products.py"

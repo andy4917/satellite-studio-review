@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 ############################################################
 # Program is part of MintPy                                #
 # Copyright (c) 2013, Zhang Yunjun, Heresh Fattahi         #
@@ -6,7 +5,6 @@
 ############################################################
 
 import datetime
-import glob
 import os
 from pathlib import Path
 
@@ -16,10 +14,10 @@ from osgeo import gdal, osr
 from pyproj import Transformer
 from scipy.interpolate import RegularGridInterpolator
 
-gdal.UseExceptions()
-
 from mintpy.constants import EARTH_RADIUS, SPEED_OF_LIGHT
 from mintpy.utils import attribute as attr, ptime, writefile
+
+gdal.UseExceptions()
 
 # ---------------------------------------------------------------------
 # Constants / HDF5 paths
@@ -477,31 +475,6 @@ def _empty_interp_array(shape):
     return np.full(shape, np.nan, dtype=np.float32)
 
 
-def _resolve_stack_type(stack_type, outfile):
-    """Prefer explicit stack types while keeping legacy filename inference."""
-    if stack_type is not None:
-        if stack_type not in STACK_TYPES:
-            raise ValueError(
-                f"Unsupported stack_type {stack_type!r}; expected one of {sorted(STACK_TYPES)}"
-            )
-        return stack_type
-
-    legacy_names = {
-        "inputs/ifgramStack.h5": "ifgram",
-        "inputs/ionStack.h5": "ion",
-        "inputs/tropoStack.h5": "tropo",
-        "inputs/setStack.h5": "set",
-    }
-    for legacy_name, inferred_type in legacy_names.items():
-        if legacy_name in outfile:
-            return inferred_type
-
-    raise ValueError(
-        f"Unable to infer stack_type from outfile {outfile!r}. "
-        "Please pass stack_type explicitly."
-    )
-
-
 def _required_paths_for_stack_type(stack_type, polarization, frequency):
     """Return HDF5 source datasets needed to build the requested stack."""
     datasets = _datasets_for_pol(polarization, frequency)
@@ -607,11 +580,9 @@ def load_nisar(inps):
     """Prepare and load NISAR data and metadata into HDF5/MintPy format."""
     print(f"update mode: {inps.update_mode}")
 
-    input_files = sorted(glob.glob(inps.input_glob))
+    input_files = inps.input_files
     if not input_files:
-        raise FileNotFoundError(
-            f"No NISAR GUNW files found for input pattern: {inps.input_glob}"
-        )
+        raise FileNotFoundError("No staged NISAR GUNW pairs.")
 
     if str(inps.dem_file).lower() in ["auto", "none", "no", ""]:
         raise ValueError(
@@ -1329,35 +1300,37 @@ def prepare_stack(
     date12_list,
     polarization="HH",
     frequency="frequencyA",
-    stack_type=None,
+    *,
+    stack_type,
     commonMask=None,
 ):
     """Prepare the input stacks."""
-    effective_stack_type = _resolve_stack_type(stack_type, outfile)
+    if stack_type not in STACK_TYPES:
+        raise ValueError(f"Unsupported stack type: {stack_type!r}")
     print("-" * 50)
-    print(f"preparing {effective_stack_type} stack file: {outfile}")
+    print(f"preparing {stack_type} stack file: {outfile}")
 
     meta = {key: value for key, value in metadata.items()}
     num_pair = len(inp_files)
     print(f"number of inputs/unwrapped interferograms: {num_pair}")
 
     missing = _missing_required_paths(
-        inp_files, effective_stack_type, polarization, frequency
+        inp_files, stack_type, polarization, frequency
     )
     if missing:
         first_file, first_path = missing[0]
         message = (
-            f"required NISAR {effective_stack_type} layer is missing: "
+            f"required NISAR {stack_type} layer is missing: "
             f"{first_path} in {first_file}"
         )
-        if effective_stack_type == "ifgram":
+        if stack_type == "ifgram":
             raise FileNotFoundError(message)
 
-        print(f"WARNING: skipping {effective_stack_type} stack because {message}")
+        print(f"WARNING: skipping {stack_type} stack because {message}")
         for missing_file, missing_path in missing[1:]:
             print(
-                f"WARNING: skipping {effective_stack_type} stack because "
-                f"required NISAR {effective_stack_type} layer is missing: "
+                f"WARNING: skipping {stack_type} stack because "
+                f"required NISAR {stack_type} layer is missing: "
                 f"{missing_path} in {missing_file}"
             )
         if os.path.exists(outfile):
@@ -1389,7 +1362,7 @@ def prepare_stack(
         prog_bar = ptime.progressBar(maxValue=num_pair)
         for i, file in enumerate(inp_files):
             obs = _read_stack_observation(
-                file, effective_stack_type, bbox, demFile, polarization, frequency
+                file, stack_type, bbox, demFile, polarization, frequency
             )
             obs = _apply_common_mask_to_observation(obs, commonMask)
             f["unwrapPhase"][i] = obs["unwrap_phase"]

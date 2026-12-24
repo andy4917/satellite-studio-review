@@ -11,6 +11,6 @@
 
 화면은 Windows Desktop 런타임과 WebView2 SDK를 사용한다. 해당 고지는 `notices/WindowsDesktop-LICENSE`, `notices/WebView2-LICENSE.txt`, `notices/WebView2-NOTICE.txt`에 있다. WebView2 브라우저 런타임은 PC에 설치된 버전을 사용한다. React와 Motion, Lucide, Pretendard 등 화면에 사용하는 구성 요소의 라이선스는 `desktop/ui/package-lock.json`과 일치하는 패키지에서 가져와 `notices/ui`에 이름과 버전별로 넣는다.
 
-`engine/Python` 디렉터리에는 V11 처리 모듈에서 분리한 보조 파일 12개와 새 연결 코드만 있다. [MintPy 라이선스 고지](MintPy-LICENSE.txt)를 동봉했다. 소스의 `src/Studio.MintPy/Python/Origins.props`는 가져온 경로와 검토한 사본의 SHA-256을 기록한다. MintPy, Python 인터프리터와 별도 분석 환경은 포함하지 않는다. NISAR 준비 코드는 원본 V11의 [출처 표시](https://github.com/ruchio3480/satellite-studio/tree/4b74bc7b164c6ac3f52a61a6ae21b0fe0b6ce9e3/SatelliteStudioV11/docs)를 유지한다.
+`engine/Python`에는 백그라운드 작업자와 과학 계산 보조 파일 12개가 있다. [MintPy 라이선스 고지](MintPy-LICENSE.txt)를 동봉했다. `src/Studio.MintPy/Python/Origins.props`는 원본 경로와 현재 파일의 SHA-256을 기록한다. 작업자 전용으로 변경한 `studio_nisar/gunw.py`와 `prep_nisar.py`는 변경 전 지문도 기록한다. MintPy, Python 인터프리터와 별도 분석 환경은 포함하지 않는다. NISAR 준비 코드는 원본 V11의 [출처 표시](https://github.com/ruchio3480/satellite-studio/tree/4b74bc7b164c6ac3f52a61a6ae21b0fe0b6ce9e3/SatelliteStudioV11/docs)를 유지한다.
 
 이 묶음은 개발과 검증을 위한 로컬 사본이다. 원본 프로젝트와 외부 구성 요소의 재배포 조건을 이 파일에서 결정하지 않는다.

@@ -1,5 +1,6 @@
 """Fixed scientific calls. The host supplies data through a private working directory."""
 import json
+from importlib import import_module
 from importlib.metadata import version
 import os
 from pathlib import Path
@@ -43,13 +44,12 @@ def background_only():
 
 def versions():
     from osgeo import gdal
-    import h5py
     import mintpy
     import numpy as np
-    import pyproj
-    import rasterio
 
-    # Match the V11 engine recipe. Never install or upgrade packages here.
+    for dependency in ("h5py", "pyproj", "rasterio"):
+        import_module(dependency)
+
     if (sys.version_info[:2] != (3, 11) or version('mintpy') != '1.6.4'
             or mintpy.__version__ != '1.6.4' or int(np.__version__.split('.')[0]) >= 2):
         raise ValueError('Expected Python 3.11, MintPy 1.6.4 and NumPy 1.x.')
@@ -87,11 +87,17 @@ def displacement(folder, version):
     import numpy as np
 
     def finite(dataset):
-        # Stop at the first valid sample, without allocating an entire time-series cube.
+        if dataset.ndim not in (2, 3) or 0 in dataset.shape:
+            return False
+        height, width = dataset.shape[-2:]
+        columns = min(width, 262144)
+        rows = 262144 // columns
         for prefix in np.ndindex(dataset.shape[:-2]):
-            for y in range(0, dataset.shape[-2], 128):
-                if np.isfinite(dataset[prefix + (slice(y, y+128), slice(None))]).any():
-                    return True
+            for y in range(0, height, rows):
+                for x in range(0, width, columns):
+                    window = prefix + (slice(y, y + rows), slice(x, x + columns))
+                    if np.isfinite(dataset[window]).any():
+                        return True
         return False
 
     with h5py.File(folder / 'timeseries.h5', 'r') as file:
@@ -169,9 +175,9 @@ def run_sme2(request):
 
 
 def run_gunw(request, version):
-    import nisar_engine
     import rasterio
     from pyproj import Transformer
+    from studio_nisar.gunw import run
     from studio_nisar.products import batch_check, inspect, selection
 
     products = [inspect(path) for path in request['files']]
@@ -193,14 +199,13 @@ def run_gunw(request, version):
     manifest = folder / 'request.json'
     inputs = dict(version='2.0.0', kind='GUNW', inputs=[product.record() for product in products],
                   dem=request['demFile'], dem_vertical_datum='ellipsoid; declared by user',
-                  aoi_wgs84=area, prepare_only=False, frequency=next(p[-1] for p in parts if p.startswith('frequency')),
+                  aoi_wgs84=area, frequency=next(p[-1] for p in parts if p.startswith('frequency')),
                   polarization=parts[-2], corrections=request['corrections'], dem_error=request['demError'],
                   loader_commit='9e0d46b2593483ba89452102efd21c1575662190')
     with manifest.open('x', encoding='utf-8') as output:
         json.dump(inputs, output, ensure_ascii=False, allow_nan=False)
     guard_empty_histogram(version)
-    sys.argv = [nisar_engine.__file__, str(manifest)]
-    nisar_engine.main()
+    run(folder, inputs)
     return displacement(folder, version)
 
 
