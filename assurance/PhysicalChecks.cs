@@ -64,6 +64,10 @@ internal static class PhysicalChecks
             var raw = dates.SelectMany(d => new double[] { 3 * d.DayNumber + 19, 2 * d.DayNumber + 11, 5 }).ToArray();
             var descending = Track([.. raw]);
             var ascending = Track(new double[raw.Length]);
+            var basis = new RelativeSeries(dates, "los", null, dates[reference]);
+            var adjusted = basis.ApplyToScanBlock(Track([.. raw]), default);
+            if (!adjusted.ValuesMeters.SequenceEqual(basis.Apply(descending).ValuesMeters))
+                throw new InvalidDataException("In-place adjustment changed the reference plane too early.");
             var solution = Decomposition.Solve(ascending, descending,
                 new(new(0, 0), new(90, 90), 0, 1, dates[reference], true, Margin: 0));
             if (!descending.ValuesMeters.SequenceEqual(raw) || solution.ValidObservations != 2 * n ||
@@ -72,6 +76,8 @@ internal static class PhysicalChecks
             int step = 0;
             foreach (int t in Enumerable.Range(0, n).Where(i => i != reference).Append(reference))
             {
+                if (RelativeSeries.Epoch(step, n - 1, reference) != t || RelativeSeries.Epoch(step, n - 1, null) != step)
+                    throw new InvalidDataException("Wrong reference plane order.");
                 int j = 3 * t;
                 var east = solution.East.ValuesMeters;
                 var up = solution.Up.ValuesMeters;

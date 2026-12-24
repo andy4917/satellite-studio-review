@@ -90,7 +90,7 @@ public static class Decomposition
         for (int step = 0; step < dates.Length; step++)
         {
             token.ThrowIfCancellationRequested();
-            int t = step == dates.Length - 1 ? origin : step < origin ? step : step + 1;
+            int t = RelativeSeries.Epoch(step, dates.Length - 1, origin);
             int start = t * size;
             double ra = east[start + reference];
             double rd = up[start + reference];

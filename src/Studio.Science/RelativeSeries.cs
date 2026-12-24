@@ -42,7 +42,7 @@ public sealed class RelativeSeries
         Apply(source, reuse: true, token);
 
     internal static int Epoch(int step, int last, int? origin) =>
-        step == origin ? last : step == last ? origin ?? last : step;
+        origin is not int date ? step : step == last ? date : step < date ? step : step + 1;
 
     private RasterSeries Apply(RasterSeries source, bool reuse, CancellationToken token)
     {
