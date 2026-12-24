@@ -2,6 +2,9 @@ using Studio.Raster;
 
 namespace Studio.Science;
 
+public sealed class MapCapacityException(long cells, int limit) : InvalidOperationException(
+    FormattableString.Invariant($"선택한 영역은 {cells:N0}칸입니다. 이 지도는 {limit:N0}칸까지 계산할 수 있습니다. 영역을 줄여 주세요."));
+
 /// <summary>One fitting implementation for single-window previews and streamed maps.
 /// Each cell contributes to the online summary exactly once in row-major order.</summary>
 public sealed class MapBuilder
@@ -28,8 +31,9 @@ public sealed class MapBuilder
 
     public static void CheckCapacity(RasterGrid grid, Measure measure)
     {
-        if ((long)grid.Width * grid.Height > MaxCells(measure))
-            throw new InvalidDataException("Map output arrays exceed the memory limit. Select a smaller window.");
+        long cells = (long)grid.Width * grid.Height;
+        int limit = MaxCells(measure);
+        if (cells > limit) throw new MapCapacityException(cells, limit);
     }
 
     public MapBuilder(RasterGrid grid, RasterWindow window, DateOnly[] dates, Period period)

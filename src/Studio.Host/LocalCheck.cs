@@ -49,6 +49,21 @@ internal static class LocalCheck
             }
 
             stage = "등록과 기존 파일 보호";
+            foreach (var measure in new[] { Measure.Velocity, Measure.Change })
+            {
+                int max = MapBuilder.MaxCells(measure);
+                var grid = new RasterGrid(1, max, 32652, 400000, 4100000, 0.01, -0.01);
+                MapBuilder.CheckCapacity(grid, measure);
+                try
+                {
+                    MapBuilder.CheckCapacity(grid with { Width = max + 1 }, measure);
+                    throw new InvalidDataException("전체 지도 크기 한도를 넘었습니다.");
+                }
+                catch (MapCapacityException error)
+                {
+                    Check(Failure.From(error) is { Code: "map_cell_limit", Retryable: false });
+                }
+            }
             var rates = new VelocityInput(Path.Combine(root, "velocity.h5"), MaskPath: Path.Combine(root, "mask.h5"));
             var summary = VelocityReader.Read(rates, limit.Token, GeoRaster.CoordinateUnit);
             var supplied = VelocityReader.ReadWindows(rates, summary.Sources, [new(0, 0, 2, 2)], limit.Token, GeoRaster.CoordinateUnit)[0];
