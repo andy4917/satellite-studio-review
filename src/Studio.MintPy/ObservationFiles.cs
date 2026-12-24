@@ -14,6 +14,9 @@ internal sealed class ObservationFiles
     private readonly Dictionary<string, string> _digests = new(StringComparer.OrdinalIgnoreCase);
     public string[] Files { get; }
 
+    public string ContentReference(string path) => _digests.TryGetValue(path, out var digest)
+        ? "sha256:" + digest.ToLowerInvariant() : throw Changed();
+
     private ObservationFiles(IEnumerable<string> paths)
     {
         Files = paths.Order(StringComparer.OrdinalIgnoreCase).ToArray();

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Studio.MintPy;
 
@@ -37,7 +38,8 @@ public sealed partial class MintPyEngine
                 progress, token).ConfigureAwait(false);
             var run = new RunFiles(root, "sme2");
             var job = new { source.Files, run.Folder, area, request.QualityOnly };
-            await run.WriteProvenanceAsync(new { inspection, job }, token).ConfigureAwait(false);
+            var receipt = new { files = source.Files.Select(source.ContentReference), area, request.QualityOnly };
+            await run.WriteProvenanceAsync(new { inspection, job = receipt }, token).ConfigureAwait(false);
             var output = await Worker.InvokeAsync<SoilOutput>(_python, Operation.RunSme2,
                 job, run.LogPath, progress, token).ConfigureAwait(false);
             // SME2 reads originals directly. Recheck content before publication,
@@ -45,10 +47,11 @@ public sealed partial class MintPyEngine
             var current = ObservationFiles.Nisar(source.Files, token);
             source.EnsureCurrent(current);
             await current.FingerprintAsync(inspection.Fingerprint, progress, token).ConfigureAwait(false);
-            return PublishSoilMoisture(run, inspection.Dates, output);
+            return PublishSoilMoisture(run, inspection.Dates, output, source);
         }, cancellationToken);
 
-    private static EngineResult PublishSoilMoisture(RunFiles run, IReadOnlyList<string> dates, SoilOutput output)
+    private static EngineResult PublishSoilMoisture(RunFiles run, IReadOnlyList<string> dates, SoilOutput output,
+        ObservationFiles source)
     {
         if (!output.Name.StartsWith("sme2_", StringComparison.Ordinal) || Path.GetFileName(output.Name) != output.Name ||
             output.Width < 1 || output.Height < 1 || !dates.SequenceEqual(output.Dates))
@@ -57,16 +60,27 @@ public sealed partial class MintPyEngine
         // The native calculation emits a complete bundle in its own child directory.
         // Publish only the expected products alongside the host's log.
         var folder = LocalPaths.Absolute(Path.Combine(run.Folder, output.Name));
-        using var json = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(folder, "provenance.json")));
-        var manifest = json.RootElement;
-        if (manifest.GetProperty("status").GetString() != "completed" ||
-            !manifest.GetProperty("summary").EnumerateArray().Any(entry => entry.GetProperty("n").GetInt64() > 0))
+        string path = LocalPaths.Absolute(Path.Combine(folder, "provenance.json"));
+        var manifest = JsonNode.Parse(File.ReadAllBytes(path));
+        if (manifest?["status"]?.GetValue<string>() != "completed" ||
+            manifest["summary"] is not JsonArray summary || !summary.Any(entry => entry?["n"]?.GetValue<long>() > 0))
             throw new MintPyException("invalid_output", "SME2 has no usable soil moisture samples.", 0, run.LogPath);
+        // The worker sorts by acquisition date, which can differ from file order.
+        var remaining = source.Files.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (manifest["inputs"] is not JsonArray inputs || inputs.Count != remaining.Count)
+            throw new MintPyException("invalid_output", "SME2 source count mismatch.", 0, run.LogPath);
+        foreach (var input in inputs)
+        {
+            if (input?["file"]?.GetValue<string>() is not { } file || !remaining.Remove(file))
+                throw new MintPyException("invalid_output", "Unexpected SME2 source.", 0, run.LogPath);
+            input["file"] = source.ContentReference(file);
+        }
+        File.WriteAllBytes(path, JsonSerializer.SerializeToUtf8Bytes(manifest));
         var files = new List<string> { "soil_moisture.h5", "latest_soil_moisture.tif", "area_summary.csv", "provenance.json" };
         if (dates.Count > 1) files.Add("change_last_minus_first.tif");
         foreach (var name in files)
             File.Move(LocalPaths.Absolute(Path.Combine(folder, name)), Path.Combine(run.Folder, name));
         Directory.Delete(folder);
-        return run.Result("SME2/native-" + manifest.GetProperty("version").GetString(), files.ToArray());
+        return run.Result("SME2/native-" + manifest["version"]!.GetValue<string>(), files.ToArray());
     }
 }
