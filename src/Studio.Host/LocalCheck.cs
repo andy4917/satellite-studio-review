@@ -54,6 +54,20 @@ internal static class LocalCheck
             var supplied = VelocityReader.ReadWindows(rates, summary.Sources, [new(0, 0, 2, 2)], limit.Token, GeoRaster.CoordinateUnit)[0];
             Check(supplied.Values is [0, -12, null, null] &&
                 supplied.Support is [RateSupport.Numeric, RateSupport.Numeric, RateSupport.NoData, RateSupport.Filtered]);
+            var filters = new RasterReadOptions(MaskPath: rates.MaskPath, CoherencePath: rates.MaskPath,
+                CoherenceThreshold: 0.8)
+            { CaptureExclusions = true };
+            int visited = 0;
+            MintPyReader.VisitWindows(input, filters, [new(0, 0, 2, 2), new(0, 1, 1, 1)], (index, tile) =>
+            {
+                if (index == 0)
+                    Check(tile.Exclusions is [QualityExclusion.None, QualityExclusion.Coherence,
+                        QualityExclusion.Mask, QualityExclusion.Mask]);
+                else
+                    Check(tile.Exclusions is [QualityExclusion.Coherence] && tile.ValuesMeters.All(double.IsNaN));
+                visited++;
+            }, limit.Token);
+            Check(visited == 2);
             await using (var empty = new Session(Path.Combine(root, "빈 영역"), null, offline: true))
             {
                 var project = empty.Workspace.Create(Guid.NewGuid(), "관측 공백");
@@ -293,9 +307,14 @@ internal static class LocalCheck
                 { { .4, .8 }, { double.NaN, 9 } }
             }, [3, 1, 1])
         }.Write(Path.Combine(root, "input.h5"));
-        var mask = new H5Dataset(new float[,] { { 1, 1 }, { -9999.9f, 0 } })
+        var mask = new H5Dataset(new float[,] { { 1, 1 }, { -9999.9f, 0 } }, [2, 2])
         { Attributes = new() { ["missing_value"] = "-9999.9" } };
-        new H5File { Attributes = grid, ["mask"] = mask }.Write(Path.Combine(root, "mask.h5"));
+        new H5File
+        {
+            Attributes = grid,
+            ["mask"] = mask,
+            ["temporalCoherence"] = new H5Dataset(new float[,] { { 1, .5f }, { .5f, 1 } }, [2, 2])
+        }.Write(Path.Combine(root, "mask.h5"));
         new H5File
         {
             Attributes = new(grid) { ["FILE_TYPE"] = "velocity", ["UNIT"] = "m/year" },

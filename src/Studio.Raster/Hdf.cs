@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.MemoryMappedFiles;
 using System.Numerics;
 using PureHDF;
 using PureHDF.Selections;
@@ -13,9 +14,8 @@ internal static class Hdf
     {
         try
         {
-            // Own the stream before the decoder inspects the file. A malformed
-            // header can throw before a disposable HDF5 handle is returned.
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 1);
+            using var stream = OpenReader(source);
             using var file = H5File.Open(stream, leaveOpen: true);
             return read(file);
         }
@@ -27,6 +27,24 @@ internal static class Hdf
         {
             throw new InvalidDataException($"Cannot decode HDF5 data in {path}: {error.Message}", error);
         }
+    }
+
+    private static Stream OpenReader(FileStream source)
+    {
+        if (OperatingSystem.IsWindows() && source.Length is > 0 and <= RasterLimits.BlockBytes)
+        {
+            try
+            {
+                using var map = MemoryMappedFile.CreateFromFile(source, null, 0, MemoryMappedFileAccess.Read,
+                    HandleInheritability.None, leaveOpen: true);
+                return map.CreateViewStream(0, source.Length, MemoryMappedFileAccess.Read);
+            }
+            catch (Exception ex) when (ex is IOException or PlatformNotSupportedException)
+            {
+                source.Position = 0;
+            }
+        }
+        return new BufferedStream(source, 16 * 1024);
     }
 
     internal static IH5Dataset Required(IH5Group file, string name)

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Security.Cryptography;
 
 namespace Studio.Raster;
@@ -44,13 +45,17 @@ internal sealed class SourceFiles(CancellationToken cancellationToken) : IDispos
                 bufferSize: 1, FileOptions.SequentialScan);
             long length = stream.Length;
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var buffer = new byte[64 * 1024];
-            int count;
-            while ((count = stream.Read(buffer)) > 0)
+            var buffer = ArrayPool<byte>.Shared.Rent((int)Math.Clamp(length, 1, 256 * 1024));
+            try
             {
-                cancellationToken.ThrowIfCancellationRequested();
-                hash.AppendData(buffer, 0, count);
+                int count;
+                while ((count = stream.Read(buffer)) > 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    hash.AppendData(buffer, 0, count);
+                }
             }
+            finally { ArrayPool<byte>.Shared.Return(buffer, clearArray: true); }
             if (stream.Position != length || stream.Length != length)
                 throw new SourceChangedException(path);
             var result = new SourceFingerprint(path, length, Convert.ToHexStringLower(hash.GetHashAndReset()));
