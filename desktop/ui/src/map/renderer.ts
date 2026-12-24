@@ -111,7 +111,7 @@ export class MapRenderer {
   private origin: Cell = { row: 0, column: 0 }
   private history: History | null = null
   /** 처음 화면의 그림 자리에서 지도 자리로 펼쳐지는 중. */
-  private opening: { at: number; from: Opening } | null = null
+  private opening: { at: number | null; from: Opening } | null = null
   private readonly images = new Map<number, { canvas: OffscreenCanvas; born: number }>()
   private readonly older = new Map<number, OffscreenCanvas>()
   private fade = 0.6
@@ -169,7 +169,7 @@ export class MapRenderer {
   /** 색을 정하기 전에 크기만 먼저 안다. */
   fresh(width: number, height: number, ratio: number) { Object.assign(this, { width, height, ratio }) }
   /** 처음 화면의 그림이 있던 자리에서 시작한다. 같은 캔버스가 그 자리에서 커지므로 그림이 두 겹이 되지 않는다. */
-  openFrom(from: Opening) { if (!this.reduced) { this.opening = { at: performance.now(), from }; this.invalidate() } }
+  openFrom(from: Opening) { if (!this.reduced) { this.opening = { at: null, from }; this.invalidate() } }
   resize(width: number, height: number, ratio: number) {
     // 최대화하거나 되돌릴 때는 한 번에 크게 바뀐다. 지도가 있던 자리에서 새 자리로 이어지고, 가장자리를 끄는 동안에는 바로 따라온다.
     const first = this.width === 1, leap = Math.abs(width - this.width) > 60 || Math.abs(height - this.height) > 60
@@ -474,7 +474,8 @@ export class MapRenderer {
     this.last = now
     if (this.opening) {
       // 위치와 크기를 한 사각형으로 묶어 옮겨야 네 귀퉁이가 곧게 간다.
-      const { at, from } = this.opening, t = ease(since(at, now, 280)), to = this.place()
+      // 화면을 차리느라 첫 장면이 늦어도 그림이 있던 자리에서 떠난다.
+      const { from } = this.opening, t = ease(since(this.opening.at ??= now, now, 280)), to = this.place()
       const mix = (a: number, b: number) => a + (b - a) * t, k = mix(from.width, to.width) / this.columns
       this.zoom.jump(Math.log(k))
       this.originX.jump(-mix(from.x, to.x) / k)
