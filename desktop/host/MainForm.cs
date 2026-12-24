@@ -264,10 +264,10 @@ internal sealed partial class MainForm : Form
         {
             var engine = EngineProcess.Start(new(path, workspace, args["offline"]?.GetValue<bool>() ?? true,
                 args["python"]?.GetValue<string>(), args["timeoutSeconds"]?.GetValue<int>()));
-            engine.Line += line => Post($"L{epoch}\t{line}");
+            engine.Line += Post;
             engine.Exited += (code, detail) => Emit("engine.exit", new { epoch, code, detail });
             _engine = engine;
-            engine.Begin();
+            engine.Begin($"L{epoch}\t");
             return new { state = "started", epoch, workspace, pid = engine.Id };
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
