@@ -21,6 +21,8 @@ public sealed record GridPage(string QueryId, RasterWindow Area, int Rows, int C
 
 public sealed partial class Studies
 {
+    internal static int BinIndex(int position, int bins, int length) => (int)((long)position * bins / length);
+
     private readonly record struct PageKey(double Priority, long Index) : IComparable<PageKey>
     {
         public int CompareTo(PageKey other)
@@ -94,8 +96,8 @@ public sealed partial class Studies
         {
             if (!Contains(row, col) || !double.IsFinite(value)) return;
             _valid++;
-            int y = (int)((long)(row - _area.Row) * _rows / _area.Height);
-            int x = (int)((long)(col - _area.Column) * _cols / _area.Width);
+            int y = BinIndex(row - _area.Row, _rows, _area.Height);
+            int x = BinIndex(col - _area.Column, _cols, _area.Width);
             _bins[y * _cols + x].Add(value);
             if (_settings.Limit == 0) return;
             var key = Key(row, col, value);

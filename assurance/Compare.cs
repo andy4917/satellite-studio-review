@@ -17,6 +17,9 @@ try
     Console.WriteLine($"PASS · 3 science kernel checks · {science} decisions agreed with the product.");
     await PhysicalChecks.Run();
     await PackageChecks.RunAsync();
+    int import = await V11Checks.RunAsync();
+    Console.WriteLine($"PASS · 3 V11 kernel checks · {import} decisions agreed with the product.");
+    await WorkflowChecks.RunAsync();
     return 0;
 }
 catch (Exception error)
