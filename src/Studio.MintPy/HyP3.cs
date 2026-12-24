@@ -35,6 +35,8 @@ public sealed partial class MintPyEngine
                 request.Area,
                 request.MemoryGb,
                 request.LastStep,
+                ionosphereSha256 = request.Settings?.IonosphereStack?.Sha256,
+                weather = request.Settings?.Weather?.Select(file => new { name = Path.GetFileName(file.Path), file.Sha256 }),
                 resumed = request.ResumeFiles is not null
             },
                 token).ConfigureAwait(false);
@@ -97,14 +99,23 @@ public sealed partial class MintPyEngine
         if (request.ResumeFiles is null && !geometry.ContainsKey("demFile"))
             throw new MintPyException("invalid_inputs", "The staged observations do not include a DEM.");
 
-        if (request.Settings?.IonosphereStack is { } ion && request.ResumeFiles is null)
+        if (request.Settings?.IonosphereStack is { } ion)
         {
-            var target = Directory.CreateDirectory(Path.Combine(run.Folder, "inputs")).FullName;
-            await CopyAuxiliaryAsync(ion, Path.Combine(target, "ionStack.h5"), token).ConfigureAwait(false);
+            if (request.ResumeFiles is null)
+            {
+                var target = Directory.CreateDirectory(Path.Combine(run.Folder, "inputs")).FullName;
+                await CopyAuxiliaryAsync(ion, Path.Combine(target, "ionStack.h5"), token).ConfigureAwait(false);
+            }
+            else
+            {
+                var current = await InspectAuxiliaryAsync(ion.Path, token).ConfigureAwait(false);
+                if (!string.Equals(current.Sha256, ion.Sha256, StringComparison.OrdinalIgnoreCase))
+                    throw new MintPyException("input_changed", "The ionospheric input changed after validation.");
+            }
         }
         if (request.Settings?.Weather is { } weather)
         {
-            var target = Directory.CreateDirectory(Path.Combine(run.Folder, "weather", "ERA5")).FullName;
+            var target = Directory.CreateDirectory(Path.Combine(run.Folder, "weather")).FullName;
             foreach (var grib in weather)
                 await CopyAuxiliaryAsync(grib, Path.Combine(target, Path.GetFileName(grib.Path)), token).ConfigureAwait(false);
         }

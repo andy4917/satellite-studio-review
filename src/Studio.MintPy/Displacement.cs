@@ -27,6 +27,7 @@ public sealed partial class MintPyEngine
         return run.Result(data.EngineVersion, ["timeseries.h5", "velocity.h5", "validation.json"],
             "temporalCoherence.h5", "maskTempCoh.h5", "numInvIfgram.h5",
             "corrections.json", "correction_velocity_change.tif", "displacement.he5",
-            "timeseries_before_corrections.h5", "timeseries_before_dem_error.h5", "demErr.h5");
+            "timeseries_before_corrections.h5", "timeseries_before_dem_error.h5", "demErr.h5",
+            "ion.h5", "inputs/ERA5.h5", "inputs/SET.h5");
     }
 }

@@ -21,7 +21,7 @@ public sealed partial class EngineRuns
         var expected = JsonSerializer.SerializeToNode(request, StudioJson.Options)!.AsObject();
         var original = JsonNode.Parse(source.Parameters.GetRawText())!.AsObject();
         bool loadOnly = original["lastStep"]?.ToString() == "loadData";
-        if (loadOnly) expected["lastStep"] = "loadData";
+        if (validation || loadOnly) expected["lastStep"] = original["lastStep"]?.DeepClone();
         var decision = Checkpoint(source.Status, sameProcessor, validation || loadOnly, JsonNode.DeepEquals(original, expected));
         if (decision == CheckpointDecision.Unavailable)
             throw new DomainException("checkpoint_unavailable", "Select a completed matching validation job.");

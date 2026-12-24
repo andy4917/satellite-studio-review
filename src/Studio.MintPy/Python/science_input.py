@@ -197,3 +197,72 @@ def export_hdf_eos(folder, validation):
             raise ValueError('HDF-EOS5 grid or dates differ from the processed observations.')
         # A zero LOS change is valid, including every point at its time origin.
         values.attrs['MissingValue'] = values.attrs['_FillValue'] = np.float32(np.nan)
+
+
+def local_ionosphere(folder):
+    from mintpy import iono_split_spectrum
+
+    run = iono_split_spectrum.run_iono_split_spectrum
+
+    def relative(options):
+        # MintPy 1.6.4 splits absolute filenames on whitespace when it calls its own CLI.
+        if not folder.samefile(Path.cwd()):
+            raise ValueError('Ionospheric correction requires the private working directory.')
+        for name in ('template_file', 'iono_stack_file', 'iono_file', 'dis_file', 'cor_dis_file'):
+            path = Path(getattr(options, name)).resolve().relative_to(folder.resolve())
+            setattr(options, name, str(path))
+        run(options)
+
+    iono_split_spectrum.run_iono_split_spectrum = relative
+
+
+def local_weather(folder, dates, area):
+    from contextlib import chdir
+    from mintpy import tropo_pyaps3
+    import pygrib
+
+    # PyAPS reads three consecutive fields at each pressure level by position.
+    levels = (1, 2, 3, 5, 7, 10, 20, 30, 50, 70, 100, 125, 150, 175, 200, 225,
+              250, 300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 775, 800,
+              825, 850, 875, 900, 925, 950, 975, 1000)
+    fields = [(level, name) for level in levels for name in ('z', 't', 'q')]
+    with h5py.File(folder / 'inputs/ifgramStack.h5') as stack:
+        hour = tropo_pyaps3.closest_weather_model_hour(stack.attrs['CENTER_LINE_UTC'])
+    paths = []
+    with chdir(folder):
+        available = {tuple(p.stem.rsplit('_', 2)[-2:]): p for p in Path('weather').glob('*.grb')}
+        for day in dates:
+            path = available.get((day, hour))
+            if path is None:
+                raise ValueError(f'Missing local ERA5 file for {day} at {hour}:00 UTC.')
+            with pygrib.open(str(path)) as records:
+                if records.messages != len(fields):
+                    raise ValueError('Expected 37 ERA5 pressure levels with geopotential, temperature and humidity.')
+                timestamp = datetime.strptime(day + hour, '%Y%m%d%H')
+                for index, ((level, name), record) in enumerate(zip(fields, records, strict=True)):
+                    if (record.typeOfLevel != 'isobaricInhPa' or record.level != level or
+                            record.shortName != name or record.validDate != timestamp):
+                        raise ValueError(f'Incompatible ERA5 field or time at message {index + 1} for {day}.')
+                    if index and record.md5GridSection != grid:
+                        raise ValueError(f'Inconsistent ERA5 field grids for {day}.')
+                    if index == 0:
+                        grid = record.md5GridSection
+                        south, north = sorted((record.latitudeOfFirstGridPointInDegrees,
+                                               record.latitudeOfLastGridPointInDegrees))
+                        west, east = record.longitudeOfFirstGridPointInDegrees, record.longitudeOfLastGridPointInDegrees
+                        if east < west:
+                            east += 360
+                        if not (south <= area['south'] <= area['north'] <= north and
+                                any(west <= area['west'] + delta <= area['east'] + delta <= east
+                                    for delta in (-360, 0, 360))):
+                            raise ValueError(f'ERA5 does not cover the selected area on {day}.')
+            paths.append(str(path))
+
+    def selected(grib_files, tropo_model='ERA5', **_):
+        requested = [Path(p).stem.rsplit('_', 2)[-2:] for p in grib_files]
+        if (tropo_model != 'ERA5' or not folder.samefile(Path.cwd()) or
+                requested != [[date, hour] for date in dates]):
+            raise ValueError('MintPy requested weather outside the verified local set.')
+        return paths
+
+    tropo_pyaps3.dload_grib_files = selected

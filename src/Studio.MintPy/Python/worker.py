@@ -213,9 +213,10 @@ def finish(folder, version, validation, end):
     return result
 
 
-def validate_ion(folder):
+def validate_ion(folder, dates):
     import h5py
     import numpy as np
+    from studio_check.network import check_network
 
     with h5py.File(folder / 'inputs/ifgramStack.h5') as h, h5py.File(folder / 'inputs/ionStack.h5') as ion:
         if not np.array_equal(h['date'][:], ion['date'][:]):
@@ -225,20 +226,15 @@ def validate_ion(folder):
                 raise ValueError('The ionosphere grid must match the selected analysis area.')
         if ion['unwrapPhase'].shape != h['unwrapPhase'].shape:
             raise ValueError('An ionospheric phase stack on the working grid is required.')
-
-
-def check_weather(folder, dates):
-    from osgeo import gdal
-
-    gdal.UseExceptions()
-    for day in dates:
-        paths = list((folder / 'weather/ERA5').glob('*_' + day + '_*.grb'))
-        if len(paths) != 1:
-            raise ValueError('Missing local ERA5 input for ' + day)
-        ds = gdal.OpenEx(str(paths[0]), gdal.OF_RASTER | gdal.OF_READONLY, allowed_drivers=['GRIB'])
-        if ds is None or not ds.RasterCount:
-            raise ValueError('Unreadable ERA5 GRIB file for ' + day)
-        ds = None
+        wavelength = float(ion.attrs['WAVELENGTH'])
+        if not np.isfinite(wavelength) or wavelength <= 0:
+            raise ValueError('Ionospheric phase needs a positive radar wavelength.')
+        if 'dropIfgram' in ion:
+            active = ion['date'][:][ion['dropIfgram'][:].astype(bool)]
+            network = check_network([dict(path=str(i), dates=sorted(day.decode('ascii') for day in pair))
+                                     for i, pair in enumerate(active)])
+            if network['status'] != 'PASS' or network['dates'] != dates:
+                raise ValueError('The active ionospheric pairs do not connect all acquisition dates.')
 
 
 def run_hyp3(request, version):
@@ -246,7 +242,7 @@ def run_hyp3(request, version):
     import shutil
     from mintpy.defaults.template import STEP_LIST
     from mintpy.smallbaselineApp import TimeSeriesAnalysis
-    from science_input import prepare_hyp3, validate_stack, write_validation
+    from science_input import local_ionosphere, local_weather, prepare_hyp3, validate_stack, write_validation
 
     folder = Path(request['folder'])
     if request['resume']:
@@ -269,9 +265,10 @@ def run_hyp3(request, version):
     if validation['width'] != area['width'] or validation['height'] != area['height']:
         raise ValueError('MintPy loaded a different grid size.')
     if request['ion']:
-        validate_ion(folder)
+        validate_ion(folder, validation['dates'])
+        local_ionosphere(folder)
     if request['weather']:
-        check_weather(folder, validation['dates'])
+        local_weather(folder, validation['dates'], area['coverage']['geographic'])
     validation.update(selection=area, resumed=request['resume'], memoryGb=app.template['mintpy.compute.maxMemory'])
     write_validation(folder, validation)
     end = request['end']
