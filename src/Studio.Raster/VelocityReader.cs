@@ -2,6 +2,10 @@ using PureHDF;
 
 namespace Studio.Raster;
 
+public sealed record VelocityInfo(NativeGeometry Grid, string SourceUnit, string Component,
+    string PositiveDirection, RasterReference? DeclaredReference, DateOnly? Start, DateOnly? End,
+    bool HasSourceStd, bool HasMask, double? CoherenceThreshold);
+
 /// <summary>Inspect precomputed MintPy velocity.h5 products without inventing a time axis,
 /// a velocity uncertainty, a connectivity mask or an undeclared coordinate system.</summary>
 public static class VelocityReader
@@ -34,28 +38,50 @@ public static class VelocityReader
         Func<int, string>? coordinateUnit = null)
     {
         RasterLimits.ValidatePreview(windows);
+        var result = new VelocityTile[windows.Length];
+        Visit(input, sources, (info, read) =>
+        {
+            if (windows.Any(w => !w.Fits(info.Grid.Height, info.Grid.Width)))
+                throw new ArgumentException("속도 자료의 격자 안에서 영역을 선택하세요.");
+            for (int i = 0; i < windows.Length; i++) result[i] = read(windows[i]);
+        }, token, coordinateUnit);
+        return result;
+    }
+
+    /// <summary>Read native rate tiles under one verified lease. Publish only after Visit returns.</summary>
+    public static void Visit(VelocityInput input, SourceFingerprint[] sources,
+        Action<VelocityInfo, Func<RasterWindow, VelocityTile>> consume, CancellationToken token = default,
+        Func<int, string>? coordinateUnit = null)
+    {
+        ArgumentNullException.ThrowIfNull(consume);
         ArgumentNullException.ThrowIfNull(sources);
         if (sources.Length is < 1 or > 3 || sources.Any(s => s is null))
             throw new ArgumentException("먼저 읽은 속도 자료와 품질 파일의 지문을 지정하세요.");
-        return Open(input, token, coordinateUnit, product =>
+        Open(input, token, coordinateUnit, product =>
         {
-            // Only open the paths in the user's velocity selection. The receipt is data, never a file list to open.
+            // Use only selected input paths. Receipts never supply additional files to open.
             if (!product.Sources.SequenceEqual(sources)) throw new SourceChangedException(input.Path);
-            if (windows.Any(w => !w.Fits(product.Grid.Height, product.Grid.Width)))
-                throw new ArgumentException("속도 자료의 격자 안에서 영역을 선택하세요.");
-            var result = new VelocityTile[windows.Length];
-            for (int i = 0; i < windows.Length; i++)
+            var info = new VelocityInfo(product.Grid, product.Unit, product.Component,
+                Components.PositiveDirection(product.Component), product.Reference, product.Start, product.End,
+                product.Deviation != null, product.Mask != null, input.CoherenceThreshold);
+            bool active = true;
+            VelocityTile ReadTile(RasterWindow window)
             {
+                ObjectDisposedException.ThrowIf(!active, product);
                 token.ThrowIfCancellationRequested();
-                var window = windows[i];
+                RasterLimits.ValidatePreview([window]);
+                if (!window.Fits(product.Grid.Height, product.Grid.Width))
+                    throw new ArgumentException("속도 자료의 격자 안에서 영역을 선택하세요.");
                 int count = checked(window.Height * window.Width);
                 var tile = new VelocityTile(window, new double?[count], new RateSupport[count],
                     product.Deviation is null ? null : new double?[count],
                     product.Coherence is null ? null : new double?[count]);
                 Measure(product, input, token, tile);
-                result[i] = tile;
+                return tile;
             }
-            return result;
+            try { consume(info, ReadTile); }
+            finally { active = false; }
+            return true;
         });
     }
 
