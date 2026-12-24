@@ -1,6 +1,9 @@
 #Requires -Version 7.2
 [CmdletBinding()]
-param([string]$Destination = (Join-Path $PSScriptRoot ('artifacts\satsonar-' + (Get-Date -Format yyyyMMdd-HHmmss-fff))))
+param(
+    [string]$Destination = (Join-Path $PSScriptRoot ('artifacts\satsonar-' + (Get-Date -Format yyyyMMdd-HHmmss-fff))),
+    [switch]$EngineOnly
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -22,7 +25,8 @@ $stage = [IO.Directory]::CreateDirectory((Join-Path $root 'staging')).FullName
 $work = Join-Path $root 'build'
 $engine = Join-Path $stage 'engine'
 $install = Join-Path $root 'SatSonar'
-$archive = Join-Path $root 'SatSonar-win-x64.zip'
+$archiveName = if ($EngineOnly) { 'SatSonar-engine-win-x64.zip' } else { 'SatSonar-win-x64.zip' }
+$archive = Join-Path $root $archiveName
 
 function Publish-Component([string]$Project, [string]$Output) {
     $publish = @('publish',$Project,'-c','Release','-r','win-x64',
@@ -34,14 +38,17 @@ function Publish-Component([string]$Project, [string]$Output) {
 
 function Copy-Notices {
     $notices = Join-Path $stage 'notices'
-    $assets = Get-Content -LiteralPath "$work\obj\SatSonar\project.assets.json" -Raw | ConvertFrom-Json -AsHashtable -Depth 100
-    $webview = $assets.libraries.Keys | Where-Object { $_ -like 'Microsoft.Web.WebView2/*' }
+    $project = if ($EngineOnly) { 'Studio.Host' } else { 'SatSonar' }
+    $assets = Get-Content -LiteralPath "$work\obj\$project\project.assets.json" -Raw | ConvertFrom-Json -AsHashtable -Depth 100
     $runtime = (Get-Content -LiteralPath "$engine\SatSonar.Engine.runtimeconfig.json" -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks |
         Where-Object name -eq 'Microsoft.NETCore.App'
     $packages = @{
         DotNet = @("microsoft.netcore.app.runtime.win-x64/$($runtime.version)", 'LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT')
-        WindowsDesktop = @("microsoft.windowsdesktop.app.runtime.win-x64/$($runtime.version)", 'LICENSE')
-        WebView2 = @($webview, 'LICENSE.txt', 'NOTICE.txt')
+    }
+    if (!$EngineOnly) {
+        $webview = $assets.libraries.Keys | Where-Object { $_ -like 'Microsoft.Web.WebView2/*' }
+        $packages.WindowsDesktop = @("microsoft.windowsdesktop.app.runtime.win-x64/$($runtime.version)", 'LICENSE')
+        $packages.WebView2 = @($webview, 'LICENSE.txt', 'NOTICE.txt')
     }
     foreach ($name in $packages.Keys) {
         $package, $files = $packages[$name]
@@ -53,7 +60,7 @@ function Copy-Notices {
         }
     }
 
-    # Copy license texts from the actual locked production dependencies, including the embedded font.
+    if ($EngineOnly) { return }
     $ui = Join-Path $PSScriptRoot 'desktop/ui'
     $lock = Get-Content -LiteralPath "$ui/package-lock.json" -Raw | ConvertFrom-Json -AsHashtable -Depth 100
     $target = [IO.Directory]::CreateDirectory((Join-Path $notices 'ui')).FullName
@@ -70,16 +77,18 @@ function Copy-Notices {
 
 Push-Location -LiteralPath $PSScriptRoot
 try {
-    Push-Location -LiteralPath 'desktop/ui'
-    try {
-        & npm.cmd ci --include=dev --ignore-scripts --no-fund --no-audit
-        if ($LASTEXITCODE) { throw "화면 의존성 설치 실패 ($LASTEXITCODE)" }
-        & npm.cmd run build
-        if ($LASTEXITCODE) { throw "화면 또는 계약 검사 실패 ($LASTEXITCODE)" }
-    } finally { Pop-Location }
-    $desktop = Join-Path $work 'app'
-    Publish-Component 'desktop/host/SatSonar.csproj' $desktop
-    [IO.File]::Copy("$desktop\SatSonar.exe", "$stage\SatSonar.exe")
+    if (!$EngineOnly) {
+        Push-Location -LiteralPath 'desktop/ui'
+        try {
+            & npm.cmd ci --include=dev --ignore-scripts --no-fund --no-audit
+            if ($LASTEXITCODE) { throw "화면 의존성 설치 실패 ($LASTEXITCODE)" }
+            & npm.cmd run build
+            if ($LASTEXITCODE) { throw "화면 또는 계약 검사 실패 ($LASTEXITCODE)" }
+        } finally { Pop-Location }
+        $desktop = Join-Path $work 'app'
+        Publish-Component 'desktop/host/SatSonar.csproj' $desktop
+        [IO.File]::Copy("$desktop\SatSonar.exe", "$stage\SatSonar.exe")
+    }
     Publish-Component 'src/Studio.Host/Studio.Host.csproj' $engine
 
     # Only explicitly selected guides, notices and anonymous samples can leave the source folder.
