@@ -107,6 +107,7 @@ internal static class Operations
         Sync<ScalarBand, ScalarInfo>("raster.band", (_, p, t) => ScalarBands.Inspect(p, t), reads: true);
         Sync<BandSelection, ScalarTile>("raster.bandWindow", (_, p, t) => ScalarBands.Read(p, t), reads: true);
         Sync<StudyGrid, GridPage>("analysis.overview", (s, p, t) => s.Studies.Overview(p, t), reads: true);
+        Sync<ReadingQuery, ReadingDetails>("analysis.reading", (s, p, t) => s.Studies.Reading(p, t), reads: true);
         Sync<RateGrid, GridPage>("raster.velocityOverview", (_, p, t) => Studies.Overview(p, t), reads: true);
         Sync<BandGrid, GridPage>("raster.overview", (_, p, t) => Studies.Overview(p, t), reads: true);
         Async<WatchInput, WatchResult>("raster.watch", (s, p, t) => s.Studies.WatchAsync(p, s.Reader, t));

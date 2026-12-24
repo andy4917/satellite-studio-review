@@ -36,6 +36,12 @@ public sealed partial class Studies
         RasterWindow window, RelativeSeries basis, CancellationToken token)
     {
         var data = basis.Apply(input, token);
+        return BuildPreview(dataset, period, input, window, data, token);
+    }
+
+    private static MapPreview BuildPreview(Dataset dataset, Period period, RasterSeries input,
+        RasterWindow window, RasterSeries data, CancellationToken token)
+    {
         var map = Displacement.Observe(data, period, token);
         // A missing reference is causal only if the unadjusted fit actually had a value.
         var before = !ReferenceEquals(input, data) && map.Values.Any(double.IsNaN)

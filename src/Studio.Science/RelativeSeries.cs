@@ -37,9 +37,12 @@ public sealed class RelativeSeries
         Apply(source, reuse: false, token);
 
     /// <summary>Consumes a scan block whose samples will be overwritten by the next read.
-    /// Temporal adjustments still need the original reference plane throughout the pass.</summary>
+    /// Read the original temporal reference plane until the last iteration.</summary>
     public RasterSeries ApplyToScanBlock(RasterSeries source, CancellationToken token) =>
-        Apply(source, reuse: _origin is null, token);
+        Apply(source, reuse: true, token);
+
+    internal static int Epoch(int step, int last, int? origin) =>
+        step == origin ? last : step == last ? origin ?? last : step;
 
     private RasterSeries Apply(RasterSeries source, bool reuse, CancellationToken token)
     {
@@ -56,9 +59,10 @@ public sealed class RelativeSeries
 
         var values = reuse ? source.ValuesMeters : GC.AllocateUninitializedArray<double>(source.ValuesMeters.Length);
         int size = source.Network.Length;
-        for (int epoch = 0; epoch < _dates.Length; epoch++)
+        for (int step = 0; step < _dates.Length; step++)
         {
             token.ThrowIfCancellationRequested();
+            int epoch = reuse ? Epoch(step, _dates.Length - 1, _origin) : step;
             for (int cell = 0; cell < size; cell++)
             {
                 if ((cell & 4095) == 0) token.ThrowIfCancellationRequested();

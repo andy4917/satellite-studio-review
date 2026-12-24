@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Assurance" />
     <ProjectReference Include="../Studio.Raster/Studio.Raster.csproj" />
   </ItemGroup>
 </Project>
