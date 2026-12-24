@@ -10,7 +10,7 @@ namespace Studio.Host;
 
 internal sealed record Empty;
 internal sealed record Capabilities(int Version, bool EngineConfigured, bool Offline, string[] Methods);
-internal sealed record CreateProject(Guid ProjectId, string Name);
+internal sealed record CreateProject(Guid ProjectId, string Name, bool PreserveEmptyOnCancel = false);
 internal sealed record ProjectKey(Guid ProjectId);
 internal sealed record ProjectDetail(Project Project, JobRecord[] Jobs, UnreadableJob[] UnreadableJobs);
 internal sealed record FileInput(string Path);
@@ -67,7 +67,7 @@ internal static class Operations
             try { await active.CancelAsync().ConfigureAwait(false); return new(true); }
             catch (ObjectDisposedException) { return new(false); }
         });
-        Sync<CreateProject, Project>("project.create", (s, p, _) => s.Workspace.Create(p.ProjectId, p.Name));
+        Sync<CreateProject, Project>("project.create", (s, p, _) => s.Workspace.Create(p.ProjectId, p.Name, p.PreserveEmptyOnCancel));
         Sync<ImportProject, Project>("project.import", (s, p, t) => s.Datasets.Import(p, t), reads: true);
         Sync<RenameProject, Project>("project.rename", (s, p, _) => s.Workspace.Rename(p));
         Sync<CopyProject, Project>("project.copy", (s, p, t) => s.Workspace.Copy(p, t));

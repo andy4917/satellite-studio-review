@@ -108,7 +108,6 @@ public sealed partial class Workspace
         lock (_writer)
         {
             var project = ReadActive(id);
-            _newProjects.Remove(id);
             if (!project.CancelledImport) Remember(id);
             return project.View();
         }

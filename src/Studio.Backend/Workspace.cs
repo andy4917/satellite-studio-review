@@ -52,9 +52,10 @@ public sealed partial class Workspace : IDisposable
             throw new ArgumentException("Use a project name of 1–100 characters without control or surrounding whitespace.");
     }
 
-    public Project Create(Guid id, string name) => Create(id, name, null, default);
+    public Project Create(Guid id, string name, bool preserveEmptyOnCancel = false) =>
+        Create(id, name, null, default, preserveEmptyOnCancel);
 
-    internal Project Create(Guid id, string name, Dataset? dataset, CancellationToken token)
+    internal Project Create(Guid id, string name, Dataset? dataset, CancellationToken token, bool preserveEmptyOnCancel = false)
     {
         RequireId(id);
         ValidateName(name);
@@ -73,7 +74,7 @@ public sealed partial class Workspace : IDisposable
                 throw new DomainException("id_conflict", "The project directory is not empty.");
             var project = new ProjectState(1, id, name, DateTimeOffset.UtcNow, 1, dataset is null ? [] : [dataset]);
             PublishNew(project, token);
-            if (dataset is null) _newProjects.Add(id);
+            if (dataset is null && !preserveEmptyOnCancel) _newProjects.Add(id);
             return project.View();
         }
     }
