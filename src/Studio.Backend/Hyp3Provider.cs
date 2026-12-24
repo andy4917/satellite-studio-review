@@ -239,6 +239,8 @@ internal sealed class Hyp3Provider(HttpClient http, EarthdataLogin login)
         }
     }
 
+    internal bool IsEarthdataToken => login.Method == EarthdataAuthorization.Bearer;
+
     internal void Authenticate(HttpRequestMessage request)
     {
         if (login.Method == EarthdataAuthorization.Bearer)

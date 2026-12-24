@@ -48,6 +48,49 @@ public static partial class GeoRaster
         }
     }
 
+    /// <summary>ASTER GDEM V003 has 3601 posts with the southwest post centred on the named degree.</summary>
+    public static void CheckAsterTile(string path, string fileName, CancellationToken token)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(fileName,
+            @"^ASTGTMV003_([NS])([0-9]{2})([EW])([0-9]{3})_(dem|num)\.tif\z");
+        if (!match.Success) throw new InvalidDataException("Unexpected ASTER tile name.");
+        int south = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture) * (match.Groups[1].Value == "N" ? 1 : -1);
+        int west = int.Parse(match.Groups[4].Value, CultureInfo.InvariantCulture) * (match.Groups[3].Value == "E" ? 1 : -1);
+        var expected = match.Groups[5].Value == "num" ? DataType.GDT_Byte : DataType.GDT_Int16;
+        const double step = 1.0 / 3600;
+        token.ThrowIfCancellationRequested();
+        GdalRuntime.EnsureReady();
+        try
+        {
+            using var image = Gdal.OpenEx(path, (uint)(GdalConst.OF_RASTER | GdalConst.OF_READONLY),
+                ["GTiff"], ["GEOREF_SOURCES=INTERNAL"], null);
+            if (image is null || image.RasterCount != 1 || image.RasterXSize != 3601 || image.RasterYSize != 3601)
+                throw new InvalidDataException("Expected one ASTER V003 tile.");
+            using var band = image.GetRasterBand(1);
+            using var crs = image.GetSpatialRef();
+            using var wgs84 = GdalRuntime.Reference(4326);
+            var affine = new double[6];
+            image.GetGeoTransform(affine);
+            if (band.DataType != expected || crs is null || crs.IsSame(wgs84, []) == 0 ||
+                affine.Any(v => !double.IsFinite(v)) || affine[2] != 0 || affine[4] != 0 ||
+                Math.Abs(affine[0] + step / 2 - west) > 1e-6 || Math.Abs(affine[3] - step / 2 - south - 1) > 1e-6 ||
+                Math.Abs(affine[1] - step) > 1e-10 || Math.Abs(affine[5] + step) > 1e-10)
+                throw new InvalidDataException("The delivered ASTER product does not match the selected tile.");
+            CheckBlockSize(band);
+            var rows = new short[3601 * 32];
+            for (int y = 0; y < 3601; y += 32)
+            {
+                token.ThrowIfCancellationRequested();
+                int h = Math.Min(32, 3601 - y);
+                Check(band.ReadRaster(0, y, 3601, h, rows, 3601, h, 0, 0));
+            }
+        }
+        catch (ApplicationException ex)
+        {
+            throw new InvalidDataException("The ASTER tile is not readable.", ex);
+        }
+    }
+
     /// <summary>Raw Sentinel-1 burst imagery may use radar coordinates and complex samples.</summary>
     public static void CheckBurstImage(string path, CancellationToken token = default)
     {

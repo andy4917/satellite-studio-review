@@ -15,6 +15,22 @@ public static class TransferPolicy
         uri.UserInfo.Length == 0 && uri.Fragment.Length == 0 && uri.OriginalString.Length <= 8192 &&
         !uri.OriginalString.Any(c => char.IsControl(c) || c == '\\');
 
+    internal const string AsterOrigin = "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/ASTGTM.003/";
+
+    internal static bool AsterStorage(Uri uri, string name, int redirects)
+    {
+        if (!Secure(uri)) return false;
+        if (redirects == 0) return uri.OriginalString == AsterOrigin + name;
+        return uri.Host switch
+        {
+            "data.lpdaac.earthdatacloud.nasa.gov" or "s3.us-west-2.amazonaws.com" or "s3.amazonaws.com" =>
+                uri.AbsolutePath == "/lp-prod-protected/ASTGTM.003/" + name,
+            "lp-prod-protected.s3.us-west-2.amazonaws.com" or "lp-prod-protected.s3.amazonaws.com" =>
+                uri.AbsolutePath == "/ASTGTM.003/" + name,
+            _ => false
+        };
+    }
+
     internal static bool SourceHost(Uri uri) =>
         Secure(uri) && uri.Host is "datapool.asf.alaska.edu" or "sentinel1-burst.asf.alaska.edu"
             or "sentinel1.asf.alaska.edu" or "cumulus.asf.alaska.edu";

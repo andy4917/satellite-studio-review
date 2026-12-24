@@ -11,8 +11,40 @@ namespace Studio.Backend;
 public sealed record Hyp3Download(Guid ProjectId, Guid JobId, string AccountId, Guid RemoteJobId, string FileName);
 public sealed record CatalogDownload(Guid ProjectId, Guid JobId, string AccountId, CatalogQuery Query, string SceneId);
 
+public sealed record AsterDownload(Guid ProjectId, Guid JobId, string AccountId, string ConceptId, string Name,
+    bool SourceCount = false);
+
 public sealed partial class Hyp3Orders
 {
+    private enum Delivery { Hyp3, Catalog, Aster }
+
+    public Task<JobRecord> DownloadAsync(AsterDownload request, CancellationToken token) =>
+        Exclusive(ct =>
+        {
+            var session = Current();
+            EnsureOwner(session, request.AccountId);
+            if (!session.Api.IsEarthdataToken)
+                throw new DomainException("terrain_auth", "A NASA Earthdata bearer token is required for ASTER products.");
+            if (!System.Text.RegularExpressions.Regex.IsMatch(request.Name, @"^ASTGTMV003_[NS][0-9]{2}[EW][0-9]{3}\z") ||
+                !System.Text.RegularExpressions.Regex.IsMatch(request.ConceptId, @"^G[0-9]{1,19}-LPCLOUD\z"))
+                throw new ArgumentException("Select an ASTGTM V003 granule from CMR.");
+            var input = new { request.ProjectId, request.JobId, request.Name, request.ConceptId, request.SourceCount,
+                accountTag = Digest(System.Text.Encoding.UTF8.GetBytes(session.Account)) };
+            return jobs.SubmitAsync(request.ProjectId, request.JobId, "terrain.download", input, async context =>
+            {
+                using var lease = CancellationTokenSource.CreateLinkedTokenSource(context.Token, session.Token);
+                var tile = await AsterSearch.ResolveAsync(request.ConceptId, request.Name, lease.Token).ConfigureAwait(false);
+                string name = request.Name + (request.SourceCount ? "_num.tif" : "_dem.tif");
+                string reference = TransferPolicy.AsterOrigin + name;
+                if (tile.Name != request.Name || tile.ConceptId != request.ConceptId ||
+                    (request.SourceCount ? tile.NumUrl : tile.DemUrl) != reference)
+                    throw new DomainException("terrain_source", "The selected granule does not match the verified CMR asset.");
+                var file = new CatalogFile(name, new Uri(reference), null, null);
+                return new[] { await ReceiveAsync(context, session, request.ProjectId, request.ConceptId, file,
+                    Delivery.Aster, lease.Token).ConfigureAwait(false) };
+            });
+        }, token);
+
     public Task<JobRecord> DownloadAsync(Hyp3Download request, CancellationToken token) =>
         Exclusive(ct =>
         {
@@ -38,7 +70,7 @@ public sealed partial class Hyp3Orders
                     {
                         var file = new CatalogFile(product.FileName, url, product.Bytes, null);
                         return new[] { await ReceiveAsync(context, session, request.ProjectId, request.RemoteJobId.ToString("N"),
-                            file, source: false, lease.Token).ConfigureAwait(false) };
+                            file, Delivery.Hyp3, lease.Token).ConfigureAwait(false) };
                     }
                     catch (DomainException error) when (attempt == 0 && error.Code == "hyp3_link_expired") { }
                 }
@@ -70,14 +102,14 @@ public sealed partial class Hyp3Orders
                     throw new DomainException("catalog_delivery", "Unexpected ASF source product metadata.");
                 var output = new List<string>();
                 foreach (var file in files)
-                    output.Add(await ReceiveAsync(context, session, request.ProjectId, request.SceneId, file, source: true, lease.Token)
+                    output.Add(await ReceiveAsync(context, session, request.ProjectId, request.SceneId, file, Delivery.Catalog, lease.Token)
                         .ConfigureAwait(false));
                 return output;
             });
         }, token);
 
     private async Task<string> ReceiveAsync(JobContext context, Connection session, Guid projectId,
-        string product, CatalogFile file, bool source, CancellationToken token)
+        string product, CatalogFile file, Delivery source, CancellationToken token)
     {
         Workspace.EnsureDirectory(_root);
         string key = Digest(JsonSerializer.SerializeToUtf8Bytes(new
@@ -132,7 +164,8 @@ public sealed partial class Hyp3Orders
                     headers.ContentType?.MediaType?.Equals("text/html", StringComparison.OrdinalIgnoreCase) == true)
                     throw new DomainException("download_changed", "The server supplied a different product or size.");
 
-                long max = file.Name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? 32L << 20 : 128L << 30;
+                long max = source == Delivery.Aster ? 128L << 20 :
+                    file.Name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase) ? 32L << 20 : 128L << 30;
                 if (expected > max) throw new DomainException("download_limit", "The product exceeds the local transfer budget.");
                 long checkpoint = local.Position;
                 void Save()
@@ -172,7 +205,9 @@ public sealed partial class Hyp3Orders
                 context.Progress(new("checking", "Verifying the product.", 96));
                 await VerifyAsync(local, file, buffer, token).ConfigureAwait(false);
             }
-            if (Path.GetExtension(file.Name).ToLowerInvariant() is ".tif" or ".tiff")
+            if (source == Delivery.Aster)
+                Gis.GeoRaster.CheckAsterTile(path, file.Name, token);
+            else if (Path.GetExtension(file.Name).ToLowerInvariant() is ".tif" or ".tiff")
                 Gis.GeoRaster.CheckBurstImage(path, token);
             token.ThrowIfCancellationRequested();
             File.Move(path, target, overwrite: false);
@@ -210,17 +245,24 @@ public sealed partial class Hyp3Orders
         return checkpoint.Sha256 == Convert.ToHexStringLower(digest.GetCurrentHash());
     }
 
-    private async Task<HttpResponseMessage> OpenAsync(Connection session, CatalogFile product, bool source,
+    private async Task<HttpResponseMessage> OpenAsync(Connection session, CatalogFile product, Delivery source,
         Checkpoint? checkpoint, CancellationToken token)
     {
         Uri address = product.Url;
         for (int redirects = 0; redirects <= 4; redirects++)
         {
-            if (!(source ? TransferPolicy.SourceStorage(address) : TransferPolicy.ResultUri(address.OriginalString) != null))
+            bool permitted = source switch
+            {
+                Delivery.Catalog => TransferPolicy.SourceStorage(address),
+                Delivery.Aster => TransferPolicy.AsterStorage(address, product.Name, redirects),
+                _ => TransferPolicy.ResultUri(address.OriginalString) != null
+            };
+            if (!permitted)
                 throw new DomainException("download_host", "The product has an unsupported delivery location.");
             using var request = new HttpRequestMessage(HttpMethod.Get, address);
             request.Headers.UserAgent.ParseAdd("SatSonar/1.0");
-            if (source && TransferPolicy.SourceHost(address)) session.Api.Authenticate(request);
+            if (redirects == 0 && (source == Delivery.Catalog && TransferPolicy.SourceHost(address) ||
+                source == Delivery.Aster)) session.Api.Authenticate(request);
             if (checkpoint is not null)
             {
                 request.Headers.Range = new RangeHeaderValue(checkpoint.Received, null);
@@ -241,11 +283,11 @@ public sealed partial class Hyp3Orders
                     address = target;
                     continue;
                 }
-                if (source && response.StatusCode == HttpStatusCode.Accepted)
+                if (source == Delivery.Catalog && response.StatusCode == HttpStatusCode.Accepted)
                     throw new DomainException("catalog_preparing", "ASF is preparing the burst. Retry this download later.", true);
                 if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or
                     HttpStatusCode.NotFound or HttpStatusCode.Gone)
-                    throw new DomainException(source ? "catalog_access" : "hyp3_link_expired",
+                    throw new DomainException(source == Delivery.Hyp3 ? "hyp3_link_expired" : source == Delivery.Aster ? "terrain_auth" : "catalog_access",
                         "Refresh the account and product status before retrying.", true);
                 throw new DomainException("download_failed", $"Product request failed (HTTP {(int)response.StatusCode}).", true);
             }

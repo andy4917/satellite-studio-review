@@ -151,6 +151,7 @@ internal static class Operations
         Async<SbasRequest, SbasResult>("catalog.sbas", (s, p, t) => s.Stacks.ReadAsync(s.Catalog(), p, t));
         Async<CatalogAreaExport, JobRecord>("catalog.areaExport", (s, p, _) => new CatalogAreaExports(s.Areas, s.Jobs).ExportAsync(p));
         Async<CatalogDownload, JobRecord>("catalog.download", (s, p, t) => s.Orders.DownloadAsync(p, t));
+        Async<AsterDownload, JobRecord>("terrain.download", (s, p, t) => s.Orders.DownloadAsync(p, t));
         Async<EarthdataLogin, Hyp3Account>("hyp3.connect", (s, p, t) => s.Orders.ConnectAsync(p, t));
         Async<Empty, bool>("hyp3.disconnect", (s, _, t) => s.Orders.DisconnectAsync(t));
         Async<Empty, Hyp3Account>("hyp3.account", (s, _, t) => s.Orders.AccountAsync(t));
