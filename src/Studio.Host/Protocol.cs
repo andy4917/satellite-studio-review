@@ -5,8 +5,9 @@ namespace Studio.Host;
 
 internal sealed record Request(int Version, string Id, string Method, JsonElement Params);
 
-internal sealed class Protocol(Session session, TextWriter output)
+internal sealed class Protocol(Session session, Stream output)
 {
+    private static readonly byte[] Newline = System.Text.Encoding.UTF8.GetBytes(Environment.NewLine);
     internal const int MaxLineLength = 8 * 1024 * 1024;
     internal const int MaxPending = 16;
     private readonly Lock _outputLock = new();
@@ -133,10 +134,11 @@ internal sealed class Protocol(Session session, TextWriter output)
 
     private void Write<T>(T message)
     {
-        string json = JsonSerializer.Serialize(message, StudioJson.Options);
+        byte[] json = JsonSerializer.SerializeToUtf8Bytes(message, StudioJson.Options);
         lock (_outputLock)
         {
-            output.WriteLine(json);
+            output.Write(json);
+            output.Write(Newline);
             output.Flush();
         }
     }

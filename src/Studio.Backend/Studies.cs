@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Unicode;
 using Studio.Gis;
 using Studio.Raster;
 using Studio.Science;
@@ -173,20 +174,41 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
     private static void WriteMap(string path, MapLayer layer, NetworkStatus[] network, CancellationToken token)
     {
         var grid = layer.Summary.Grid;
-        using var writer = CsvFile(path);
-        writer.WriteLine("row,column,x,y,epsg,component,value,unit,samples,fit_rmse_mm,network");
+        using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 1);
+        file.Write(Encoding.UTF8.Preamble);
+        file.Write("row,column,x,y,epsg,component,value,unit,samples,fit_rmse_mm,network"u8);
+        var newline = Encoding.UTF8.GetBytes(Environment.NewLine);
+        file.Write(newline);
+        var buffer = new byte[64 * 1024];
+        int used = 0;
+        Span<byte> value = stackalloc byte[32];
+        Span<byte> residual = stackalloc byte[32];
         for (int i = 0; i < layer.Values.Length; i++)
         {
             if ((i & 1023) == 0) token.ThrowIfCancellationRequested();
+            if (buffer.Length - used < 512)
+            {
+                file.Write(buffer.AsSpan(0, used));
+                used = 0;
+            }
             int row = i / grid.Width, col = i % grid.Width;
             double x = grid.XFirst + (col + .5) * grid.XStep;
             double y = grid.YFirst + (row + .5) * grid.YStep;
-            string value = Number(layer.Values[i]);
-            string residual = layer.FitRmseMm is null ? "" : Number(layer.FitRmseMm[i]);
-            writer.WriteLine(FormattableString.Invariant(
-                $"{row},{col},{x:R},{y:R},{grid.Epsg},{layer.Summary.Component},{value},{layer.Summary.Unit},{layer.Samples[i]},{residual},{network[i]}"));
+            int length = Number(layer.Values[i], value);
+            int error = layer.FitRmseMm is null ? 0 : Number(layer.FitRmseMm[i], residual);
+            if (!Utf8.TryWrite(buffer.AsSpan(used), CultureInfo.InvariantCulture,
+                $"{row},{col},{x:R},{y:R},{grid.Epsg},{layer.Summary.Component},{value[..length]},{layer.Summary.Unit},{layer.Samples[i]},{residual[..error]},{Enum.GetName(network[i])}{newline.AsSpan()}",
+                out int written))
+                throw new DomainException("map_csv_format", "The map record exceeds its output buffer.");
+            used += written;
         }
+        file.Write(buffer.AsSpan(0, used));
 
-        static string Number(double value) => double.IsFinite(value) ? value.ToString("R", CultureInfo.InvariantCulture) : "";
+        static int Number(double number, Span<byte> output)
+        {
+            if (!double.IsFinite(number)) return 0;
+            if (number.TryFormat(output, out int written, "R", CultureInfo.InvariantCulture)) return written;
+            throw new DomainException("map_csv_format", "Cannot format a numeric map field.");
+        }
     }
 }

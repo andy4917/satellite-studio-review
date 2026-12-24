@@ -67,8 +67,16 @@ internal static class LocalCheck
                 string fractional = Path.Combine(root, "profile.h5");
                 new H5File
                 {
-                    Attributes = new() { ["UNIT"] = "mm", ["FILE_TYPE"] = "timeseries", ["EPSG"] = 4326,
-                        ["X_FIRST"] = 126.0, ["Y_FIRST"] = 37.0, ["X_STEP"] = .01, ["Y_STEP"] = -.01 },
+                    Attributes = new()
+                    {
+                        ["UNIT"] = "mm",
+                        ["FILE_TYPE"] = "timeseries",
+                        ["EPSG"] = 4326,
+                        ["X_FIRST"] = 126.0,
+                        ["Y_FIRST"] = 37.0,
+                        ["X_STEP"] = .01,
+                        ["Y_STEP"] = -.01
+                    },
                     ["date"] = new[] { "20240101", "20240106" },
                     ["timeseries"] = new double[,,] { { { 0, 1, 2, 3, 4 } }, { { 5, 6, 7, 8, 9 } } }
                 }.Write(fractional);
@@ -164,7 +172,15 @@ internal static class LocalCheck
             await Call("invalid_data", "verify", archive);
             await Call("", "export", folder, "--retry");
             Check(dir.GetFiles("ground-motion.zip", SearchOption.AllDirectories).Length == 2);
-            File.AppendAllText(FileOf("map.csv"), " ");
+            string mapCsv = FileOf("map.csv");
+            byte[] savedCsv = File.ReadAllBytes(mapCsv);
+            var altered = (byte[])savedCsv.Clone();
+            altered[altered.Length / 2] ^= 1;
+            File.WriteAllBytes(mapCsv, altered);
+            await Call("output_changed", "review", folder);
+            File.WriteAllBytes(mapCsv, savedCsv);
+            await Call("", "review", folder);
+            File.AppendAllText(mapCsv, " ");
             await Call("output_changed", "review", folder);
             await Call("", "run", folder, "--retry");
             Check(Id() != retry && dir.GetFiles("map.csv", SearchOption.AllDirectories).Length == 2);

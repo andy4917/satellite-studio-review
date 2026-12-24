@@ -92,7 +92,8 @@ internal static class Program
         try
         {
             await using var session = new Session(DeskOptions.PathOf(directory), python, offline, timeout);
-            var protocol = new Protocol(session, Console.Out);
+            using var output = Console.OpenStandardOutput();
+            var protocol = new Protocol(session, output);
             return await protocol.Serve(Console.In, batch, shutdown.Token);
         }
         catch (Exception ex)

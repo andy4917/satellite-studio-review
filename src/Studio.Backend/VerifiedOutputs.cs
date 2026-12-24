@@ -39,10 +39,11 @@ public sealed partial class Jobs
     {
         token.ThrowIfCancellationRequested();
         var path = OutputPath(record, output.Name);
-        var file = File.OpenRead(path);
+        var file = OpenForVerification(path);
         try
         {
-            if (await DescribeAsync(output.Name, file, token).ConfigureAwait(false) != output)
+            if (file.Length != output.Bytes ||
+                await DescribeAsync(output.Name, file, token).ConfigureAwait(false) != output)
                 throw new DomainException("output_changed", $"Output changed: {output.Name}.");
             file.Position = 0;
             return file;

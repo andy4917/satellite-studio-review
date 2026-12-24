@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -244,14 +245,28 @@ public sealed partial class Jobs : IAsyncDisposable
             Path.IsPathRooted(name) || name.StartsWith("../", StringComparison.Ordinal))
             throw new InvalidDataException("Results must be new files inside the job directory.");
         Workspace.RequireRegularFile(path);
-        await using var file = File.OpenRead(path);
+        await using var file = OpenForVerification(path);
         return await DescribeAsync(name, file, token).ConfigureAwait(false);
     }
 
+    private static FileStream OpenForVerification(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+
     private static async Task<Artifact> DescribeAsync(string name, FileStream file, CancellationToken token)
     {
-        var digest = await SHA256.HashDataAsync(file, token).ConfigureAwait(false);
-        return new(name, file.Length, Convert.ToHexStringLower(digest));
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = ArrayPool<byte>.Shared.Rent((int)Math.Clamp(file.Length, 1, 256 * 1024));
+        try
+        {
+            int count;
+            while ((count = await file.ReadAsync(buffer, token).ConfigureAwait(false)) != 0)
+                hash.AppendData(buffer, 0, count);
+            token.ThrowIfCancellationRequested();
+            if (file.Position != file.Length) throw new DomainException("output_changed", $"Output changed: {name}.");
+            return new(name, file.Length, Convert.ToHexStringLower(hash.GetHashAndReset()));
+        }
+        finally { ArrayPool<byte>.Shared.Return(buffer, clearArray: true); }
     }
 
     private async Task Run(Active entry, Func<JobContext, Task<IReadOnlyList<string>>> work)
