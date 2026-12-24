@@ -72,7 +72,9 @@ public sealed partial class Studies
             files.Add(counts);
             string sign = !command.ReverseSign ? input.PositiveDirection : input.Component switch
             {
-                "los" => "away-from-satellite", "east" => "west", "up" => "down",
+                "los" => "away-from-satellite",
+                "east" => "west",
+                "up" => "down",
                 _ => throw new InvalidDataException("Unsupported motion component.")
             };
             var summary = new RankReport(1, ReportInput(input), fingerprint, command.Calendar, boundaryId,

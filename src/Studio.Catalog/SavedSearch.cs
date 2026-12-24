@@ -49,7 +49,10 @@ public sealed class SbasStacks
         // Keep only order metadata and the directed overlap matrix, not the WKT footprint of every scene.
         var rows = stack.Scenes.Select(scene => scene with
         {
-            FootprintWkt = "", Platform = null, FileName = null, CollectionName = null
+            FootprintWkt = "",
+            Platform = null,
+            FileName = null,
+            CollectionName = null
         }).ToArray();
         var ids = new Dictionary<string, int>(rows.Length, StringComparer.Ordinal);
         for (int i = 0; i < rows.Length; i++) ids.Add(rows[i].Id, i);

@@ -169,9 +169,18 @@ public sealed partial class Studies
         var report = ReportInput(input);
         return Hash(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            report.Grid, Window = SourceWindow(report), report.Dates, report.Component, report.SourceUnit,
-            report.Reference, report.Sources, report.Input.Path, report.Input.MaskPath,
-            report.Input.CoherencePath, report.Input.CoherenceThreshold, report.Input.Dataset
+            report.Grid,
+            Window = SourceWindow(report),
+            report.Dates,
+            report.Component,
+            report.SourceUnit,
+            report.Reference,
+            report.Sources,
+            report.Input.Path,
+            report.Input.MaskPath,
+            report.Input.CoherencePath,
+            report.Input.CoherenceThreshold,
+            report.Input.Dataset
         }, StudioJson.Options));
     }
 

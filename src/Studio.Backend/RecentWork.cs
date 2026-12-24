@@ -79,7 +79,8 @@ public sealed partial class Jobs
                         if (recent.Count > query.Limit) recent.Dequeue();
                     }
                     catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
-                        or JsonException or InvalidOperationException) { unreadable++; }
+                        or JsonException or InvalidOperationException)
+                    { unreadable++; }
                 }
             }
             projects.Add(new(item, activity, unreadable));

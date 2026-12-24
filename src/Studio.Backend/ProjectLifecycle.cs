@@ -243,7 +243,8 @@ public sealed partial class Workspace
             {
                 Datasets = [.. state.Datasets, item],
                 Detached = state.Detached!.Where(d => d.Id != item.Id).ToArray(),
-                RemovedUtc = null, LastRemoved = null
+                RemovedUtc = null,
+                LastRemoved = null
             });
         }
     }

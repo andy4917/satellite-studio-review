@@ -119,7 +119,8 @@ public sealed partial class Studies
             throw new DomainException("overview_capacity", "Register a smaller raster window.");
         return (grid with
         {
-            Height = area.Height, Width = area.Width,
+            Height = area.Height,
+            Width = area.Width,
             XFirst = grid.XFirst + grid.XStep * area.Column,
             YFirst = grid.YFirst + grid.YStep * area.Row
         }, area with { Row = native.Row + area.Row, Column = native.Column + area.Column });

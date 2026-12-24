@@ -70,8 +70,12 @@ public static class Terrain
             if (unit == ElevationUnit.Auto) unit = source.Unit;
             double? factor = unit switch
             {
-                ElevationUnit.Metres => 1, ElevationUnit.Feet => 0.3048, ElevationUnit.UsSurveyFeet => 1200d / 3937,
-                ElevationUnit.Centimetres => 0.01, ElevationUnit.Millimetres => 0.001, _ => null
+                ElevationUnit.Metres => 1,
+                ElevationUnit.Feet => 0.3048,
+                ElevationUnit.UsSurveyFeet => 1200d / 3937,
+                ElevationUnit.Centimetres => 0.01,
+                ElevationUnit.Millimetres => 0.001,
+                _ => null
             };
             if (!inspect && factor == null)
                 throw new DomainException("terrain_unit_required", "Specify the DEM elevation unit before sampling.");

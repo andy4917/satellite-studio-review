@@ -123,7 +123,9 @@ internal static class ProjectCommands
                 {
                     string role = day.Used ? "사용" : day.Role switch
                     {
-                        DayRole.OutsidePeriod => "기간 밖", DayRole.BetweenEndpoints => "중간 관측", DayRole.Excluded => "직접 제외",
+                        DayRole.OutsidePeriod => "기간 밖",
+                        DayRole.BetweenEndpoints => "중간 관측",
+                        DayRole.Excluded => "직접 제외",
                         _ => "계산에 쓰이지 않음"
                     };
                     string amount = day.Millimetres is double x ? x.ToString("G12", CultureInfo.InvariantCulture) + " mm" : Reason(day.Support);
@@ -140,9 +142,12 @@ internal static class ProjectCommands
 
     private static string Reason(CellSupport reason) => reason switch
     {
-        CellSupport.MaskExcluded => "마스크 밖", CellSupport.CoherenceExcluded => "시간적 일관성 기준 미달",
-        CellSupport.NetworkMissing => "간섭쌍 없음", CellSupport.NetworkDisconnected => "관측망 끊김",
-        CellSupport.ReferenceUnavailable => "기준 관측 없음", CellSupport.InsufficientObservations => "관측 수 부족",
+        CellSupport.MaskExcluded => "마스크 밖",
+        CellSupport.CoherenceExcluded => "시간적 일관성 기준 미달",
+        CellSupport.NetworkMissing => "간섭쌍 없음",
+        CellSupport.NetworkDisconnected => "관측망 끊김",
+        CellSupport.ReferenceUnavailable => "기준 관측 없음",
+        CellSupport.InsufficientObservations => "관측 수 부족",
         _ => "관측 없음"
     };
 }

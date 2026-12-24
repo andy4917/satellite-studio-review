@@ -176,7 +176,11 @@ internal sealed class AreaProducts : IDisposable
                     CultureInfo.InvariantCulture, out int absolute)) continue;
             int offset = granule[..3] switch
             {
-                "S1A" => 73, "S1B" => 202, "S1C" => absolute <= 8018 ? 172 : 99, "S1D" => 42, _ => -1
+                "S1A" => 73,
+                "S1B" => 202,
+                "S1C" => absolute <= 8018 ? 172 : 99,
+                "S1D" => 42,
+                _ => -1
             };
             if (offset < 0) continue;
             int relative = ((absolute - offset) % 175 + 175) % 175 + 1;

@@ -15,10 +15,14 @@ internal static class QuickStart
 {
     private static GuideLanguage Language(string? code) => code switch
     {
-        "ko" => GuideLanguage.Ko, "en" => GuideLanguage.En, "ja" => GuideLanguage.Ja,
+        "ko" => GuideLanguage.Ko,
+        "en" => GuideLanguage.En,
+        "ja" => GuideLanguage.Ja,
         null => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch
         {
-            "ja" => GuideLanguage.Ja, "en" => GuideLanguage.En, _ => GuideLanguage.Ko
+            "ja" => GuideLanguage.Ja,
+            "en" => GuideLanguage.En,
+            _ => GuideLanguage.Ko
         },
         _ => throw new ArgumentException("Use ko, en or ja.")
     };
@@ -74,7 +78,9 @@ internal static class QuickStart
         return 0;
         string T(string ko, string en, string ja) => language switch
         {
-            GuideLanguage.Ja => ja, GuideLanguage.En => en, _ => ko
+            GuideLanguage.Ja => ja,
+            GuideLanguage.En => en,
+            _ => ko
         };
     }
 

@@ -399,8 +399,12 @@ public static class DistanceMoran
             }
             if (Statistic(shuffled) >= observed - 1e-12) exceedances++;
         }
-        return result with { Index = observed, Exceedances = exceedances,
-            PValue = (exceedances + 1d) / (options.Permutations + 1d) };
+        return result with
+        {
+            Index = observed,
+            Exceedances = exceedances,
+            PValue = (exceedances + 1d) / (options.Permutations + 1d)
+        };
     }
 
     // SplitMix64 keeps seeded Fisher-Yates draws repeatable across runtime versions.

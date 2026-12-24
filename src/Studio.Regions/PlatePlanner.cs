@@ -81,7 +81,9 @@ public static class PlatePlanner
         }
         string sign = component switch
         {
-            "los" => "away-from-satellite", "east" => "west", "up" => "down",
+            "los" => "away-from-satellite",
+            "east" => "west",
+            "up" => "down",
             _ => throw new InvalidDataException("Unsupported motion component.")
         };
         return new PlateSites(groups.Select(group => group.Representative).ToArray(),

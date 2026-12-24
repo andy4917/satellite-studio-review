@@ -44,19 +44,19 @@ public sealed partial class Studies
             {
                 writer.WriteLine("strip,reference,date,position,source_row,source_column,incidence_deg,along_m,transverse_m,up_m,delta_up_m,relative_height_change_m,angle_change_deg");
                 foreach (var strip in report.Result.Strips)
-                foreach (var epoch in strip.Epochs)
-                {
-                    token.ThrowIfCancellationRequested();
-                    for (int i = 0; i < strip.Centerline.Length; i++)
+                    foreach (var epoch in strip.Epochs)
                     {
-                        var node = strip.Centerline[i];
-                        var sample = epoch.Samples[i];
-                        var pt = sample?.Position;
-                        var metrics = epoch.Metrics;
-                        writer.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                            $"{strip.Index},{report.Result.ReferenceDate:yyyy-MM-dd},{epoch.Date:yyyy-MM-dd},{i},{node.SourceCell.Row},{node.SourceCell.Column},{node.IncidenceDegrees:R},{pt?.AlongMeters:R},{pt?.TransverseMeters:R},{pt?.UpMeters:R},{sample?.Displacement.UpMeters:R},{metrics?.HeightChangeMeters:R},{metrics?.AngleChangeDegrees:R}"));
+                        token.ThrowIfCancellationRequested();
+                        for (int i = 0; i < strip.Centerline.Length; i++)
+                        {
+                            var node = strip.Centerline[i];
+                            var sample = epoch.Samples[i];
+                            var pt = sample?.Position;
+                            var metrics = epoch.Metrics;
+                            writer.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                                $"{strip.Index},{report.Result.ReferenceDate:yyyy-MM-dd},{epoch.Date:yyyy-MM-dd},{i},{node.SourceCell.Row},{node.SourceCell.Column},{node.IncidenceDegrees:R},{pt?.AlongMeters:R},{pt?.TransverseMeters:R},{pt?.UpMeters:R},{sample?.Displacement.UpMeters:R},{metrics?.HeightChangeMeters:R},{metrics?.AngleChangeDegrees:R}"));
+                        }
                     }
-                }
             }
             string svg = Path.Combine(context.Directory, "profile.svg");
             WriteSection(svg, frame, token);

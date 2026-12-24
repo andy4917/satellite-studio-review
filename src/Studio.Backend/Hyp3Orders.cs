@@ -214,7 +214,8 @@ public sealed partial class Hyp3Orders(string directory, Workspace workspace, Jo
             if (state == receipt.State) continue;
             receipts[i] = receipt with
             {
-                State = state, RemoteJobIds = found.Select(t => t.RemoteJobId).ToArray()
+                State = state,
+                RemoteJobIds = found.Select(t => t.RemoteJobId).ToArray()
             };
             changed = true;
         }

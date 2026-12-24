@@ -25,7 +25,10 @@ public static partial class AsterSearch
     private const int Limit = 16 * 1024 * 1024;
     private static readonly HttpClient Http = new(new SocketsHttpHandler
     {
-        AllowAutoRedirect = false, UseCookies = false, Credentials = null, PooledConnectionLifetime = TimeSpan.FromMinutes(5)
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        Credentials = null,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5)
     });
 
     [GeneratedRegex(@"\AG[0-9]{1,19}-LPCLOUD\z", RegexOptions.CultureInvariant)]

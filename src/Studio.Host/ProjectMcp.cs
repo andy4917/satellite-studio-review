@@ -110,8 +110,12 @@ internal sealed class ProjectMcp(AgentRelay relay)
         {
             _initialized = true;
             string? requested = Field(args, "protocolVersion");
-            return Success(key, new { protocolVersion = Legacy.Contains(requested) ? requested : Legacy[0],
-                capabilities = Capabilities, serverInfo = Identity });
+            return Success(key, new
+            {
+                protocolVersion = Legacy.Contains(requested) ? requested : Legacy[0],
+                capabilities = Capabilities,
+                serverInfo = Identity
+            });
         }
 
         var result = new Dictionary<string, object>();

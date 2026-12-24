@@ -250,9 +250,12 @@ public sealed partial class Studies
             throw new DomainException("terrain_unit_conflict", "The selected unit differs from the overlay definition.");
         return quantity switch
         {
-            RasterQuantity.Millimetres => ("mm", 1), RasterQuantity.Centimetres => ("mm", 10),
-            RasterQuantity.Metres => ("mm", 1000), RasterQuantity.MillimetresPerYear => ("mm/year", 1),
-            RasterQuantity.CentimetresPerYear => ("mm/year", 10), RasterQuantity.MetresPerYear => ("mm/year", 1000),
+            RasterQuantity.Millimetres => ("mm", 1),
+            RasterQuantity.Centimetres => ("mm", 10),
+            RasterQuantity.Metres => ("mm", 1000),
+            RasterQuantity.MillimetresPerYear => ("mm/year", 1),
+            RasterQuantity.CentimetresPerYear => ("mm/year", 10),
+            RasterQuantity.MetresPerYear => ("mm/year", 1000),
             _ => throw new DomainException("terrain_unit_required", "Specify the velocity or displacement unit.")
         };
     }

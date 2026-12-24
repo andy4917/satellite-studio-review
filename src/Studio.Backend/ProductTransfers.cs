@@ -28,8 +28,15 @@ public sealed partial class Hyp3Orders
             if (!System.Text.RegularExpressions.Regex.IsMatch(request.Name, @"^ASTGTMV003_[NS][0-9]{2}[EW][0-9]{3}\z") ||
                 !System.Text.RegularExpressions.Regex.IsMatch(request.ConceptId, @"^G[0-9]{1,19}-LPCLOUD\z"))
                 throw new ArgumentException("Select an ASTGTM V003 granule from CMR.");
-            var input = new { request.ProjectId, request.JobId, request.Name, request.ConceptId, request.SourceCount,
-                accountTag = Digest(System.Text.Encoding.UTF8.GetBytes(session.Account)) };
+            var input = new
+            {
+                request.ProjectId,
+                request.JobId,
+                request.Name,
+                request.ConceptId,
+                request.SourceCount,
+                accountTag = Digest(System.Text.Encoding.UTF8.GetBytes(session.Account))
+            };
             return jobs.SubmitAsync(request.ProjectId, request.JobId, "terrain.download", input, async context =>
             {
                 using var lease = CancellationTokenSource.CreateLinkedTokenSource(context.Token, session.Token);
@@ -53,8 +60,14 @@ public sealed partial class Hyp3Orders
             Workspace.RequireId(request.RemoteJobId);
             if (!TransferPolicy.FileName(request.FileName) || !request.FileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("Select a product ZIP from this account.");
-            var input = new { request.ProjectId, request.JobId, request.RemoteJobId, request.FileName,
-                accountTag = Digest(System.Text.Encoding.UTF8.GetBytes(session.Account)) };
+            var input = new
+            {
+                request.ProjectId,
+                request.JobId,
+                request.RemoteJobId,
+                request.FileName,
+                accountTag = Digest(System.Text.Encoding.UTF8.GetBytes(session.Account))
+            };
             return jobs.SubmitAsync(request.ProjectId, request.JobId, "hyp3.download", input, async context =>
             {
                 using var lease = CancellationTokenSource.CreateLinkedTokenSource(context.Token, session.Token);
@@ -86,8 +99,14 @@ public sealed partial class Hyp3Orders
             if (request.SceneId.Length > 250 || request.SceneId.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('_' or '-')))
                 throw new ArgumentException("Select one source scene from the search results.");
             _ = SavedSearch.Validate(request.Query);
-            var input = new { request.ProjectId, request.JobId, request.SceneId, request.Query,
-                accountTag = Digest(System.Text.Encoding.UTF8.GetBytes(session.Account)) };
+            var input = new
+            {
+                request.ProjectId,
+                request.JobId,
+                request.SceneId,
+                request.Query,
+                accountTag = Digest(System.Text.Encoding.UTF8.GetBytes(session.Account))
+            };
             return jobs.SubmitAsync(request.ProjectId, request.JobId, "catalog.download", input, async context =>
             {
                 using var lease = CancellationTokenSource.CreateLinkedTokenSource(context.Token, session.Token);
@@ -113,7 +132,7 @@ public sealed partial class Hyp3Orders
     {
         Workspace.EnsureDirectory(_root);
         string key = Digest(JsonSerializer.SerializeToUtf8Bytes(new
-            { session.Account, projectId, source, product, file.Name, file.Bytes, file.Md5 }));
+        { session.Account, projectId, source, product, file.Name, file.Bytes, file.Md5 }));
         var folder = Path.Combine(_root, key);
         Workspace.EnsureDirectory(folder);
         var path = Path.Combine(folder, "product.part");

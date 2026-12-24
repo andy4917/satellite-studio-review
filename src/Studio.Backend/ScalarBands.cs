@@ -88,7 +88,8 @@ public static class ScalarBands
                 throw new DomainException("geometry_grid", "The geometry and observation grids are not aligned.");
             double scale = info.Unit switch
             {
-                "deg" => 1, "rad" => 180 / Math.PI,
+                "deg" => 1,
+                "rad" => 180 / Math.PI,
                 _ => throw new DomainException("geometry_unit", "Declare degrees or radians for each angle layer.")
             };
             use(area =>

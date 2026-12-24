@@ -20,7 +20,9 @@ public sealed partial class Workspace
             var current = choice.Language ?? (File.Exists(file) ? StudioJson.Read<Preference>(file).Language :
                 CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch
                 {
-                    "en" => GuideLanguage.En, "ja" => GuideLanguage.Ja, _ => GuideLanguage.Ko
+                    "en" => GuideLanguage.En,
+                    "ja" => GuideLanguage.Ja,
+                    _ => GuideLanguage.Ko
                 });
             return new(current, Enum.GetValues<GuideLanguage>());
         }

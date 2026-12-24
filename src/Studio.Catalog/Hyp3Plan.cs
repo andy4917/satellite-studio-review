@@ -99,7 +99,8 @@ public sealed record Hyp3Plan(string JobType, string[] Reference, string[] Secon
     {
         var value = new Dictionary<string, object>
         {
-            ["looks"] = Options.Looks, ["apply_water_mask"] = Options.ApplyWaterMask
+            ["looks"] = Options.Looks,
+            ["apply_water_mask"] = Options.ApplyWaterMask
         };
         if (JobType == Mosaic)
         {
@@ -136,10 +137,17 @@ public sealed record Hyp3Plan(string JobType, string[] Reference, string[] Secon
         var phase = parameters.TryGetProperty("phase_filter_parameter", out var v) ? v.GetDecimal() : 0.6m;
         var canonical = new
         {
-            type, names, looks, water = Flag("apply_water_mask"), dem = Flag("include_dem"),
-            incidence = Flag("include_inc_map"), vectors = Flag("include_look_vectors"),
-            los = Flag("include_los_displacement"), displacement = Flag("include_displacement_maps"),
-            wrapped = Flag("include_wrapped_phase"), phase = phase.ToString("G29", CultureInfo.InvariantCulture)
+            type,
+            names,
+            looks,
+            water = Flag("apply_water_mask"),
+            dem = Flag("include_dem"),
+            incidence = Flag("include_inc_map"),
+            vectors = Flag("include_look_vectors"),
+            los = Flag("include_los_displacement"),
+            displacement = Flag("include_displacement_maps"),
+            wrapped = Flag("include_wrapped_phase"),
+            phase = phase.ToString("G29", CultureInfo.InvariantCulture)
         };
         return Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(canonical)));
     }

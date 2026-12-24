@@ -157,8 +157,10 @@ public static partial class GeoRaster
             var grid = info.Grid;
             var expectedGrid = grid with
             {
-                XFirst = grid.XFirst + window.Column * grid.XStep, YFirst = grid.YFirst + window.Row * grid.YStep,
-                Height = window.Height, Width = window.Width
+                XFirst = grid.XFirst + window.Column * grid.XStep,
+                YFirst = grid.YFirst + window.Row * grid.YStep,
+                Height = window.Height,
+                Width = window.Width
             };
             return ReadCrop(target, null, token, (check, written) =>
             {

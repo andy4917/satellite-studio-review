@@ -37,8 +37,15 @@ public sealed partial class Studies
             throw new ArgumentException("Choose a focus within the area and a page of 1–4096 entries.");
         string id = Hash(JsonSerializer.SerializeToUtf8Bytes(new
         {
-            query.ProjectId, query.DatasetId, query.Before, query.After, query.RelativeTo, area, query.Filter,
-            data.Input, data.Sources
+            query.ProjectId,
+            query.DatasetId,
+            query.Before,
+            query.After,
+            query.RelativeTo,
+            area,
+            query.Filter,
+            data.Input,
+            data.Sources
         }, StudioJson.Options));
         if (query.Cursor is { } cursor && (cursor.QueryId != id || !Contains(cursor.Row, cursor.Column)))
             throw new DomainException("cursor_changed", "Restart comparison after changing the source or selection.");

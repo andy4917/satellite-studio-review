@@ -113,14 +113,17 @@ public sealed partial class Studies
             if (r0 != 0 || c0 != 0 || days.Length != selected.Length)
             {
                 var visible = days.ToHashSet();
-                result = result with { Strips = result.Strips.Select(s => s with
+                result = result with
                 {
-                    Centerline = s.Centerline.Select(n => n with
+                    Strips = result.Strips.Select(s => s with
                     {
-                        Cell = new(n.Cell.Row + r0, n.Cell.Column + c0)
-                    }).ToArray(),
-                    Epochs = s.Epochs.Where(e => visible.Contains(e.Date)).ToArray()
-                }).ToArray() };
+                        Centerline = s.Centerline.Select(n => n with
+                        {
+                            Cell = new(n.Cell.Row + r0, n.Cell.Column + c0)
+                        }).ToArray(),
+                        Epochs = s.Epochs.Where(e => visible.Contains(e.Date)).ToArray()
+                    }).ToArray()
+                };
             }
             result = result with { Grid = primary.Grid, Window = SourceWindow(primary) };
             context.Progress(new("export", "Writing profiles and source references.", 80));
@@ -159,7 +162,10 @@ public sealed partial class Studies
                 {
                     Grid = pair ? input.Grid with { Height = 1, Width = 2 } : block.Grid,
                     Window = pair ? new(0, 0, 1, 2) : block.Window,
-                    Network = support, ValuesMeters = values, Dates = selected, Exclusions = null
+                    Network = support,
+                    ValuesMeters = values,
+                    Dates = selected,
+                    Exclusions = null
                 };
             }, token);
             return prepared ?? throw new InvalidDataException("Empty profile selection.");

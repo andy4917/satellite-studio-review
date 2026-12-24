@@ -50,7 +50,9 @@ public sealed partial class Studies
         var grid = target.Grid with
         {
             XFirst = target.Grid.XFirst + window.Column * target.Grid.XStep,
-            YFirst = target.Grid.YFirst + window.Row * target.Grid.YStep, Width = window.Width, Height = window.Height
+            YFirst = target.Grid.YFirst + window.Row * target.Grid.YStep,
+            Width = window.Width,
+            Height = window.Height
         };
         var selected = FusionDates(request, asc.Dates, desc.Dates);
         var dates = selected.Append(request.ReferenceDate).Distinct().Order().ToArray();
@@ -134,7 +136,8 @@ public sealed partial class Studies
         var used = Displacement.IncludedDates(selected, period);
         return period with
         {
-            Start = used[0], End = used[^1],
+            Start = used[0],
+            End = used[^1],
             Exclude = period.Measure == Measure.Velocity
                 ? stored.Where(day => day >= used[0] && day <= used[^1]).Except(used).ToArray()
                 : null
