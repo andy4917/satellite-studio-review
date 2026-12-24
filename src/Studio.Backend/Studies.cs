@@ -53,10 +53,15 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
         RequireOrbit(desc, Orbit.Descending);
         return jobs.SubmitAsync(request.ProjectId, request.JobId, "analysis.decompose", request, context =>
         {
-            var a = Load(context, asc);
-            var d = Load(context, desc);
-            context.Progress(new("solve", "Solving east and vertical components on common dates.", 40));
-            var components = Decomposition.Solve(a, d, request.Options, context.Token);
+            DecompositionTrack TrackInput(Dataset input, int progress) => new(input.Grid, SourceWindow(input),
+                input.Component, input.Dates, input.Sources, (bytes, consume) =>
+                {
+                    context.Progress(new("read", "Checking observations on common dates.", progress));
+                    Datasets.Scan(input, null, _ => { }, consume, context.Token, null, maxBytes: bytes);
+                });
+            var components = Decomposition.SolveScans(TrackInput(asc, 10), TrackInput(desc, 25),
+                request.Options, context.Token, () =>
+                    context.Progress(new("solve", "Solving east and vertical components on common dates.", 40)));
             var east = Displacement.Calculate(components.East, request.Period, context.Token);
             var up = Displacement.Calculate(components.Up, request.Period, context.Token);
             var report = new AnalysisReport(1, "two-look-east-up", [asc, desc], [east.Summary, up.Summary], null,

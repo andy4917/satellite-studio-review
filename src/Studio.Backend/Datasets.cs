@@ -191,8 +191,12 @@ public sealed class Datasets(Workspace store)
         { CoordinateUnit = Gis.GeoRaster.CoordinateUnit };
 
     internal static void Scan(Dataset snapshot, StudyPoint? point, Action<RasterSeries> setReference,
-        Action<RasterSeries> consume, CancellationToken token, MintPyReader.ReadBlocks? prepared, RasterWindow? area = null)
+        Action<RasterSeries> consume, CancellationToken token, MintPyReader.ReadBlocks? prepared, RasterWindow? area = null,
+        long maxBytes = RasterLimits.DefaultBytes)
     {
+        if (maxBytes is <= 0 or > RasterLimits.DefaultBytes ||
+            prepared is not null && maxBytes != RasterLimits.DefaultBytes)
+            throw new ArgumentOutOfRangeException(nameof(maxBytes), "Use a valid scan budget before opening the raster.");
         var input = Normalise(snapshot.Input);
         (int, int, Action<RasterSeries>)? reference = point is null ? null : (point.Row, point.Column, cell =>
         {
@@ -210,7 +214,8 @@ public sealed class Datasets(Workspace store)
         }
         if (prepared is not null && area is not null) throw new ArgumentException("A prepared scan already has a fixed area.");
         var scan = prepared is null
-            ? MintPyReader.Scan(input.Path, Options(input) with { CaptureExclusions = true }, reference, Accept, token, area)
+            ? MintPyReader.Scan(input.Path, Options(input) with { CaptureExclusions = true, MaxBytes = maxBytes },
+                reference, Accept, token, area)
             : prepared(reference, Accept);
         if (scan.Grid != snapshot.Grid || !snapshot.Sources.SequenceEqual(scan.Sources))
             throw new SourceChangedException(input.Path);
