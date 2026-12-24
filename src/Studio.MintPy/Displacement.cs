@@ -2,6 +2,18 @@ namespace Studio.MintPy;
 
 public sealed partial class MintPyEngine
 {
+    private static readonly string[] RequiredProducts = ["timeseries.h5", "velocity.h5", "validation.json"];
+    private static readonly string[] OptionalProducts =
+    [
+        "temporalCoherence.h5", "maskTempCoh.h5", "numInvIfgram.h5",
+        "corrections.json", "correction_velocity_change.tif", "displacement.he5",
+        "timeseries_before_corrections.h5", "timeseries_before_dem_error.h5", "demErr.h5",
+        "ion.h5", "inputs/ERA5.h5", "inputs/SET.h5"
+    ];
+
+    public static bool IsDisplacementProduct(string path) =>
+        RequiredProducts.Contains(path, StringComparer.Ordinal) || OptionalProducts.Contains(path, StringComparer.Ordinal);
+
     private sealed record Displacement(string EngineVersion, int Width, int Height, string[] Dates,
         bool Loaded, bool HasVelocity, bool HasTimeSeries, int? RefRow, int? RefColumn, string? RefDate,
         int RowOffset, int ColumnOffset);
@@ -24,10 +36,6 @@ public sealed partial class MintPyEngine
             !dates.Select(day => day.Replace("-", "")).SequenceEqual(data.Dates))
             throw new MintPyException("invalid_output",
                 "MintPy did not return finite displacement on the requested acquisition dates and grid.", 0, run.LogPath);
-        return run.Result(data.EngineVersion, ["timeseries.h5", "velocity.h5", "validation.json"],
-            "temporalCoherence.h5", "maskTempCoh.h5", "numInvIfgram.h5",
-            "corrections.json", "correction_velocity_change.tif", "displacement.he5",
-            "timeseries_before_corrections.h5", "timeseries_before_dem_error.h5", "demErr.h5",
-            "ion.h5", "inputs/ERA5.h5", "inputs/SET.h5");
+        return run.Result(data.EngineVersion, RequiredProducts, OptionalProducts);
     }
 }

@@ -131,11 +131,11 @@ public sealed partial class Workspace
         if (name == "engine.json") return true;
         int slash = name.IndexOf('/');
         if (slash <= 0 || !Regex.IsMatch(name[..slash], @"\A(?:gunw|hyp3|sme2)_[a-f0-9]{32}\z")) return false;
-        return name[(slash + 1)..] is "inputs/ifgramStack.h5" or "inputs/geometryGeo.h5" or "inputs/ionStack.h5" or
+        string product = name[(slash + 1)..];
+        return MintPy.MintPyEngine.IsDisplacementProduct(product) ||
+            product is "inputs/ifgramStack.h5" or "inputs/geometryGeo.h5" or "inputs/ionStack.h5" or
             "inputs/tropoStack.h5" or "inputs/setStack.h5" or "studio.cfg" or "nisar.cfg" or "smallbaselineApp.cfg" or
-            "waterMask.h5" or "validation.json" or "studio-input.json" or "timeseries.h5" or "velocity.h5" or
-            "temporalCoherence.h5" or "maskTempCoh.h5" or "numInvIfgram.h5" or "corrections.json" or
-            "correction_velocity_change.tif" or "displacement.he5" or "soil_moisture.h5" or "latest_soil_moisture.tif" or
+            "waterMask.h5" or "studio-input.json" or "soil_moisture.h5" or "latest_soil_moisture.tif" or
             "area_summary.csv" or "provenance.json" or "change_last_minus_first.tif";
     }
 }
