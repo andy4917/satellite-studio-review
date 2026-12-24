@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { alive, check, children, clean, dist, finish, launch, plan, sleep } from './app.mjs'
 import { engine as direct } from './engine.mjs'
 import { hands } from './hands.mjs'
+import { observeSource, savedMap } from './changed-source.mjs'
 
 plan([
   '엔진이 앱 옆에서 숨은 자식 프로세스로 실행됨', '저장된 지도가 없으면 시작 안내를 보여줌', '예제를 열면 가상 자료라고 밝힘',
@@ -14,11 +15,11 @@ plan([
   '빠진 입력의 이유를 알려줌', '현장 대조의 RMSE와 날짜 수', '보간값을 뺀 사실을 표시', '비탈면 결과', '비탈면 결과가 안전 판단이 아님을 밝힘', '비탈면: A를 고르면 이어서 B를 고르게 함', '비탈면: 다시 계산할 때 앞의 조건에서 시작', '현장 대조: 같은 파일에 답한 것을 다시 묻지 않음', '구역을 나누기 전에는 경계가 없음', '구역 경계를 지도에 그림', '구역: 그래프가 꺾이는 곳으로 바로 나눔', '구역: 나누기 전의 비교를 잠깐 보였다 바꾸지 않음', '침하판 자리',
   '모든 작업이 기록에 남음', '기록을 누르면 그 결과가 열림', '화면 오류 없음', '앱을 닫으면 엔진도 끝남',
   '저장된 지도의 값이 화면과 같음', '저장된 대조가 화면과 같음', '저장된 비탈면이 화면과 같음', '저장된 구역이 화면과 같음', '저장된 침하판 자리가 화면과 같음',
-  '다시 켜면 지도가 있음', '다시 열면 마지막 저장한 조건으로 열림', '다시 열어도 기록이 남음', '바뀌지 않은 예제 사본은 다시 씀', '고친 예제 파일을 덮어쓰지 않음', '새 예제는 별도 사본에서 시작', '이전 예제가 모두 남고 이름으로 구분됨', '이전 예제의 기록이 남음', '원본이 바뀐 사실을 알림', '원본이 바뀌면 저장할 수 없음'
+  '다시 켜면 지도가 있음', '다시 열면 마지막 저장한 조건으로 열림', '다시 열어도 기록이 남음', '바뀌지 않은 예제 사본은 다시 씀', '고친 예제 파일을 덮어쓰지 않음', '새 예제는 별도 사본에서 시작', '이전 예제가 모두 남고 이름으로 구분됨', '이전 예제의 기록이 남음', '원본이 바뀐 사실을 알림', '원본이 바뀌면 저장할 수 없음', '변경된 원본의 내보내기 거부와 기존 결과 보존'
 ])
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
 const app = await launch(), { data } = app, h = hands(app), { page, button, radio, nav, summary, controls, flat, line, cell, spot, step } = h
-let engine; const shown = {}
+let engine, original; const shown = {}
 const pixel = async (x, y) => page.evaluate(([x, y]) => { const canvas = [...document.querySelectorAll('.map-canvas canvas')].at(-1), box = canvas.getBoundingClientRect(), k = canvas.width / box.width; return [...canvas.getContext('2d').getImageData(Math.round((x - box.left) * k), Math.round((y - box.top) * k), 1, 1).data] }, [x, y])
 try {
   await step('첫 화면', async () => {
@@ -80,6 +81,7 @@ await step('저장된 결과와 대조', async () => {
   try {
     const project = (await call('project.list')).projects[0], { jobs } = await call('job.list', { projectId: project.id }), of = (process, test = () => true) => jobs.find((job) => job.process === process && test(job)), base = (job) => ({ projectId: project.id, jobId: job.id })
     const map = of('study.run'), files = await call('job.results', base(map)), tif = files.products.find((item) => item.artifact.name === 'map.tif').path, value = (await call('geotiff.window', { path: tif, window: { row: 0, column: 3, height: 1, width: 1 } })).values[0]
+    original = await savedMap(join(data, 'workspace'), call, map, jobs)
     check('저장된 지도의 값이 화면과 같음', shown.velocity.startsWith(`−${Math.abs(value).toFixed(1)}`), value)
     const survey = await call('result.comparison', base(of('study.compare'))), station = survey.stations[0]; check('저장된 대조가 화면과 같음', shown.compare.includes(`${station.rmseMm.toFixed(2)} mm 차이(RMSE)`) && shown.compare.includes(`${station.pairs.length}일`), station.rmseMm)
     const slope = await call('result.slope', base(of('analysis.slope'))), change = slope.result.strips[0].epochs.at(-1).metrics.heightChangeMeters * 1000; check('저장된 비탈면이 화면과 같음', change < 0 && shown.slope.startsWith(`−${Math.abs(change).toFixed(1)} mm`), change)
@@ -112,14 +114,38 @@ const mine = [hash(join(example, 'field.csv')), hash(join(example, 'network', 't
       check('고친 예제 파일을 덮어쓰지 않음', mine[0] === hash(join(example, 'field.csv')) && mine[1] === hash(join(example, 'network', 'timeseries.h5')))
       check('새 예제는 별도 사본에서 시작', existsSync(join(data, 'examples', '2')) && hash(join(data, 'examples', '2', 'network', 'timeseries.h5')) === intact)
       await g.nav('모든 지도'); await p.locator('.tile:not(.add)').nth(2).waitFor(); const names = await p.locator('.tile:not(.add) strong').allInnerTexts(); check('이전 예제가 모두 남고 이름으로 구분됨', names.length === 3 && new Set(names).size === 3, names.join(', '))
+      const source = await observeSource(p, original.key)
       await p.locator('.tile:not(.add)', { has: p.locator('strong', { hasText: /^가상 예제$/ }) }).click(); // 저장한 지도는 결과 파일로 다시 그리므로 그대로 보이고, 원본을 읽어야 하는 고른 칸에서 바뀐 사실을 알린다.
-      await g.summary.locator('.trouble').waitFor({ timeout: 20_000 }); const text = await g.flat(g.summary); check('원본이 바뀐 사실을 알림', text.includes('원본 파일이 처음 열었을 때와 다릅니다'), text)
-      await g.nav('기록'); check('이전 예제의 기록이 남음', await p.locator('.records li').count() === 6); await g.nav('지도')
-      // 저장된 조건으로 열리므로, 조건을 바꿔 새로 저장하려 할 때를 본다.
-      await g.radio('기간 변화').click(); await p.locator('.on-map .trouble').waitFor({ timeout: 20_000 }); const saveButton = g.button('지도 저장'); const stopped = await saveButton.getAttribute('aria-disabled') === 'true'; if (!stopped) { await saveButton.click(); await sleep(2500) }
-      check('원본이 바뀌면 저장할 수 없음', await p.locator('[aria-label=저장됨]').count() === 0 && (stopped || (await g.flat(p.locator('.controls'))).includes('원본')), stopped ? await saveButton.getAttribute('data-tip') : (await g.flat(p.locator('.controls'))).slice(-120))
+      try {
+        check('원본이 바뀐 사실을 알림', await source.changed(g.summary.locator('.trouble')))
+        await g.nav('기록')
+        const records = p.locator('.records li')
+        await records.first().waitFor()
+        check('이전 예제의 기록이 남음', await records.count() === 6)
+        await g.nav('지도')
+        await g.still()
+        await source.reset()
+        await g.radio('기간 변화').click()
+        const notice = p.locator('.on-map .trouble')
+        const changed = await source.changed(notice)
+        const saveButton = g.button('지도 저장')
+        await saveButton.waitFor()
+        await p.keyboard.press('Control+s')
+        await p.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)))))
+        const stopped = await saveButton.getAttribute('aria-disabled') === 'true'
+        if (!stopped) {
+          await saveButton.click()
+          await p.locator('.controls .trouble').waitFor({ timeout: 20_000 })
+        }
+        check('원본이 바뀌면 저장할 수 없음', changed && await notice.isVisible() &&
+          await p.locator('[aria-label=저장됨]').count() === 0 && again.errors.length === 0, JSON.stringify({ changed, stopped }))
+      } finally { await source.stop() }
     })
   } finally { await again.close() }
 }
+await step('변경된 원본을 다시 확인', async () => {
+  const preserved = await original.verify()
+  check('변경된 원본의 내보내기 거부와 기존 결과 보존', preserved.jobs === 6 && !preserved.canExport, JSON.stringify(preserved))
+})
 await clean(data)
 finish()

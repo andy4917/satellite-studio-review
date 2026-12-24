@@ -1,11 +1,12 @@
 // 미리보기, 묶음 미리보기, 저장된 결과가 같은 조건에서 같은 값을 주는지 엔진에 직접 확인한다.
 import { randomUUID } from 'node:crypto'
+import { copyFileSync, readdirSync, statSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 import { discard, fresh, root, testInput } from './assemble.mjs'
 import { check, finish, plan } from './checks.mjs'
 import { engine } from './engine.mjs'
 
-const inputs = testInput('품질/timeseries.h5', '품질/flags.h5', '품질/weights.h5', '실측 대조/등간격.h5')
+const inputs = testInput('품질/timeseries.h5', '품질/flags.h5', '품질/weights.h5', '실측 대조/등간격.h5', '실측 대조/상행.h5', '실측 대조/방향중복.h5')
 const box = fresh('satsonar 일치 확인 '), e = engine(join(box, '작업 저장소'))
 const { call, raw } = e
 const files = [
@@ -14,8 +15,43 @@ const files = [
   ['등간격', { path: join(inputs, '실측 대조', '등간격.h5') }, false]
 ]
 const CASES = ['연간 속도', '기간 변화', '관측일 변위', '기준점', '기준일', '기준점과 기준일', '제외일', '최소 관측 수']
-// 자료마다 표시와 판정 2개, 조건 8가지에 2개씩, 묶음 실패 1개. 앞뒤로 한도와 칸 상태가 하나씩.
-plan(['한도', ...files.flatMap(([name]) => [`${name}: isExample`, `${name}: 판정과 값이 어긋나지 않음`, ...CASES.flatMap((title) => [`${name}, ${title}: 묶음과 하나씩이 같음`, `${name}, ${title}: 미리보기와 저장된 지도가 같음`]), `${name}: 범위를 벗어난 창이 섞이면 묶음 전체가 실패`]), '칸 상태 8가지가 모두 나타남'])
+const staleChecks = ['같은 길이와 시각의 시계열 변경 탐지', '이전 조건 실행의 결과 미게시', '새 원본으로 별도 등록한 계산값']
+async function replacedSeries() {
+  const workspace = join(box, '작업 저장소')
+  const path = join(box, '관측값.h5'), when = 1704067200
+  const replace = (name) => {
+    copyFileSync(join(inputs, '실측 대조', name), path)
+    utimesSync(path, when, when)
+    const { size, mtimeMs } = statSync(path)
+    return [size, mtimeMs]
+  }
+  const attach = async name => {
+    const key = { projectId: randomUUID(), datasetId: randomUUID() }
+    await call('project.import', { ...key, name, input: { path } })
+    const draft = { ...key, period: { measure: 'change' }, focus: { row: 2, column: 3 } }
+    const ready = await call('study.plan', draft)
+    return { key, draft, ready }
+  }
+  const stamp = replace('상행.h5')
+  const { key, draft, ready } = await attach('원본')
+  const changed = replace('방향중복.h5')
+  const verify = await raw('dataset.verify', key), review = await raw('study.plan', draft)
+  check(staleChecks[0], ready.canRun && ready.focus.value === -11 &&
+    stamp[0] === changed[0] && stamp[1] === changed[1] && [verify, review].every(r => !r.ok && r.error.code === 'source_changed'))
+  const job = { projectId: key.projectId, jobId: randomUUID() }
+  await call('study.run', { jobId: job.jobId, draft, planId: ready.planId })
+  const end = await call('job.wait', job), results = await raw('job.results', job)
+  const folder = join(workspace, 'projects', job.projectId.replaceAll('-', ''), 'jobs', job.jobId.replaceAll('-', ''))
+  const leftover = readdirSync(folder, { recursive: true })
+  check(staleChecks[1], end.status === 'failed' && end.error?.code === 'source_changed' && end.outputs.length === 0 &&
+    !results.ok && results.error.code === 'result_unavailable' && leftover.length === 1 && leftover[0] === 'job.json',
+    JSON.stringify({ status: end.status, code: end.error?.code, files: leftover }))
+  const { ready: next } = await attach('다른 관측값')
+  check(staleChecks[2], next.canRun && next.focus.value === -5 && next.evidence.sourceSha256 !== ready.evidence.sourceSha256,
+    JSON.stringify([ready.focus.value, next.focus.value]))
+}
+
+plan(['한도', ...files.flatMap(([name]) => [`${name}: isExample`, `${name}: 판정과 값이 어긋나지 않음`, ...CASES.flatMap((title) => [`${name}, ${title}: 묶음과 하나씩이 같음`, `${name}, ${title}: 미리보기와 저장된 지도가 같음`]), `${name}: 범위를 벗어난 창이 섞이면 묶음 전체가 실패`]), '칸 상태 8가지가 모두 나타남', ...staleChecks])
 const same = (a, b) => a.length === b.length && a.every((value, i) => value === null ? b[i] === null : b[i] !== null && Math.abs(value - b[i]) <= 1e-9 * Math.max(1, Math.abs(value)))
 const limits = await call('system.limits')
 check('한도', limits.previewWindows === 8 && limits.previewCells === 65536, JSON.stringify({ windows: limits.previewWindows, cells: limits.previewCells }))
@@ -56,4 +92,5 @@ for (const [name, input, example] of files) {
   check(`${name}: 범위를 벗어난 창이 섞이면 묶음 전체가 실패`, !bad.ok, bad.error?.code)
 }
 check('칸 상태 8가지가 모두 나타남', seen.size === 8, [...seen].join(', '))
+await replacedSeries()
 await e.close(); discard(box); finish()
