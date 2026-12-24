@@ -1,6 +1,6 @@
 # 제품 구조와 검증 방법
 
-[원본 비교 기준](https://github.com/ruchio3480/satellite-studio/tree/4b74bc7b164c6ac3f52a61a6ae21b0fe0b6ce9e3/SatelliteStudioV11) · [사용 절차](WORKFLOWS.md) · [실자료 검증](REAL_DATA.md) · [연결 계약](FRONTEND_INTENT.md)
+[원본 비교 기준](https://github.com/ruchio3480/satellite-studio/tree/4b74bc7b164c6ac3f52a61a6ae21b0fe0b6ce9e3/SatelliteStudioV11) · [사용 절차](WORKFLOWS.md) · [실자료 검증](REAL_DATA.md) · [연결 계약](../contracts/studio-v1.schema.json)
 
 원본 4b74bc7의 자료 판독부터 계산, 저장, 실행과 배포까지 살펴보고 지표 변위 해석과 작업 이력을 검토할 수 있도록 설계를 변경했다.
 
@@ -69,8 +69,8 @@
 ### 개발할 때 필요한 추가 확인
 
 - Windows 패키지를 만들 때는 `.\Build.ps1`을 실행한다. 패키지 안에 들어갈 문서와 예제는 명시적으로 선택한다. 압축 해제한 파일 전부와 API 규격을 대조하고 해제본에서 같은 로컬 점검을 실행한다.
-- 별도 엔진을 연결할 때는 [호출 규격](FRONTEND_INTENT.md)을 따라 오프라인 호스트에서 `engine.probe`로 버전을 확인한다. 실제 처리 완료 여부는 해당 작업의 상태와 결과로 확인한다.
-- 수치 규칙을 수정할 때만 아래 명령으로 [Lean 모델](https://github.com/andy4917/satellite-studio-review/blob/product/satsonar/assurance/Model.lean)과 C# 제품의 판정을 대조한다. 소스 폴더에서 .NET과 Lean 4.26.0의 lake가 필요하다.
+- 별도 엔진을 연결할 때는 [호출 규격](../contracts/studio-v1.schema.json)을 따라 오프라인 호스트에서 `engine.probe`로 버전을 확인한다. 실제 처리 완료 여부는 해당 작업의 상태와 결과로 확인한다.
+- 수치 규칙이나 자료 판독 조건을 바꾸면 아래 명령으로 [Lean 모델](https://github.com/andy4917/satellite-studio-review/blob/product/satsonar/assurance/Model.lean)과 C# 제품의 판정을 대조한다. 소스 폴더에서 .NET과 Lean 4.26.0의 lake가 필요하다.
 
 ~~~powershell
 dotnet restore assurance/Assurance.csproj --locked-mode -m:1
@@ -83,7 +83,9 @@ if ($LASTEXITCODE) { throw '모델 대조 실패' }
 
 관측값 유무, 마스크와 품질, 관측망, 기준점 변경 전 값과 표본 유무를 조합한 120가지 경우도 비교한다. 이 검사는 미리보기에서 유효한 0, 원본 결측, 기준 결측과 품질 제외 등을 구별하는 규칙에 적용한다. 요청 영역의 시작점과 길이, 격자 크기는 32비트 정수 양 끝을 포함한 1,000가지 조합으로 대조한다. 한 축의 검사에서 길이를 빼는 시점과 허용되는 끝 위치가 정수 범위를 벗어나지 않는지도 모델에서 확인한다.
 
-공용 합성 예제는 `examples/network`에 있다. 실제 공개 연구 자료는 저장소에 포함하지 않는다. 단일 소프트웨어 트리를 빌드할 때 V11 응용 폴더를 읽지 않는다. 가져온 과학 보조 파일의 원본 상대 경로와 검토한 SHA-256은 `src/Studio.MintPy/Python/Origins.props`에 있다. [구성 요소 고지](../notices/README.md)를 참고한다.
+한 번의 읽기 요청에서 같은 관측망을 다시 사용할 때는 앞서 확인한 메모리 한도가 현재 한도 이하여야 한다. 한도가 줄면 다시 검사한다. 이 조건을 모델에서 증명하고, 네 가지 한도의 길이 3인 모든 순서와 초기값 102721로 만든 길이 128의 난수열 32개를 C#과 대조한다. 다른 요청으로 넘어가면 파일과 캐시를 다시 연다. 입력 지문은 작업 전후 모두 검사한다.
+
+공용 합성 예제는 `examples/network`에 있다. 실제 공개 연구 자료는 저장소에 포함하지 않는다. 단일 소프트웨어 트리를 빌드할 때 V11 응용 폴더를 읽지 않는다. V11 프로젝트 목록 조회는 지원을 종료했다. 처리 가능한 관측 자료는 `dataset.attach`로 등록한다. NISAR 처리는 `engine.nisar.inspect`와 `engine.dem.inspect`로 입력을 확인한 뒤 `engine.gunw.run`으로 시작한다. 호스트가 실행한 백그라운드 작업자는 이 작업에 복사된 입력 목록만 사용한다. 과학 보조 파일의 출처와 지문은 `src/Studio.MintPy/Python/Origins.props`에 있다. [구성 요소 고지](../notices/README.md)를 참고한다.
 
 ### 화면 대조에 쓰는 개발용 자료
 

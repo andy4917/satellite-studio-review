@@ -74,7 +74,6 @@ internal static class Operations
             var index = s.Jobs.List(p.ProjectId);
             return new(s.Workspace.Open(p.ProjectId), index.Jobs, index.UnreadableJobs);
         });
-        Sync<FileInput, LegacyInventory>("legacy.inspect", (_, p, _) => Datasets.InspectLegacy(p.Path));
         Sync<InspectRaster, RasterInfo>("raster.inspect", (_, p, t) =>
             MintPyReader.Inspect(LocalPaths.Absolute(p.Path), p.Dataset, t, GeoRaster.CoordinateUnit), reads: true);
         static VelocityInput LocalVelocity(VelocityInput p) => p with

@@ -2,7 +2,7 @@
 
 Windows x64에서 위성 레이더로 관측한 지표 변화를 확인하고 현장 계측과 대조하는 로컬 분석 도구입니다. **한 지점의 움직임을 어떤 방향과 기준으로 계산했는지, 몇 건의 관측으로 설명할 수 있는지** 함께 기록합니다.
 
-[처음 사용하기](#처음-사용하기) · [실제 자료 분석](#실제-자료-분석) · [사용 절차를 정한 근거](docs/WORKFLOWS.md) · [API](docs/FRONTEND_INTENT.md) · [구조와 검증](docs/ENGINEERING.md)
+[처음 사용하기](#처음-사용하기) · [실제 자료 분석](#실제-자료-분석) · [사용 절차를 정한 근거](docs/WORKFLOWS.md) · [API](contracts/studio-v1.schema.json) · [구조와 검증](docs/ENGINEERING.md)
 
 **SatSonar**는 Satellite와 Sonar를 합친 이름입니다. 독립된 데스크톱 앱과 로컬 분석 엔진을 함께 제공합니다. 기존 Satellite Studio의 실행 파일이나 설치 경로를 사용하지 않습니다.
 
@@ -121,7 +121,9 @@ MintPy의 2차원 `velocity.h5`가 있다면 `plan`을 거치지 않고 읽습�
 
 ## 소스에서 빌드하기
 
-[소스 저장소](https://github.com/andy4917/satellite-studio-review/tree/product/satsonar)의 `SatSonar.slnx`가 있는 폴더에서 실행합니다. Windows x64, PowerShell 7.2 이상, `global.json`에서 허용한 .NET 10 SDK, Node.js 22.12 이상과 npm이 필요합니다. 첫 복원에는 NuGet과 npm 패키지 접근이 필요합니다.
+[소스 저장소](https://github.com/andy4917/satellite-studio-review/tree/product/satsonar)의 `SatSonar.slnx`가 있는 폴더에서 실행합니다. 엔진 빌드에는 Windows x64, PowerShell 7.2 이상, `global.json`에서 허용한 .NET 10 SDK와 NuGet 패키지가 필요합니다.
+
+데스크톱 패키지는 `desktop/host`와 `desktop/ui`가 모두 있는 작업본에서 빌드합니다. 이때 Node.js 22.12 이상과 npm도 필요합니다.
 
 ~~~powershell
 .\Build.ps1
@@ -137,6 +139,7 @@ if ($LASTEXITCODE) { throw '패키지 복원 실패' }
 dotnet build SatSonar.slnx -c Release --no-restore -m:1
 if ($LASTEXITCODE) { throw '빌드 실패' }
 .\src\Studio.Host\bin\Release\net10.0\SatSonar.Engine.exe check
+if ($LASTEXITCODE) { throw '엔진 점검 실패' }
 ~~~
 
 - 별도 엔진과 수학 모델이 필요한 개발자 확인 절차는 [검증 방법](docs/ENGINEERING.md#검증-방법)에 있습니다.
@@ -144,6 +147,6 @@ if ($LASTEXITCODE) { throw '빌드 실패' }
 
 ## 화면과 다른 도구의 연결
 
-`--schema`는 [JSON Schema 2020-12](contracts/studio-v1.schema.json)를 출력합니다. `--workspace <폴더> --offline`으로 실행하면 로컬 프로세스의 표준 입출력에서 한 줄에 한 요청씩 처리합니다. `--batch`는 순서대로 처리한 뒤 제출한 작업까지 확인합니다. [호출과 오류 처리](docs/FRONTEND_INTENT.md)를 참고하세요. 신뢰하는 로컬 호출자를 전제로 하므로 공개 네트워크로 직접 전달하지 마세요.
+`--schema`는 [JSON Schema 2020-12](contracts/studio-v1.schema.json)를 출력합니다. `--workspace <폴더> --offline`으로 실행하면 로컬 프로세스의 표준 입출력에서 한 줄에 한 요청씩 처리합니다. `--batch`는 순서대로 처리한 뒤 제출한 작업까지 확인합니다. 지원하는 메서드는 `system.describe`로 조회합니다. 실패 응답에는 `error.code`와 `error.retryable`이 있습니다. 신뢰하는 로컬 호출자를 전제로 하므로 공개 네트워크로 직접 전달하지 마세요.
 
 ASF 검색은 별도 선택입니다. 조회 영역과 기간이 ASF에 전달됩니다. 인증이 필요한 원자료를 다운로드하거나 유료 작업을 주문하지 않습니다. HyP3와 NISAR 처리는 선택한 로컬 엔진에서만 실행됩니다. `--engine <python.exe>`를 지정하고 `engine.probe`로 버전을 확인하세요. 작업 제한 시간은 `--engine-timeout-seconds`로 변경할 수 있습니다. Python은 창이 없는 백그라운드 프로세스로만 시작합니다. ZIP에는 Python이나 MintPy 실행 환경이 들어 있지 않습니다.

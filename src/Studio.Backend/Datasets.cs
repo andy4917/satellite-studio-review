@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Studio.MintPy;
 using Studio.Raster;
 using Studio.Science;
@@ -8,8 +7,6 @@ namespace Studio.Backend;
 public sealed record AttachDataset(Guid ProjectId, long ExpectedRevision, Guid DatasetId, DatasetInput Input);
 public sealed record DatasetKey(Guid ProjectId, Guid DatasetId);
 public sealed record ProfileRequest(Guid ProjectId, Guid DatasetId, StudyPoint[] Points);
-public sealed record LegacyProduct(string Path, string Scope, string? RunId);
-public sealed record LegacyInventory(string Name, string Module, string? ApplicationVersion, LegacyProduct[] Products);
 
 public sealed class Datasets(Workspace store)
 {
@@ -181,47 +178,4 @@ public sealed class Datasets(Workspace store)
         if (scan.Grid != snapshot.Grid || !snapshot.Sources.SequenceEqual(scan.Sources))
             throw new SourceChangedException(input.Path);
     }
-
-    /// <summary>List the records only. Never execute a legacy engine or open a referenced external file.</summary>
-    public static LegacyInventory InspectLegacy(string path)
-    {
-        string input = LocalPaths.Absolute(path);
-        if (Directory.Exists(input)) input = Path.Combine(input, "project.json");
-        var document = StudioJson.Read<JsonElement>(input);
-        if (document.ValueKind != JsonValueKind.Object ||
-            !document.TryGetProperty("schema_version", out var version) || version.ValueKind != JsonValueKind.Number ||
-            !version.TryGetInt32(out int schema) || schema != 1 ||
-            !document.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
-            throw new InvalidDataException("Expected a V11 project.json with schema_version 1.");
-        var module = StringValue(document, "module") ?? "insar";
-        if (module is not ("insar" or "nisar" or "moran"))
-            throw new InvalidDataException("Unsupported legacy module.");
-        List<LegacyProduct> entries = [];
-        foreach (var item in results.EnumerateArray())
-        {
-            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("location", out var location))
-                throw new InvalidDataException("Missing legacy result location.");
-            string? relative = StringValue(location, "path");
-            string? scope = StringValue(location, "scope");
-            if (string.IsNullOrWhiteSpace(relative) || scope is not ("project" or "external"))
-                throw new InvalidDataException("Invalid legacy location.");
-            if (scope == "project")
-            {
-                if (Path.IsPathRooted(relative) || relative.Contains(':') ||
-                    relative.Replace('\\', '/').Split('/').Any(part => part is ".." or "."))
-                    throw new InvalidDataException("Invalid project-relative location.");
-                relative = Path.GetFullPath(relative, Path.GetDirectoryName(input)!);
-            }
-            else if (!Path.IsPathFullyQualified(relative))
-                throw new InvalidDataException("Expected an absolute external location.");
-            entries.Add(new(relative, scope, StringValue(item, "run_id")));
-        }
-
-        return new(StringValue(document, "name") ?? throw new InvalidDataException("Missing project name."),
-            module, StringValue(document, "application_version"), entries.ToArray());
-    }
-
-    private static string? StringValue(JsonElement item, string name) =>
-        item.ValueKind == JsonValueKind.Object && item.TryGetProperty(name, out var value) &&
-        value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }

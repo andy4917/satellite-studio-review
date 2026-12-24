@@ -4464,56 +4464,6 @@
       ],
       "additionalProperties": false
     },
-    "LegacyInventory": {
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string"
-        },
-        "module": {
-          "type": "string"
-        },
-        "applicationVersion": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "products": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "path": {
-                "type": "string"
-              },
-              "scope": {
-                "type": "string"
-              },
-              "runId": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "path",
-              "scope",
-              "runId"
-            ],
-            "additionalProperties": false
-          }
-        }
-      },
-      "required": [
-        "name",
-        "module",
-        "applicationVersion",
-        "products"
-      ],
-      "additionalProperties": false
-    },
     "CreateProject": {
       "type": "object",
       "properties": {
@@ -12505,64 +12455,6 @@
         },
         "result": {
           "$ref": "#/$defs/JobRecord"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "version",
-        "id",
-        "method",
-        "params"
-      ],
-      "properties": {
-        "version": {
-          "const": 1
-        },
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 96,
-          "pattern": "^\\S\u002B$"
-        },
-        "method": {
-          "const": "legacy.inspect"
-        },
-        "params": {
-          "$ref": "#/$defs/FileInput"
-        }
-      }
-    },
-    {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "version",
-        "id",
-        "method",
-        "ok",
-        "result"
-      ],
-      "properties": {
-        "version": {
-          "const": 1
-        },
-        "id": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 96,
-          "pattern": "^\\S\u002B$"
-        },
-        "method": {
-          "const": "legacy.inspect"
-        },
-        "ok": {
-          "const": true
-        },
-        "result": {
-          "$ref": "#/$defs/LegacyInventory"
         }
       }
     },
