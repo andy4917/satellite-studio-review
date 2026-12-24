@@ -6,9 +6,17 @@ SatSonar는 Windows x64에서 위성 레이더로 관측한 지표 변화를 확
 
 ## 처음 사용하기
 
-이 브랜치에서 독립 실행할 수 있는 구성은 분석 엔진과 명령줄 도구입니다. 소스에서 시작한다면 [엔진 패키지 빌드](#소스에서-빌드하기)를 먼저 진행하세요. 기존 Satellite Studio의 실행 파일이나 설치 폴더는 필요하지 않습니다.
+Windows x64에서 `SatSonar-win-x64.zip`을 새 로컬 폴더에 모두 풀고 `SatSonar.exe`를 실행하세요. 실행 파일과 `engine`, `contracts`, `examples` 폴더를 함께 둡니다. 화면에는 PC의 WebView2 런타임을 사용합니다. 소스에서 시작한다면 [패키지 빌드](#소스에서-빌드하기)를 먼저 진행하세요.
 
-`SatSonar-engine-win-x64.zip`을 새 로컬 폴더에 모두 풀고 `engine`과 `examples`가 보이는 위치에서 PowerShell을 여세요.
+1. 합성 예제를 열고 0행 3열을 선택합니다. 기간 변화와 연간 속도를 번갈아 보며 **−30 mm**와 **−304.375 mm/년**의 차이를 확인합니다.
+2. 지도를 저장하고 현장 대조에서 예제의 공통 실측일 세 개를 확인합니다. 계측과 위성 관측의 기준 및 양수 방향이 일치해야 합니다.
+3. 기록에서 저장한 결과를 다시 열어 지점과 기간을 확인합니다. 지도 ZIP과 현장 대조 CSV는 따로 저장합니다. 좌표와 측정값이 포함될 수 있으므로 공유 전에 확인하세요.
+
+기본 설정과 작업은 `%LOCALAPPDATA%\SatSonar` 아래에 보관합니다. 별도 폴더에서 시작하려면 `.\SatSonar.exe --data-dir .\별도검토`를 사용하세요. [사용 절차와 결과 해석](docs/WORKFLOWS.md)에서 계산 기준과 한계를 확인할 수 있습니다.
+
+### 명령줄에서 확인하기
+
+전체 ZIP과 엔진 전용 `SatSonar-engine-win-x64.zip`에서 같은 명령을 쓸 수 있습니다. 압축을 푼 뒤 `engine`과 `examples`가 보이는 위치에서 PowerShell을 여세요.
 
 **설치가 정상인지 확인할 때는 이 한 줄만 실행하세요.**
 
@@ -28,7 +36,8 @@ SatSonar는 Windows x64에서 위성 레이더로 관측한 지표 변화를 확
 
 | 확인할 것 | 예제에서 나오는 값 |
 |---|---|
-| 관측 범위 | 총 8칸 중 유효 4칸, 판단할 수 없는 곳 4칸 |
+| 기본 연간 속도 | 총 8칸 중 유효 4칸, 판단할 수 없는 곳 4칸 |
+| 첫날과 마지막 날의 변화량 | 총 8칸 중 유효 5칸, 판단할 수 없는 곳 3칸 |
 | 0행 3열의 시선 방향 변위 | 36일간 −30 mm, 위성에서 멀어지는 방향 |
 | 같은 지점의 선형 추세 | 연간 환산 −304.375 mm/년 |
 | 침하판 대조 | 공통 실측일 3개, RMSE 약 1.291 mm |
@@ -114,17 +123,25 @@ MintPy의 2차원 `velocity.h5`가 있다면 `plan`을 거치지 않고 읽습�
 
 [소스 저장소](https://github.com/andy4917/satellite-studio-review/tree/product/satsonar)의 `SatSonar.slnx`가 있는 폴더에서 실행합니다. 엔진 빌드에는 Windows x64, PowerShell 7.2 이상, `global.json`에서 허용한 .NET 10 SDK와 NuGet 패키지가 필요합니다.
 
-### 엔진 패키지 빌드
+### Windows 앱과 엔진 패키지 빌드
+
+전체 앱을 빌드하려면 Node.js 22.12 이상과 npm도 준비합니다. 아래 첫 명령은 `SatSonar.exe`와 엔진을 함께 담은 `SatSonar-win-x64.zip`을 만듭니다.
+
+~~~powershell
+.\Build.ps1
+~~~
+
+명령줄 도구와 분석 엔진만 필요할 때는 다음 명령을 사용합니다.
 
 ~~~powershell
 .\Build.ps1 -EngineOnly
 ~~~
 
-기본 출력 위치는 `artifacts\satsonar-날짜-시각`입니다. `SatSonar-engine-win-x64.zip`과 SHA-256 파일을 만듭니다. 출력 폴더 안의 `SatSonar`는 이미 압축을 풀고 검증한 사본입니다. 그 안에서 [설치 확인과 예제 실행](#처음-사용하기)을 진행할 수 있습니다.
+엔진 전용 파일은 `SatSonar-engine-win-x64.zip`입니다. 두 방식 모두 기본 출력 위치는 `artifacts\satsonar-날짜-시각`이며 ZIP과 SHA-256 파일을 만듭니다. 출력 폴더 안의 `SatSonar`는 압축을 풀고 검증한 사본입니다. 그 안에서 [설치 확인과 예제 실행](#처음-사용하기)을 진행할 수 있습니다.
 
 빌드할 때 엔진의 JSON Schema를 배포본과 대조하고 압축 해제 전후의 파일 수와 각 파일의 SHA-256을 비교합니다. 해제본에서 `check`까지 성공해야 최종 ZIP을 만듭니다. 일반 분석에는 Python과 Node.js가 필요하지 않습니다.
 
-별도의 데스크톱 소스인 `desktop/host`와 `desktop/ui`까지 갖춘 작업본에서는 Node.js 22.12 이상과 npm을 준비하고 `.\Build.ps1`로 전체 패키지를 빌드합니다. 이때 화면과 엔진의 계약도 검사합니다. 엔진 전용 ZIP에는 데스크톱 앱이 포함되지 않습니다.
+전체 빌드는 화면의 자료형과 계약 지문도 확인합니다. 계약을 수정했다면 `npm.cmd run contract --prefix desktop/ui`로 자료형을 다시 생성하고 호출부의 호환성을 확인하세요.
 
 ### 엔진 빌드와 점검
 
