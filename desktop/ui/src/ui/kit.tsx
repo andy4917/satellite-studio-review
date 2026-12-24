@@ -23,7 +23,7 @@ export function Swap({ id, children }: { id: string; children: ReactNode }) {
   const last = useRef({ id, children }), [now, setNow] = useState(id), [past, setPast] = useState<{ id: string; children: ReactNode } | null>(null), [moved, setMoved] = useState(false)
   if (now !== id) { setNow(id); setPast(last.current); setMoved(true) }
   useLayoutEffect(() => { last.current = { id, children } })
-  useEffect(() => { if (!past) return; const timer = setTimeout(() => setPast(null), 200); return () => clearTimeout(timer) }, [past])
+  useEffect(() => { if (!past) return; const timer = setTimeout(() => setPast(null), 400); return () => clearTimeout(timer) }, [past])
   return <div className={cx('swap', moved && 'moved')}>{past && past.id !== id && <div key={past.id} className="leaving" inert aria-hidden>{past.children}</div>}<div key={id}>{children}</div></div>
 }
 /** 단추의 그림. 뜻이 바뀌면 앞 그림에서 새 그림으로 이어진다. */
@@ -46,7 +46,7 @@ export function Popover({ trigger, icon, label, className, tip, wide, begin, chi
   const [mounted, setMounted] = useState(false)
   useLayoutEffect(() => {
     if (open) { setMounted(true); return }
-    const timer = setTimeout(() => setMounted(false), 160)
+    const timer = setTimeout(() => setMounted(false), 360)
     return () => clearTimeout(timer)
   }, [open])
   useEffect(() => { if (mounted && open) panel.current!.querySelector<HTMLElement>('[aria-pressed=true], button, input, select')?.focus() }, [mounted])
@@ -228,7 +228,7 @@ export function Toasts() {
     const gone = shown.some((item) => !toasts.includes(item))
     if (!gone) { if (shown !== toasts) setShown(toasts); return }
     setShown([...shown, ...toasts.filter((item) => !shown.includes(item))])
-    const timer = setTimeout(() => setShown(toasts), 220)
+    const timer = setTimeout(() => setShown(toasts), 420)
     return () => clearTimeout(timer)
   }, [toasts])
   return <div className="toasts" role="region" aria-label="알림">{shown.map((item) => (
