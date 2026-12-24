@@ -1,32 +1,19 @@
 // scripts/contract.mjs 로 생성한다. 직접 고치지 않는다.
-export const CONTRACT_SHA256 = 'b81b28bf4a9109b0569330400da996f0537f1b7d731cb32858e4be55b8ff4289'
+export const CONTRACT_SHA256 = 'ec6f5e9c0a7efd85a48d719194c30670bb59c94e41a19798dc5abb00ff0c95e9'
 
-export type CompareRequest = {
+export type BoundaryRequest = {
   projectId: string
   jobId: string
   datasetId: string
-  gauges: Array<{
-    id: string
-    row: number
-    column: number
-    readings: Array<{
-      date: string
-      millimetres: number
-    }>
+  strokes: Array<{
+    cells: Array<number>
+    erase?: boolean
+    brushSize?: number
+    connect?: boolean
   }>
-  options: {
-    surveyPositive: "up" | "down"
-    incidenceDegrees?: number | null
-    assumeZeroHorizontal?: boolean
-    start?: string | null
-    end?: string | null
-    minimumPairs?: number
-    alignment?: "observed" | "field" | "monthly" | "yearly" | "satellite"
-    maximumGapDays?: number | null
-    exclude?: Array<string> | null
-    stations?: Array<string> | null
-    detailedCsv?: boolean
-  }
+  parentJobId?: string | null
+  repairDiagonals?: boolean
+  names?: Record<string, string> | null
 }
 
 export type JobRecord = {
@@ -56,6 +43,34 @@ export type JobRecord = {
     retryable: boolean
     exitCode?: number | null
   } | null
+}
+
+export type CompareRequest = {
+  projectId: string
+  jobId: string
+  datasetId: string
+  gauges: Array<{
+    id: string
+    row: number
+    column: number
+    readings: Array<{
+      date: string
+      millimetres: number
+    }>
+  }>
+  options: {
+    surveyPositive: "up" | "down"
+    incidenceDegrees?: number | null
+    assumeZeroHorizontal?: boolean
+    start?: string | null
+    end?: string | null
+    minimumPairs?: number
+    alignment?: "observed" | "field" | "monthly" | "yearly" | "satellite"
+    maximumGapDays?: number | null
+    exclude?: Array<string> | null
+    stations?: Array<string> | null
+    detailedCsv?: boolean
+  }
 }
 
 export type DecomposeRequest = {
@@ -105,6 +120,55 @@ export type MapRequest = {
   } | null
 }
 
+export type MoranRequest = {
+  projectId: string
+  jobId: string
+  datasetId: string
+  calendar: {
+    start: string
+    end: string
+    period?: "annual" | "monthly" | "quarterly" | "weekly" | "observed" | "total"
+    quantity?: "cumulative" | "change" | "rate" | "ols" | "stored"
+    includePartial?: boolean
+    maxGapDays?: number
+    minimumSamples?: number
+  }
+  options: {
+    radiiMeters: Array<number>
+    shape?: "circle" | "square"
+    bandMeters?: number | null
+    threshold?: number
+    permutations?: number
+    seed?: number
+    restricted?: boolean
+    maxBytes?: number
+  }
+  index?: number
+  boundaryJobId?: string | null
+  blocks?: Array<number> | null
+  sectors?: Array<number> | null
+  conditions?: {
+    relativeTo?: {
+      point?: {
+        row: number
+        column: number
+      } | null
+      date?: string | null
+    } | null
+    exclude?: Array<string> | null
+  } | null
+  survey?: {
+    file: {
+      path: string
+      inputPositive?: "up" | "down" | null
+      coordinatesPath?: string | null
+    }
+    sourceSha256: string
+    coordinatesSha256?: string | null
+    treatUnlabelledAsObserved?: boolean
+  } | null
+}
+
 export type PlateRequest = {
   projectId: string
   jobId: string
@@ -124,6 +188,7 @@ export type PlateRequest = {
     maxGapDays?: number
     minimumSamples?: number
   }
+  moranJobId?: string | null
 }
 
 export type WindowRequest = {
@@ -284,6 +349,39 @@ export type MapPreviewList = Array<{
   isExample: boolean
 }>
 
+export type RankRequest = {
+  projectId: string
+  jobId: string
+  datasetId: string
+  calendar: {
+    start: string
+    end: string
+    period?: "annual" | "monthly" | "quarterly" | "weekly" | "observed" | "total"
+    quantity?: "cumulative" | "change" | "rate" | "ols" | "stored"
+    includePartial?: boolean
+    maxGapDays?: number
+    minimumSamples?: number
+  }
+  boundaryJobId?: string | null
+  blocks?: Array<number> | null
+  sectors?: Array<number> | null
+  regionJobId?: string | null
+  direction?: "descending" | "ascending"
+  summary?: "median" | "mean"
+  reverseSign?: boolean
+  conditions?: {
+    relativeTo?: {
+      point?: {
+        row: number
+        column: number
+      } | null
+      date?: string | null
+    } | null
+    exclude?: Array<string> | null
+  } | null
+  maxBytes?: number
+}
+
 export type RegionRequest = {
   projectId: string
   jobId: string
@@ -305,6 +403,18 @@ export type RegionRequest = {
   sectors?: Array<number> | null
   k?: number | null
   kByBlock?: Record<string, number> | null
+  boundaryJobId?: string | null
+  blocks?: Array<number> | null
+  conditions?: {
+    relativeTo?: {
+      point?: {
+        row: number
+        column: number
+      } | null
+      date?: string | null
+    } | null
+    exclude?: Array<string> | null
+  } | null
 }
 
 export type SlopeRequest = {
@@ -336,6 +446,27 @@ export type SlopeRequest = {
     incidenceGridDegrees?: Array<number> | null
   } | null
   eastDatasetId?: string | null
+}
+
+export type SpatialWindow = {
+  projectId: string
+  jobId: string
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+}
+
+export type BoundaryTile = {
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  labels: Array<number>
 }
 
 export type PlanInput = {
@@ -987,6 +1118,34 @@ export type Results = {
   }>
 }
 
+export type NeighbourRequest = {
+  projectId: string
+  jobId: string
+  center: {
+    row: number
+    column: number
+  }
+  radiusMeters: number
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+}
+
+export type NeighbourTile = {
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  centerValue: number
+  values: Array<number | null>
+  status: Array<"outside" | "center" | "used" | "excluded" | "missing">
+}
+
 export type CopyProject = {
   projectId: string
   expectedRevision: number
@@ -1219,6 +1378,31 @@ export type RenameProject = {
   name: string
 }
 
+export type RankWindow = {
+  projectId: string
+  jobId: string
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  index?: number | null
+}
+
+export type RankTile = {
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  index: number | null
+  percentages: Array<number | null>
+  values: Array<number | null> | null
+  counts: Array<number>
+}
+
 export type InspectRaster = {
   path: string
   dataset?: string
@@ -1439,6 +1623,61 @@ export type AnalysisReport = {
   conditionNumber?: number | null
 }
 
+export type BoundaryReport = {
+  schema: number
+  input: {
+    id: string
+    addedUtc: string
+    input: {
+      path: string
+      window?: {
+        row: number
+        column: number
+        height: number
+        width: number
+      } | null
+      maskPath?: string | null
+      coherencePath?: string | null
+      coherenceThreshold?: number | null
+      dataset?: string
+    }
+    grid: {
+      height: number
+      width: number
+      epsg: number
+      xFirst: number
+      yFirst: number
+      xStep: number
+      yStep: number
+    }
+    dates: Array<string>
+    component: string
+    positiveDirection: string
+    sourceUnit: string
+    reference: {
+      date: string | null
+      row: number | null
+      column: number | null
+      orbitDirection: string | null
+    } | null
+    sources: Array<{
+      path: string
+      size: number | null
+      sha256: string | null
+    }>
+  }
+  gridFingerprint: string
+  parentJobId: string | null
+  blocks: Array<{
+    block: number
+    name: string
+    cells: number
+  }>
+  nextId: number
+  painted: number
+  repaired: number
+}
+
 export type FieldReport = {
   schema: number
   dataset: {
@@ -1576,6 +1815,132 @@ export type EngineReport = {
   } | null
 }
 
+export type MoranReport = {
+  schema: number
+  input: {
+    id: string
+    addedUtc: string
+    input: {
+      path: string
+      window?: {
+        row: number
+        column: number
+        height: number
+        width: number
+      } | null
+      maskPath?: string | null
+      coherencePath?: string | null
+      coherenceThreshold?: number | null
+      dataset?: string
+    }
+    grid: {
+      height: number
+      width: number
+      epsg: number
+      xFirst: number
+      yFirst: number
+      xStep: number
+      yStep: number
+    }
+    dates: Array<string>
+    component: string
+    positiveDirection: string
+    sourceUnit: string
+    reference: {
+      date: string | null
+      row: number | null
+      column: number | null
+      orbitDirection: string | null
+    } | null
+    sources: Array<{
+      path: string
+      size: number | null
+      sha256: string | null
+    }>
+  }
+  gridFingerprint: string
+  boundaryJobId: string | null
+  blocks: Array<number> | null
+  conditions: {
+    relativeTo?: {
+      point?: {
+        row: number
+        column: number
+      } | null
+      date?: string | null
+    } | null
+    exclude?: Array<string> | null
+  } | null
+  calendar: {
+    start: string
+    end: string
+    period?: "annual" | "monthly" | "quarterly" | "weekly" | "observed" | "total"
+    quantity?: "cumulative" | "change" | "rate" | "ols" | "stored"
+    includePartial?: boolean
+    maxGapDays?: number
+    minimumSamples?: number
+  }
+  index: number
+  interval: {
+    start: string
+    end: string
+  }
+  options: {
+    radiiMeters: Array<number>
+    shape?: "circle" | "square"
+    bandMeters?: number | null
+    threshold?: number
+    permutations?: number
+    seed?: number
+    restricted?: boolean
+    maxBytes?: number
+  }
+  geometry: {
+    epsg: number
+    metresPerUnit: number
+    cellWidthMeters: number
+    cellHeightMeters: number
+    approximateGrid: boolean
+  }
+  unit: string
+  positiveDirection: string
+  field: {
+    sourceSha256: string
+    coordinatesSha256: string | null
+    positive: string
+    treatUnlabelledAsObserved: boolean
+    stations: Array<{
+      id: string
+      block: number
+      x: number
+      y: number
+      value: number
+    }>
+    excluded: Array<{
+      station: string
+      reason: string
+    }>
+  } | null
+  valuesFile: string | null
+  scopeFile: string | null
+  curve: {
+    eligible: number
+    crossingMeters: number | null
+    steps: Array<{
+      radiusMeters: number
+      innerMeters: number
+      participants: number
+      isolated: number
+      pairs: number
+      index: number | null
+      pValue: number | null
+      exceedances: number | null
+      mean: number | null
+      standardDeviation: number | null
+    }>
+  }
+}
+
 export type PlateReport = {
   schema: number
   input: {
@@ -1682,6 +2047,109 @@ export type PlateReport = {
     coverageMask: string
     stationFile: string
   }>
+  moran?: {
+    jobId: string
+    sha256: string
+    interval: {
+      start: string
+      end: string
+    }
+    survey: boolean
+    boundaryJobId: string | null
+    threshold: number
+    crossingMeters: number
+  } | null
+}
+
+export type RankReport = {
+  schema: number
+  input: {
+    id: string
+    addedUtc: string
+    input: {
+      path: string
+      window?: {
+        row: number
+        column: number
+        height: number
+        width: number
+      } | null
+      maskPath?: string | null
+      coherencePath?: string | null
+      coherenceThreshold?: number | null
+      dataset?: string
+    }
+    grid: {
+      height: number
+      width: number
+      epsg: number
+      xFirst: number
+      yFirst: number
+      xStep: number
+      yStep: number
+    }
+    dates: Array<string>
+    component: string
+    positiveDirection: string
+    sourceUnit: string
+    reference: {
+      date: string | null
+      row: number | null
+      column: number | null
+      orbitDirection: string | null
+    } | null
+    sources: Array<{
+      path: string
+      size: number | null
+      sha256: string | null
+    }>
+  }
+  gridFingerprint: string
+  calendar: {
+    start: string
+    end: string
+    period?: "annual" | "monthly" | "quarterly" | "weekly" | "observed" | "total"
+    quantity?: "cumulative" | "change" | "rate" | "ols" | "stored"
+    includePartial?: boolean
+    maxGapDays?: number
+    minimumSamples?: number
+  }
+  boundaryJobId: string | null
+  blocks: Array<number> | null
+  regionJobId: string | null
+  direction: "descending" | "ascending"
+  summary: "median" | "mean"
+  reverseSign: boolean
+  conditions: {
+    relativeTo?: {
+      point?: {
+        row: number
+        column: number
+      } | null
+      date?: string | null
+    } | null
+    exclude?: Array<string> | null
+  } | null
+  unit: string
+  positiveDirection: string
+  intervals: Array<{
+    period: {
+      start: string
+      end: string
+    }
+    validCells: number
+    valuesFile: string
+    ranksFile: string
+  }>
+  differences: Array<{
+    block: number
+    withinCount: number
+    withinMean: number | null
+    acrossCount: number
+    acrossMean: number | null
+  }>
+  summaryFile: string
+  countsFile: string
 }
 
 export type RegionReport = {
@@ -1775,6 +2243,29 @@ export type RegionReport = {
       groupSizes: Array<number>
       groupSse: Array<number>
     }>
+  } | null
+  boundaryJobId?: string | null
+  blocks?: Array<number> | null
+  ranges?: Array<{
+    block: number
+    kMin: number
+    kMax: number
+    sse: Array<number>
+  }> | null
+  means?: Array<{
+    label: number
+    network: Array<number>
+    cuts: Array<number>
+  }> | null
+  conditions?: {
+    relativeTo?: {
+      point?: {
+        row: number
+        column: number
+      } | null
+      date?: string | null
+    } | null
+    exclude?: Array<string> | null
   } | null
 }
 
@@ -2431,14 +2922,18 @@ export type Failure = {
 }
 
 export interface Methods {
+  'analysis.boundaries': { params: BoundaryRequest; result: JobRecord }
   'analysis.compare': { params: CompareRequest; result: JobRecord }
   'analysis.decompose': { params: DecomposeRequest; result: JobRecord }
   'analysis.map': { params: MapRequest; result: JobRecord }
+  'analysis.moran': { params: MoranRequest; result: JobRecord }
   'analysis.plates': { params: PlateRequest; result: JobRecord }
   'analysis.preview': { params: WindowRequest; result: MapPreview }
   'analysis.previewBatch': { params: PreviewBatchRequest; result: MapPreviewList }
+  'analysis.ranks': { params: RankRequest; result: JobRecord }
   'analysis.regions': { params: RegionRequest; result: JobRecord }
   'analysis.slope': { params: SlopeRequest; result: JobRecord }
+  'boundary.window': { params: SpatialWindow; result: BoundaryTile }
   'catalog.plan': { params: PlanInput; result: PairPlan }
   'catalog.search': { params: CatalogQuery; result: CatalogResult }
   'catalog.stack': { params: StackInput; result: CatalogResult }
@@ -2466,6 +2961,7 @@ export interface Methods {
   'job.results': { params: JobKey; result: Results }
   'job.status': { params: JobKey; result: JobRecord }
   'job.wait': { params: JobKey; result: JobRecord }
+  'moran.neighbours': { params: NeighbourRequest; result: NeighbourTile }
   'project.copy': { params: CopyProject; result: Project }
   'project.create': { params: CreateProject; result: Project }
   'project.delete': { params: ProjectChange; result: ProjectSummary }
@@ -2477,14 +2973,18 @@ export interface Methods {
   'project.removed': { params: Empty; result: RemovedItems }
   'project.rename': { params: RenameProject; result: Project }
   'project.restore': { params: ProjectChange; result: Project }
+  'ranks.window': { params: RankWindow; result: RankTile }
   'raster.inspect': { params: InspectRaster; result: RasterInfo }
   'raster.velocity': { params: VelocityInput; result: VelocityReport }
   'raster.velocityWindows': { params: VelocityWindowsRequest; result: VelocityTileList }
   'request.cancel': { params: CancelRequest; result: Cancellation }
   'result.analysis': { params: JobKey; result: AnalysisReport }
+  'result.boundaries': { params: JobKey; result: BoundaryReport }
   'result.comparison': { params: JobKey; result: FieldReport }
   'result.engine': { params: JobKey; result: EngineReport }
+  'result.moran': { params: JobKey; result: MoranReport }
   'result.plates': { params: JobKey; result: PlateReport }
+  'result.ranks': { params: JobKey; result: RankReport }
   'result.regions': { params: JobKey; result: RegionReport }
   'result.slope': { params: JobKey; result: SlopeReport }
   'study.basis': { params: JobKey; result: ComparisonBasis }
@@ -2503,14 +3003,18 @@ export interface Methods {
 }
 
 export const METHODS = [
+  "analysis.boundaries",
   "analysis.compare",
   "analysis.decompose",
   "analysis.map",
+  "analysis.moran",
   "analysis.plates",
   "analysis.preview",
   "analysis.previewBatch",
+  "analysis.ranks",
   "analysis.regions",
   "analysis.slope",
+  "boundary.window",
   "catalog.plan",
   "catalog.search",
   "catalog.stack",
@@ -2538,6 +3042,7 @@ export const METHODS = [
   "job.results",
   "job.status",
   "job.wait",
+  "moran.neighbours",
   "project.copy",
   "project.create",
   "project.delete",
@@ -2549,14 +3054,18 @@ export const METHODS = [
   "project.removed",
   "project.rename",
   "project.restore",
+  "ranks.window",
   "raster.inspect",
   "raster.velocity",
   "raster.velocityWindows",
   "request.cancel",
   "result.analysis",
+  "result.boundaries",
   "result.comparison",
   "result.engine",
+  "result.moran",
   "result.plates",
+  "result.ranks",
   "result.regions",
   "result.slope",
   "study.basis",
