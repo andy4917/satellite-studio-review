@@ -78,6 +78,14 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
             request.Gauges.Select(g => g.Id).Distinct(StringComparer.Ordinal).Count() != request.Gauges.Length)
             throw new ArgumentException("Supply stations with unique IDs and dated readings.");
         var dataset = store.Find(request.ProjectId, request.DatasetId);
+        if (request.Options.Stations is { } selected)
+        {
+            var stations = selected.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var subset = request.Gauges.Where(g => stations.Contains(g.Id)).ToArray();
+            if (stations.Count != subset.Length)
+                throw new DomainException("unknown_station", "One of the selected stations is not in this request.");
+            request = request with { Gauges = subset };
+        }
         request = request with
         {
             Gauges = request.Gauges.Select(g => g with { Readings = [.. g.Readings] }).ToArray()

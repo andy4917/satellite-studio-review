@@ -57,12 +57,16 @@ public sealed partial class Studies
         var mapping = inspected.Coordinates.ToDictionary(c => c.Id, StringComparer.OrdinalIgnoreCase);
         List<StationIssue> excluded = [];
         List<Gauge> gauges = [];
-        var ignoredDates = plan?.Period.Exclude?.ToHashSet();
+        var selected = command.Options.Stations?.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (selected is not null && selected.Except(source.Stations.Select(s => s.Id), StringComparer.OrdinalIgnoreCase).Any())
+            throw new DomainException("unknown_station", "One of the selected stations is not in this file.");
+        var omitted = new Dictionary<string, List<ExcludedDate>>();
         int interpolated = 0, unlabelled = 0;
         context.Progress(new("locate", "Matching survey stations to the original cells.", 25));
         foreach (var station in source.Stations)
         {
             context.Token.ThrowIfCancellationRequested();
+            if (selected is not null && !selected.Contains(station.Id)) continue;
             var cell = Locate(dataset, station, mapping.GetValueOrDefault(station.Id));
             if (cell is null)
             {
@@ -70,14 +74,24 @@ public sealed partial class Studies
                 continue;
             }
             List<GaugeReading> readings = [];
+            var excludedDates = omitted[station.Id] = [];
             foreach (var o in station.Observations)
             {
-                if (o.IsActual == false) { interpolated++; continue; }
-                if (o.IsActual is null && !command.TreatUnlabelledAsObserved) { unlabelled++; continue; }
-                if (ignoredDates?.Contains(o.Date) == true) continue;
+                if (o.IsActual == false)
+                {
+                    interpolated++;
+                    excludedDates.Add(new(o.Date, "field_already_interpolated"));
+                    continue;
+                }
+                if (o.IsActual is null && !command.TreatUnlabelledAsObserved)
+                {
+                    unlabelled++;
+                    excludedDates.Add(new(o.Date, "field_unlabelled"));
+                    continue;
+                }
                 readings.Add(new(o.Date, o.ValueMm));
             }
-            if (readings.Count < command.Options.MinimumPairs)
+            if (readings.Count < (command.Options.Alignment == DateAlignment.Observed ? command.Options.MinimumPairs : 2))
             {
                 excluded.Add(new(station.Id, "insufficient_observed_readings"));
                 continue;
@@ -87,7 +101,10 @@ public sealed partial class Studies
         var matches = MatchCells(dataset, gauges, command.Options, plan?.RelativeTo, true, context);
         for (int i = 0; i < matches.Length; i++)
             if (matches[i] is null) excluded.Add(new(gauges[i].Id, "insufficient_common_observations"));
-        var results = matches.OfType<Comparison>().ToArray();
+        var results = matches.OfType<Comparison>().Select(s => s with
+        {
+            Skipped = (s.Skipped ?? []).Concat(omitted[s.Id]).OrderBy(r => r.Date).ToArray()
+        }).ToArray();
         if (results.Length == 0)
             throw new InvalidDataException(
                 $"공통 실측일이 충분한 측점이 없습니다. 좌표와 관측일, 실측 표시를 확인하세요. 보간 {interpolated}건, 실측 미확인 {unlabelled}건을 제외했습니다.");
@@ -157,7 +174,9 @@ public sealed partial class Studies
             Verify(source.Path, source.Sha256);
             if (source.CoordinatesPath is { } path) Verify(path, source.CoordinatesSha256);
         }
-        return Task.FromResult<IReadOnlyList<string>>([report, csv]);
+        List<string> outputs = [report, csv];
+        if (result.Options.DetailedCsv) outputs.AddRange(WriteComparisonTables(context, result));
+        return Task.FromResult<IReadOnlyList<string>>(outputs);
 
         static void Verify(string path, string? expected)
         {

@@ -13,6 +13,7 @@ public sealed partial class Studies
         if (gauges.Count == 0) return results;
         var token = context.Token;
         token.ThrowIfCancellationRequested();
+        long reportEntries = 0;
         // Read each distinct pixel once. Multiple gauges can share a pixel, and
         // the output must retain the survey order even if those rows interleave.
         var groups = Enumerable.Range(0, gauges.Count)
@@ -28,9 +29,13 @@ public sealed partial class Studies
                 var gauge = gauges[index];
                 var local = gauge with { Row = 0, Column = 0 };
                 var match = allowMissing
-                    ? FieldComparison.CompareIfSupported(observation, local, options)
-                    : FieldComparison.Compare(observation, local, options);
-                if (match is not null) results[index] = match with { Row = gauge.Row, Column = gauge.Column };
+                    ? FieldComparison.CompareIfSupported(observation, local, options, token)
+                    : FieldComparison.Compare(observation, local, options, token);
+                if (match is null) continue;
+                reportEntries += match.Pairs.Length + (match.Skipped?.Length ?? 0);
+                if (reportEntries > 100_000)
+                    throw new DomainException("comparison_capacity", "Select fewer dates or stations per comparison.");
+                results[index] = match with { Row = gauge.Row, Column = gauge.Column };
             }
         }, token);
         return results;

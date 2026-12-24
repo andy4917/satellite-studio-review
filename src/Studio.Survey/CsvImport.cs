@@ -46,19 +46,19 @@ internal sealed class CsvImport
             if (!csv["input_positive"].Empty) survey.DeclareSign(csv["input_positive"]);
             station.SetMetadata(csv["name"], csv["site"], csv["lon"], csv["lat"], csv["installed"], csv["plate_note"]);
             station.SetCell(csv["row"], csv["col"]);
-            var flag = csv["is_actual"];
-            bool? actual = flag.Text.ToLowerInvariant() switch
-            {
-                "1" or "true" or "yes" => true,
-                "0" or "false" or "no" => false,
-                "" => null,
-                _ => throw flag.Error("invalid_flag", "is_actual에는 1(관측), 0(보간) 또는 공란을 입력하세요.")
-            };
             survey.Observe(station, csv["date"], csv["ground_mm"],
-                           csv._headers.ContainsKey("note") ? csv["note"] : csv["비고"], actual);
+                           csv._headers.ContainsKey("note") ? csv["note"] : csv["비고"], Observed(csv["is_actual"]));
         }
         return survey.Finish("csv");
     });
+
+    internal static bool? Observed(Cell flag) => flag.Text.ToLowerInvariant() switch
+    {
+        "1" or "true" or "yes" => true,
+        "0" or "false" or "no" => false,
+        "" => null,
+        _ => throw flag.Error("invalid_flag", "실측 여부에는 1(관측), 0(보간) 또는 공란을 입력하세요.")
+    };
 
     public static IReadOnlyList<SurveyCoordinate> ReadCoordinates(Stream input, int maxRows, CancellationToken token) =>
         Parse(input, token, csv =>

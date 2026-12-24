@@ -133,6 +133,8 @@ internal static class Operations
         Async<CompareRequest, JobRecord>("analysis.compare", (s, p, _) => s.Studies.StartAsync(p));
         Async<DecomposeRequest, JobRecord>("analysis.decompose", (s, p, _) => s.Studies.StartAsync(p));
         Sync<SurveyFile, SurveyInspection>("survey.inspect", (_, p, t) => Studies.InspectSurvey(p, t), reads: true);
+        Async<SurveyTemplate, JobRecord>("survey.template", (s, p, _) => s.Studies.StartAsync(p));
+        Async<SurveySave, JobRecord>("survey.save", (s, p, _) => s.Studies.StartAsync(p));
         Async<SurveyComparison, JobRecord>("survey.compare", (s, p, _) => s.Studies.StartAsync(p));
 
         Async<CatalogQuery, CatalogResult>("catalog.search", (s, p, t) => s.Catalog().SearchAsync(p, t));
