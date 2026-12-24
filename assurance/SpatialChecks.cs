@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using Studio.Backend;
 using Studio.Raster;
 using Studio.Regions;
 
@@ -33,7 +34,11 @@ internal static class SpatialChecks
             "Spatial.tiedRank Spatial.RelativeRank [Spatial.rankTwice] #[Classical.choice, propext, Quot.sound]",
             "Spatial.neighbours Spatial.Neighbour [Spatial.band, Spatial.squared] #[propext]",
             "Spatial.earliest Spatial.Crossing [Spatial.first, Spatial.hit] #[Quot.sound, propext]",
-            "Spatial.absent Spatial.NoneBelow [Spatial.first, Spatial.hit] #[propext, Quot.sound]"
+            "Spatial.absent Spatial.NoneBelow [Spatial.first, Spatial.hit] #[propext, Quot.sound]",
+            "Spatial.sampled Spatial.SampleBudget [Spatial.search, Spatial.cells] #[propext, Quot.sound]",
+            "Spatial.noHole Spatial.SurfaceSupport [Spatial.face] #[propext]",
+            "Spatial.rateSafe Spatial.DisplaySafety [Spatial.resolve] #[propext]",
+            "Spatial.scales Spatial.IndependentScale [Spatial.adjust] #[Quot.sound, propext]"
         ];
         if (!audit.Replace("\r", "").TrimEnd().Split('\n').SequenceEqual(required))
             throw new InvalidDataException("Unexpected spatial kernel audit. " + audit);
@@ -157,7 +162,61 @@ internal static class SpatialChecks
                                 row[4] == outer && DistanceMoran.Included(x, -y, shape, inner, outer) == (row[5] == 1),
                                 "band");
                         }
-        if (count != 10827 || rows.ReadLine() is not null)
+        void Sample(int height, int width, int budget)
+        {
+            int[] row = Next(4);
+            int stride = TerrainSurface.Stride(height, width, budget);
+            Check(row[0] == height && row[1] == width && row[2] == budget && row[3] == stride, "sample budget");
+        }
+        for (int h = 1; h <= 8; h++)
+            for (int w = 1; w <= 8; w++)
+                for (int budget = 1; budget <= 16; budget++) Sample(h, w, budget);
+        int[] limits = [1, 511, 65536, int.MaxValue];
+        foreach (int h in limits)
+            foreach (int w in limits)
+                foreach (int budget in new[] { 1, 4096, 1000000 }) Sample(h, w, budget);
+        for (int mask = 0; mask < 16; mask++)
+        {
+            int[] row = Next(2);
+            bool exists = TerrainSurface.Supported((mask & 1) - 1, (mask & 2) - 1, (mask & 4) - 1, (mask & 8) != 0);
+            Check(row[0] == mask && row[1] == (exists ? 1 : 0), "triangle support");
+        }
+
+        var east = new Dataset(Guid.Empty, default, new DatasetInput(""), grid, dates, "east", "east", "m", null, []);
+        for (int kind = 0; kind < 5; kind++)
+            for (int rate = 0; rate <= (kind == 0 ? 0 : 1); rate++)
+            {
+                string component = kind switch { 1 => "los", 2 => "east", _ => "up" };
+                TerrainOverlay? overlay = kind == 0 ? null : new TerrainOverlay(component, component,
+                    rate == 1 ? "mm/year" : "mm", null, null, null, null, null, kind == 4 ? east : null, []);
+                for (int m = 0; m < 4; m++)
+                {
+                    int[] row = Next(4);
+                    var settings = new TerrainDisplay(Movement: (TerrainMovement)m);
+                    int result;
+                    try { result = (int)Studies.ResolveDisplay(settings, overlay).Movement; }
+                    catch (DomainException ex) when (ex.Code == "terrain_movement_invalid") { result = 4; }
+                    Check(row[0] == kind && row[1] == rate && row[2] == m && row[3] == result, "movement units");
+                }
+            }
+        int[] values = [-2, 0, 4], scales = [0, 1, 3];
+        for (int m = 1; m <= 3; m++)
+            foreach (int z in new[] { -3, 0, 7 })
+                foreach (int dx in values)
+                    foreach (int dz in values)
+                        foreach (int h in scales)
+                            foreach (int d in scales)
+                            {
+                                int[] row = Next(8);
+                                var display = new TerrainDisplay(h, d, (TerrainMovement)m);
+                                var result = TerrainSurface.Adjust(display, "up", z, dz * 1000, dx * 1000);
+                                Check(row[0] == m && row[1] == z && row[2] == dx && row[3] == dz &&
+                                    row[4] == h && row[5] == d && row[6] == result.East && row[7] == result.Height,
+                                    "terrain and movement scales");
+                                if (dz == 0 && display.Movement == TerrainMovement.Components)
+                                    Check(TerrainSurface.Adjust(display, "east", z, dx * 1000, 0) == result, "east offset");
+                            }
+        if (count != 12680 || rows.ReadLine() is not null)
             throw new InvalidDataException("Unexpected spatial model coverage.");
         Console.WriteLine($"PASS · spatial model · {required.Length} kernel checks · {count} cases");
     }

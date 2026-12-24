@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <InternalsVisibleTo Include="Assurance" />
     <ProjectReference Include="../Studio.Science/Studio.Science.csproj" />
     <ProjectReference Include="../Studio.MintPy/Studio.MintPy.csproj" />
     <ProjectReference Include="../Studio.Catalog/Studio.Catalog.csproj" />

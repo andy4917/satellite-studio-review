@@ -93,6 +93,105 @@ theorem absent : NoneBelow := by
   | cons x ys ih =>
     cases h : hit t x <;> simp [first,h,ih]
 
+def cells (h w k : Nat) := (1 + (h-1) / k) * (1 + (w-1) / k)
+
+def search (h w budget lo hi : Nat) : Nat :=
+  if lo < hi then
+    let mid := lo + (hi-lo) / 2
+    if cells h w mid ≤ budget then search h w budget lo mid
+    else search h w budget (mid+1) hi
+  else lo
+termination_by hi-lo
+decreasing_by all_goals omega
+
+private theorem shrinking {h w a b : Nat} (positive : 0 < a) (ordered : a ≤ b) :
+    cells h w b ≤ cells h w a := by
+  exact Nat.mul_le_mul (Nat.add_le_add_left (Nat.div_le_div_left ordered positive) 1)
+    (Nat.add_le_add_left (Nat.div_le_div_left ordered positive) 1)
+
+private theorem least (h w budget lo hi : Nat) : 0 < lo → lo ≤ hi → cells h w hi ≤ budget →
+    let k := search h w budget lo hi
+    lo ≤ k ∧ k ≤ hi ∧ cells h w k ≤ budget ∧ ∀ i, lo ≤ i → i < k → budget < cells h w i := by
+  induction lo, hi using search.induct h w budget with
+  | case1 lo hi lt mid fits ih =>
+    intro pos bound _
+    have step : search h w budget lo hi = search h w budget lo mid := by
+      rw [search.eq_1 h w budget lo hi, if_pos lt]
+      exact if_pos fits
+    simp only [step]
+    obtain ⟨a,b,c,d⟩ := ih pos (by dsimp [mid]; omega) fits
+    exact ⟨a, Nat.le_trans b (by dsimp [mid]; omega), c, d⟩
+  | case2 lo hi lt mid no ih =>
+    intro pos bound fits
+    have step : search h w budget lo hi = search h w budget (mid+1) hi := by
+      rw [search.eq_1 h w budget lo hi, if_pos lt]
+      exact if_neg no
+    simp only [step]
+    obtain ⟨a,b,c,d⟩ := ih (by omega) (by dsimp [mid]; omega) fits
+    refine ⟨Nat.le_trans (by dsimp [mid]; omega) a,b,c,?_⟩
+    intro i first second
+    by_cases lower : i ≤ mid
+    · exact Nat.lt_of_lt_of_le (Nat.lt_of_not_le no) (shrinking (by omega) lower)
+    · exact d i (by omega) second
+  | case3 lo hi stop =>
+    intro pos bound useful
+    have eq : lo = hi := by omega
+    subst hi
+    simp [search.eq_1 h w budget lo lo, useful]
+    intros; omega
+
+def SampleBudget := ∀ h w b : Nat, 0 < h → 0 < w → 0 < b →
+    let k := search h w b 1 (max h w)
+    1 ≤ k ∧ k ≤ max h w ∧ cells h w k ≤ b ∧ ∀ i, 1 ≤ i → i < k → b < cells h w i
+
+theorem sampled : SampleBudget := by
+  intro h w b hp wp bp
+  have a : h - 1 < max h w := by omega
+  have c : w - 1 < max h w := by omega
+  apply least h w b 1 (max h w) (by decide) (by omega)
+  simp [cells,Nat.div_eq_of_lt a,Nat.div_eq_of_lt c]
+  omega
+
+def face (a b c gap : Bool) := !gap && a && b && c
+def SurfaceSupport := ∀ a b c g : Bool, face a b c g = true ↔
+    g = false ∧ a = true ∧ b = true ∧ c = true
+theorem noHole : SurfaceSupport := by
+  intro a b c g
+  simp [face, and_assoc]
+
+inductive Mode | auto | colour | components | lift deriving DecidableEq
+
+def resolve (available rate vector pair : Bool) (request : Mode) : Option Mode :=
+  let mode := if request = .auto then
+    if vector && !rate then Mode.components else Mode.colour
+    else request
+  if mode ≠ .colour ∧ (!available || rate) then none
+  else if mode = .components ∧ !vector then none
+  else if mode = .lift ∧ pair then none
+  else some mode
+
+def DisplaySafety := (∀ a v p m, resolve a true v p m = none ∨ resolve a true v p m = some .colour) ∧
+  (∀ p m, resolve true false false p m ≠ some .components) ∧
+  (∀ vector pair, resolve true false vector pair .auto ≠ none) ∧
+  resolve true false true true .auto = some .components
+theorem rateSafe : DisplaySafety := by
+  refine ⟨?_,?_,?_,rfl⟩
+  · intro a v p m; cases m <;> simp [resolve]
+  · intro p m; cases m <;> simp [resolve]
+  · intro v p; cases v <;> simp [resolve]
+
+def adjust (mode : Mode) (x z dx dz heightScale motionScale : Int) :=
+  (x + if mode = .components then dx * motionScale else 0,
+   z * heightScale + if mode = .components ∨ mode = .lift then dz * motionScale else 0)
+
+def IndependentScale :=
+  (∀ x z dx dz h, adjust .components x z dx dz h 0 = (x,z*h)) ∧
+  (∀ x z dx dz h m, adjust .colour x z dx dz h m = (x,z*h)) ∧
+  (∀ x z dx dz h m, adjust .lift x z dx dz h m = (x,z*h + dz*m)) ∧
+  (∀ x z dx dz h m, adjust .components x z dx dz h m = (x + dx*m,z*h + dz*m))
+
+theorem scales : IndependentScale := by simp [IndependentScale,adjust]
+
 end Spatial
 
 open Lean Spatial in
@@ -104,7 +203,11 @@ elab "assertSpatial" : term => do
     (``tiedRank, ``RelativeRank, [``rankTwice]),
     (``neighbours, ``Neighbour, [``band, ``squared]),
     (``earliest, ``Crossing, [``first, ``hit]),
-    (``absent, ``NoneBelow, [``first, ``hit])]
+    (``absent, ``NoneBelow, [``first, ``hit]),
+    (``sampled, ``SampleBudget, [``Spatial.search, ``cells]),
+    (``noHole, ``SurfaceSupport, [``face]),
+    (``rateSafe, ``DisplaySafety, [``resolve]),
+    (``scales, ``IndependentScale, [``adjust])]
   let mut findings := #[]
   for (proof, law, core) in required do
     let some (.thmInfo info) := env.checked.get.find? proof | throwError "missing {proof}"
@@ -153,6 +256,31 @@ private def ordinal (xs : List Nat) (ascending : Bool) (v : Nat) : Nat :=
   let ahead := xs.countP (fun z => if ascending then z < v else v < z)
   rankTwice ahead (xs.count v)
 
+private def modeId : Mode → Nat
+  | .auto => 0 | .colour => 1 | .components => 2 | .lift => 3
+
+private def terrainChecks : IO Unit := do
+  for h in [1:9] do for w in [1:9] do for b in [1:17] do
+    out [h,w,b,Spatial.search h w b 1 (max h w)]
+  let limits := [1,511,65536,2147483647]
+  for h in limits do for w in limits do for b in [1,4096,1000000] do
+    out [h,w,b,Spatial.search h w b 1 (max h w)]
+  for code in [:16] do
+    let ok := face (code.testBit 0) (code.testBit 1) (code.testBit 2) (code.testBit 3)
+    out [code,if ok then 1 else 0]
+  for kind in [:5] do for rate in [false,true] do
+    if kind != 0 || !rate then
+      for m in [Mode.auto,.colour,.components,.lift] do
+        let result := resolve (kind != 0) rate (kind >= 2) (kind == 4) m
+        out [kind, if rate then 1 else 0, modeId m, (result.map modeId).getD 4]
+  let values : List Int := [-2,0,4]
+  let scales : List Int := [0,1,3]
+  for m in [Mode.colour,.components,.lift] do
+    for z in [-3,0,7] do for dx in values do for dz in values do
+      for h in scales do for d in scales do
+        let (x,y) := adjust m 0 z dx dz h d
+        IO.println s!"{modeId m} {z} {dx} {dz} {h} {d} {x} {y}"
+
 def main : IO Unit := do
   IO.eprintln assertSpatial
   for mask in [:512] do for valid in [false,true] do for repair in [false,true] do
@@ -174,3 +302,4 @@ def main : IO Unit := do
   for square in [false,true] do for x in [:6] do for y in [:6] do
     for inner in [:5] do for outer in [1:7] do
       out [if square then 1 else 0, x, y, inner, outer, if band square x y inner outer then 1 else 0]
+  terrainChecks
