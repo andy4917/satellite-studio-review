@@ -39,6 +39,7 @@ internal static class V11Paths
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) || path.StartsWith("//") ||
             path.StartsWith(@"\\") || path.Any(char.IsControl)) throw Blocked();
         string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        if (full.StartsWith(@"\\") || full.StartsWith("//")) throw Blocked();
         string root = Path.GetPathRoot(full)!;
         if (new DriveInfo(root).DriveType == DriveType.Network) throw Blocked();
         string current = root;
