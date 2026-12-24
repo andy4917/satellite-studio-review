@@ -19,6 +19,7 @@ try
     Console.WriteLine($"PASS · 3 V11 kernel checks · {import} decisions agreed with the product.");
     await WorkflowChecks.RunAsync();
     await RegionEvidenceChecks.Run();
+    await WireChecks.Run();
     LeanRunner.Cancellation.ThrowIfCancellationRequested();
     return 0;
 }

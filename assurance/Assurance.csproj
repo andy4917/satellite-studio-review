@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../src/Studio.Backend/Studio.Backend.csproj" />
+    <Compile Include="../desktop/host/EngineReplies.cs" Link="EngineReplies.cs" />
   </ItemGroup>
 </Project>
