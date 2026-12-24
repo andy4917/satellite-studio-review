@@ -14,7 +14,7 @@ public sealed record StudyComparison(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool DetailedCsv = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool TreatUnlabelledAsObserved = false);
 
-/// <summary>A field comparison is always relative to each gauge's first matched observation.
+/// <summary>A field comparison is relative to each gauge's first matched date.
 /// A period change can use intermediate field dates. A velocity exclusion stays excluded.</summary>
 public sealed record ComparisonBasis(int Schema, Guid SourceJobId, string PlanId, StudyReference? RelativeTo,
     bool SameSpatialReference, DateOnly[] ExcludedDates, DateOnly Start, DateOnly End, string CommonOrigin);

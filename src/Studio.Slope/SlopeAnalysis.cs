@@ -13,12 +13,17 @@ public static class SlopeAnalysis
 
     /// <summary>Two cells relative to the returned grid, ordered upper to lower.</summary>
     public static SlopeResult Pair(RasterSeries source, RasterCell a, RasterCell b, SlopeOptions? options = null,
-        RasterSeries? east = null, CancellationToken token = default)
+        RasterSeries? east = null, CancellationToken token = default,
+        (RasterGrid Grid, RasterWindow Window)? original = null)
     {
         token.ThrowIfCancellationRequested();
         options ??= new();
         var motion = new MotionSource(source, east, options);
-        var grid = source.Grid;
+        var grid = original?.Grid ?? source.Grid;
+        if (original is { } geometry && (source.Grid.Height != 1 || source.Grid.Width != 2 ||
+            geometry.Window.Height != grid.Height || geometry.Window.Width != grid.Width ||
+            !geometry.Window.Fits(int.MaxValue, int.MaxValue)))
+            throw new ArgumentException("A sparse pair requires two samples in endpoint order.", nameof(original));
         bool Inside(RasterCell p) => p.Row >= 0 && p.Row < grid.Height && p.Column >= 0 && p.Column < grid.Width;
         if (!Inside(a) || !Inside(b) || a == b)
             throw new ArgumentException("Choose two distinct cells inside the returned grid.");
@@ -26,7 +31,7 @@ public static class SlopeAnalysis
             options.DistanceMeters is double d && (!double.IsFinite(d) || d <= 0) ||
             options.HeightMeters is double h && (!double.IsFinite(h) || h < 0))
             throw new ArgumentException("Supply both a positive distance and nonnegative height in metres.", nameof(options));
-        return Analyze(source, east, options, motion, [a, b], 2, null, token);
+        return Analyze(source, east, options, motion, [a, b], 2, null, token, original);
     }
 
     /// <summary>One strip per transverse cell. Bounds are a half-open window relative to source.Grid.</summary>
@@ -64,17 +69,20 @@ public static class SlopeAnalysis
     }
 
     private static SlopeResult Analyze(RasterSeries source, RasterSeries? east, SlopeOptions options,
-        MotionSource motion, RasterCell[] cells, int along, SlopeDirection? direction, CancellationToken token)
+        MotionSource motion, RasterCell[] cells, int along, SlopeDirection? direction, CancellationToken token,
+        (RasterGrid Grid, RasterWindow Window)? original = null)
     {
         if (!double.IsFinite(options.VerticalOverHorizontal) || options.VerticalOverHorizontal < 0)
             throw new ArgumentOutOfRangeException(nameof(options), "Specify a finite nonnegative vertical-to-horizontal ratio.");
-        var reference = cells.Select(motion.At).ToArray();
+        var grid = original?.Grid ?? source.Grid;
+        var window = original?.Window ?? source.Window;
+        var reference = cells.Select((cell, i) => motion.At(original is null ? cell : new RasterCell(0, i))).ToArray();
         if (direction is null ? !reference.All(p => p.HasReference) : !reference.Any(p => p.HasReference))
             throw new ArgumentException(direction is null
                 ? "Both endpoints need valid observations on the reference date."
                 : "No selected cell has a valid observation on the reference date.");
         bool? byRows = direction is null ? null : direction is SlopeDirection.Rows or SlopeDirection.RowsReverse;
-        var local = LocalFrame.Project(source.Grid, cells, along, byRows, east is not null, token);
+        var local = LocalFrame.Project(grid, cells, along, byRows, east is not null, token);
         var strips = new SlopeStrip[cells.Length / along];
         for (int s = 0; s < strips.Length; s++)
         {
@@ -89,7 +97,7 @@ public static class SlopeAnalysis
             {
                 int j = first + i;
                 var cell = cells[j];
-                var native = new RasterCell(source.Window.Row + cell.Row, source.Window.Column + cell.Column);
+                var native = new RasterCell(window.Row + cell.Row, window.Column + cell.Column);
                 double fraction = (local.Positions[j].X - local.Positions[first].X) / mapDistance;
                 var baseline = new SlopeVector(fraction * distance, direction is null ? 0 : local.Positions[j].Y, (1 - fraction) * height);
                 int index = reference[j].CellIndex;
@@ -111,7 +119,7 @@ public static class SlopeAnalysis
             strips[s] = new(s, mapDistance, local.Widths?[s], initial, height, angle, nodes, epochs);
         }
         token.ThrowIfCancellationRequested();
-        return new(source.Grid, source.Window, source.Reference, source.Component, source.SourceUnit,
+        return new(grid, window, source.Reference, source.Component, source.SourceUnit,
             source.PositiveDirection, east?.SourceUnit, motion.ReferenceDate, direction, options.DistanceMeters.HasValue, local.Frame, strips);
     }
 

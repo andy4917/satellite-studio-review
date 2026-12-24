@@ -103,6 +103,8 @@ internal static class Operations
             VelocityReader.ReadWindows(LocalVelocity(p.Input), p.Sources, p.Windows, t, GeoRaster.CoordinateUnit), reads: true);
         Sync<FileInput, GeoRasterInfo>("geotiff.inspect", (_, p, t) =>
             GeoRaster.Inspect(LocalPaths.Absolute(p.Path), t), reads: true);
+        Sync<ScalarBand, ScalarInfo>("raster.band", (_, p, t) => ScalarBands.Inspect(p, t), reads: true);
+        Sync<BandSelection, ScalarTile>("raster.bandWindow", (_, p, t) => ScalarBands.Read(p, t), reads: true);
         Sync<RasterRead, GeoRasterTile>("geotiff.window", (_, p, t) =>
             GeoRaster.ReadWindow(LocalPaths.Absolute(p.Path), p.Window, t, p.SourceVersion), reads: true);
         Sync<LocatePoint, Location>("dataset.locate", (s, p, _) =>
@@ -130,6 +132,8 @@ internal static class Operations
         Async<RegionRequest, JobRecord>("analysis.regions", (s, p, _) => s.Studies.StartAsync(p));
         Async<PlateRequest, JobRecord>("analysis.plates", (s, p, _) => s.Studies.StartAsync(p));
         Async<SlopeRequest, JobRecord>("analysis.slope", (s, p, _) => s.Studies.StartAsync(p));
+        Async<ProfileQuery, ProfileObservation>("slope.frame", (s, p, t) => s.Studies.FrameAsync(p, t));
+        Async<ExportProfile, JobRecord>("slope.export", (s, p, _) => s.Studies.StartAsync(p));
         Async<CompareRequest, JobRecord>("analysis.compare", (s, p, _) => s.Studies.StartAsync(p));
         Async<DecomposeRequest, JobRecord>("analysis.decompose", (s, p, _) => s.Studies.StartAsync(p));
         Sync<SurveyFile, SurveyInspection>("survey.inspect", (_, p, t) => Studies.InspectSurvey(p, t), reads: true);
