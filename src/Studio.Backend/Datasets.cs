@@ -191,7 +191,7 @@ public sealed class Datasets(Workspace store)
         { CoordinateUnit = Gis.GeoRaster.CoordinateUnit };
 
     internal static void Scan(Dataset snapshot, StudyPoint? point, Action<RasterSeries> setReference,
-        Action<RasterSeries> consume, CancellationToken token, MintPyReader.ReadBlocks? prepared)
+        Action<RasterSeries> consume, CancellationToken token, MintPyReader.ReadBlocks? prepared, RasterWindow? area = null)
     {
         var input = Normalise(snapshot.Input);
         (int, int, Action<RasterSeries>)? reference = point is null ? null : (point.Row, point.Column, cell =>
@@ -208,8 +208,9 @@ public sealed class Datasets(Workspace store)
                 throw new SourceChangedException(input.Path);
             consume(block);
         }
+        if (prepared is not null && area is not null) throw new ArgumentException("A prepared scan already has a fixed area.");
         var scan = prepared is null
-            ? MintPyReader.Scan(input.Path, Options(input) with { CaptureExclusions = true }, reference, Accept, token)
+            ? MintPyReader.Scan(input.Path, Options(input) with { CaptureExclusions = true }, reference, Accept, token, area)
             : prepared(reference, Accept);
         if (scan.Grid != snapshot.Grid || !snapshot.Sources.SequenceEqual(scan.Sources))
             throw new SourceChangedException(input.Path);

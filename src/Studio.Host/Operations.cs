@@ -105,6 +105,10 @@ internal static class Operations
             GeoRaster.Inspect(LocalPaths.Absolute(p.Path), t), reads: true);
         Sync<ScalarBand, ScalarInfo>("raster.band", (_, p, t) => ScalarBands.Inspect(p, t), reads: true);
         Sync<BandSelection, ScalarTile>("raster.bandWindow", (_, p, t) => ScalarBands.Read(p, t), reads: true);
+        Sync<StudyGrid, GridPage>("analysis.overview", (s, p, t) => s.Studies.Overview(p, t), reads: true);
+        Sync<RateGrid, GridPage>("raster.velocityOverview", (_, p, t) => Studies.Overview(p, t), reads: true);
+        Sync<BandGrid, GridPage>("raster.overview", (_, p, t) => Studies.Overview(p, t), reads: true);
+        Async<WatchInput, WatchResult>("raster.watch", (s, p, t) => s.Studies.WatchAsync(p, s.Reader, t));
         Sync<RasterRead, GeoRasterTile>("geotiff.window", (_, p, t) =>
             GeoRaster.ReadWindow(LocalPaths.Absolute(p.Path), p.Window, t, p.SourceVersion), reads: true);
         Sync<LocatePoint, Location>("dataset.locate", (s, p, _) =>

@@ -148,10 +148,12 @@ internal sealed class Protocol(Session session, Stream output)
 
     private void Write<T>(T message)
     {
-        byte[] json = JsonSerializer.SerializeToUtf8Bytes(message, StudioJson.Options);
+        using var json = new ReplyBuffer();
+        using (var writer = new Utf8JsonWriter(json))
+            JsonSerializer.Serialize(writer, message, StudioJson.Options);
         lock (_outputLock)
         {
-            output.Write(json);
+            json.CopyTo(output);
             output.Write(Newline);
             output.Flush();
         }

@@ -16,15 +16,28 @@ public sealed partial class Studies
 
     private static Observation ObserveMap(Dataset input, Period period, StudyReference? basis, StudyPoint? focus,
         CancellationToken token, Action<ProgressInfo>? progress = null, MintPyReader.ReadBlocks? prepared = null,
-        bool retain = false, WriteBlock? write = null)
+        bool retain = false, WriteBlock? write = null, RasterWindow? overview = null)
     {
         token.ThrowIfCancellationRequested();
         var grid = input.Grid;
         var window = SourceWindow(input);
         int? target = focus is null ? null : Index(focus);
         var dates = Displacement.IncludedDates(input.Dates, period);
-        if (basis?.Point is { } selected) Index(selected);
-        MapBuilder.CheckCapacity(grid, period.Measure);
+        if (basis?.Point is { } selected && !new RasterWindow(selected.Row, selected.Column, 1, 1).Fits(grid.Height, grid.Width))
+            throw new ArgumentOutOfRangeException(nameof(basis), "Choose a reference cell inside the attached grid.");
+        if (overview is null) MapBuilder.CheckCapacity(grid, period.Measure);
+        else
+        {
+            if (retain || focus is not null || !overview.Fits(grid.Height, grid.Width))
+                throw new ArgumentException("The overview requires a valid area and streamed results.");
+            grid = grid with
+            {
+                Height = overview.Height, Width = overview.Width,
+                XFirst = grid.XFirst + grid.XStep * overview.Column,
+                YFirst = grid.YFirst + grid.YStep * overview.Row
+            };
+            window = overview with { Row = window.Row + overview.Row, Column = window.Column + overview.Column };
+        }
         progress?.Invoke(new("read", "Checking sources, reference and observation network.", 5));
         var transform = basis?.Point is null ? Unanchored(input, basis) : null;
         var fit = new MapBuilder(grid, window, input.Dates, period, stream: !retain);
@@ -53,7 +66,7 @@ public sealed partial class Studies
             }
             offset += block.Network.Length;
             progress?.Invoke(new("fit", "Processing observation blocks.", 5 + (int)(65L * offset / cells)));
-        }, token, prepared);
+        }, token, prepared, overview);
         var gaps = Reference().Gaps(basis?.Date is DateOnly date ? dates.Append(date).Distinct().Order().ToArray() : dates);
         if (target.HasValue && reading is null) throw new InvalidDataException("Selected cell is missing from the scan.");
         var summary = fit.FinishSummary();

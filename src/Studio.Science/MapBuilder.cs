@@ -47,7 +47,7 @@ public sealed class MapBuilder
         if (grid.Height <= 0 || grid.Width <= 0 || window.Height != grid.Height || window.Width != grid.Width ||
             window.Row < 0 || window.Column < 0 || dates.Length == 0)
             throw new ArgumentException("The map needs a nonempty, matching source window and dates.");
-        CheckCapacity(grid, period.Measure);
+        if (!stream) CheckCapacity(grid, period.Measure);
         _grid = grid;
         _window = window;
         _sourceDates = [.. dates];
@@ -82,6 +82,8 @@ public sealed class MapBuilder
             size > _total - _offset)
             throw new InvalidDataException("Map blocks must cover the source window once in row-major order.");
         int start = _stream ? 0 : _offset;
+        if (_stream && size > 4 * RasterLimits.PreviewCells)
+            throw new ArgumentOutOfRangeException(nameof(series), "The streamed block exceeds the scan buffer.");
         if (_stream && size > _values.Length)
         {
             _values = GC.AllocateUninitializedArray<double>(size);

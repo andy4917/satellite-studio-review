@@ -42,13 +42,13 @@ public static class MintPyReader
 
     public static RasterScan Scan(string path, RasterReadOptions options,
         (int Row, int Column, Action<RasterSeries> Consume)? reference,
-        Action<RasterSeries>? visit, CancellationToken cancellationToken) =>
-        WithScan(path, options, (_, run) => run(reference, visit), cancellationToken);
+        Action<RasterSeries>? visit, CancellationToken cancellationToken, RasterWindow? area = null) =>
+        WithScan(path, options, (_, run) => run(reference, visit), cancellationToken, area);
 
     /// <summary>All companion files are leased before the callback. Consume the blocks
     /// synchronously and publish only after the final fingerprint check returns.</summary>
     public static T WithScan<T>(string path, RasterReadOptions options, Func<RasterScan, ReadBlocks, T> consume,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, RasterWindow? area = null)
     {
         return Open(path, options, cancellationToken, (scan, chunk, read) => consume(scan, (reference, visit) =>
         {
@@ -59,6 +59,11 @@ public static class MintPyReader
                 if (!pixel.Fits(window.Height, window.Width))
                     throw new ArgumentOutOfRangeException(nameof(reference));
                 point.Consume(read(pixel with { Row = window.Row + point.Row, Column = window.Column + point.Column }));
+            }
+            if (area is not null)
+            {
+                if (!area.Fits(window.Height, window.Width)) throw new ArgumentOutOfRangeException(nameof(area));
+                window = area with { Row = window.Row + area.Row, Column = window.Column + area.Column };
             }
             int capacity = new ReadBudget(options.MaxBytes).ScanCapacity(scan.Native.Dates.Length);
             foreach (var tile in ReadBudget.Tiles(window, capacity, chunk?.Rows ?? 1, chunk?.Columns ?? 1))
