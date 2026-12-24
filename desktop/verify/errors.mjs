@@ -1,7 +1,7 @@
 // 오류, 취소, 연결 끊김, 창 닫기, 여러 종류의 파일을 실제 앱과 실제 엔진으로 확인한다.
 import { execFileSync } from 'node:child_process'
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { alive, check, children, clean, dist, finish, folder, launch, plan, sleep } from './app.mjs'
 import { discard, fresh } from './assemble.mjs'
 import { asked } from './dialogs.mjs'
@@ -11,7 +11,7 @@ import { decoy, inputs } from './inputs.mjs'
 
 plan([
   '미끼가 실행되면 표시가 남음 (대조군)', '엔진이 없으면 없는 상태를 보여줌', '상위 폴더의 같은 이름 프로그램을 실행하지 않음', 'SATSONAR_ENGINE_PATH로 지정한 엔진을 씀',
-  '깨진 파일을 거절하고 이유를 알려줌', '깨진 파일의 이유에 영어 원문과 전체 경로가 없음', '엔진이 깨진 파일을 따로 구별해 알려 줌 (대조군)', '엔진의 영어 원문을 화면이 바꿔 보여줌 (대조군)', '없는 파일은 깨진 파일과 다르게 말함', '없는 파일의 이유에 영어 원문과 전체 경로가 없음', '확장자만 맞는 GeoTIFF와 ZIP도 쉬운 말로 거절', '이전 project.json을 놓으면 열 수 없다고 말하고 고를 파일을 알려줌', '이전 project.json을 창에서 직접 골라도 같은 말을 함', '이전 project.json은 엔진에 보내지 않음', '파일을 고르는 창이 JSON을 열 수 있다고 하지 않음', '거절한 자리에서 알려 준 HDF5를 골라 엶', '속도와 표준편차의 격자가 다르면 그렇게 말함', '지도 없이 놓은 현장 기록은 순서를 알려줌',
+  '깨진 파일을 거절하고 이유를 알려줌', '깨진 파일의 이유에 영어 원문과 전체 경로가 없음', '엔진이 깨진 파일을 따로 구별해 알려 줌 (대조군)', 'TIFF와 ZIP을 각각 거절하고 엔진 진단을 노출하지 않음 (대조군)', '없는 파일은 깨진 파일과 다르게 말함', '없는 파일의 이유에 영어 원문과 전체 경로가 없음', '확장자만 맞는 GeoTIFF와 ZIP도 쉬운 말로 거절', '이전 project.json을 놓으면 열 수 없다고 말하고 고를 파일을 알려줌', '이전 project.json을 창에서 직접 골라도 같은 말을 함', '이전 project.json은 엔진에 보내지 않음', '파일을 고르는 창이 JSON을 열 수 있다고 하지 않음', '거절한 자리에서 알려 준 HDF5를 골라 엶', '속도와 표준편차의 격자가 다르면 그렇게 말함', '지도 없이 놓은 현장 기록은 순서를 알려줌',
   '속도 HDF5를 구분해 엶', '속도 지도를 닫으면 모든 지도', '자료를 여는 중에 취소하면 모든 지도로 돌아옴', '취소한 다음 같은 자료를 다시 열 수 있음', '여는 단추가 하나이고 가려지지 않음', '내 파일로 지도를 엶',
   '읽는 중에는 저장할 수 없고 이유를 말함', '원본을 확인하는 중에 취소하면 아무것도 남지 않음', '저장 도중 취소하면 저장되지 않음', '취소 요청과 취소됨을 구분', '저장과 취소: 단추와 진행이 같은 자리에서 겹쳐 이어짐', '취소한 지도를 같은 조건으로 다시 저장', '확대한 지도에서 칸을 고름',
   '같은 격자의 다른 GeoTIFF로 바뀌면 값이 실제로 다름 (대조군)', '읽는 사이에 GeoTIFF가 바뀌면 두 파일을 섞지 않고 알림', '바뀐 GeoTIFF를 다시 읽으면 모두 새 파일의 값', '저장한 지도가 읽는 사이에 바뀌면 원본이 아니라 결과가 달라졌다고 알림', '계산 중에 창을 닫으면 묻고 닫지 않음', '계속하기를 누르면 계산이 이어짐', '묻는 사이에 작업이 끝나면 그렇게 바꿔 말함', '작업을 취소하고 닫으면 앱이 끝남', '닫으며 취소한 작업은 취소됨으로 남음',
@@ -52,14 +52,61 @@ const holdTiles = (some) => app.page.evaluate((some) => { const view = window.ch
 const trouble = async () => { const box = app.page.locator('.ask .trouble').first(); await box.waitFor({ timeout: 15_000 }); await h.still(); return h.flat(app.page.locator('.ask').first()) }
 /** 지도 조각 요청을 잠시 붙잡는다. 답을 꾸미지 않고 시점만 늦춘다. */
 const hold = (what) => app.page.evaluate((what) => { const view = window.chrome.webview, send = view.postMessage.bind(view); window.__held = []; let on = true; view.postMessage = (message) => { if (on && JSON.stringify(message).includes(what)) window.__held.push(message); else send(message) }; window.__release = () => { on = false; window.__held.splice(0).forEach((message) => send(message)); view.postMessage = send } }, what)
+function diagnosis({ sent, received }, method, path, visible) {
+  const frame = (line) => {
+    const at = line.indexOf('\t')
+    return { ...JSON.parse(line.slice(at + 1)), epoch: line.slice(0, at) }
+  }
+  const requests = sent.map(frame).filter((r) => r.method === method && r.params?.path === path)
+  if (requests.length !== 1 || !requests[0].id) return false
+  const replies = received.map(frame).filter((r) => r.epoch === requests[0].epoch && r.id === requests[0].id)
+  if (replies.length !== 1 || replies[0].method !== method || replies[0].ok !== false) return false
+  const { code, message } = replies[0].error ?? {}
+  const flat = (s) => s.normalize('NFKC').replace(/\s+/g, ' ').trim().toLowerCase()
+  const shown = flat(visible)
+  if (!shown || !shown.includes(flat(basename(path)))) return false
+  return code === 'invalid_data' && typeof message === 'string' && !!flat(message)
+    && !shown.includes(flat(message)) && !shown.includes(code) && !shown.replaceAll('/', '\\').includes(flat(path).replaceAll('/', '\\'))
+}
+
+async function rejectedFile(path, method) {
+  await app.page.evaluate(() => {
+    const view = window.chrome.webview, send = view.postMessage
+    const sent = [], received = []
+    const record = (lines, line) => { if (typeof line === 'string' && /^L\d+\t/.test(line)) lines.push(line) }
+    const onReply = (event) => record(received, event.data)
+    view.addEventListener('message', onReply)
+    view.postMessage = (line) => { record(sent, line); return send.call(view, line) }
+    window.__endCapture = () => {
+      view.removeEventListener('message', onReply)
+      view.postMessage = send
+      delete window.__endCapture
+      return { sent, received }
+    }
+  })
+  let text, frames
+  try {
+    await h.drop(path)
+    await app.page.locator('.which', { hasText: basename(path) }).waitFor()
+    text = await trouble()
+  } finally {
+    frames = await app.page.evaluate(() => window.__endCapture())
+  }
+  const matched = diagnosis(frames, method, path, text)
+  await h.button('닫기').click()
+  await app.page.locator('.ask .trouble').first().waitFor({ state: 'hidden' })
+  return { text, matched, method }
+}
+
 try {
   await h.ready(); await app.page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 })
   await h.step('깨진 파일', async () => {
     await answered(); await h.drop(file('깨진 파일.h5')); const text = await trouble(), said = await app.page.evaluate(() => window.__said.join(' ')); await app.shot('깨진-파일')
     check('깨진 파일을 거절하고 이유를 알려줌', text.includes('깨진 파일.h5') && text.includes('손상됐습니다'), text); check('깨진 파일의 이유에 영어 원문과 전체 경로가 없음', h.plain(text), text)
     check('엔진이 깨진 파일을 따로 구별해 알려 줌 (대조군)', said.includes('raster_hdf5_decode'), said.slice(0, 160)); await h.button('닫기').click()
-    const others = []; for (const extension of ['tif', 'zip']) { await h.drop(file(`깨진 파일.${extension}`)); await app.page.locator('.which', { hasText: `.${extension}` }).waitFor(); others.push(await trouble()); await h.button('닫기').click() }
-    const raw = await app.page.evaluate(() => window.__said.join(' ')); check('엔진의 영어 원문을 화면이 바꿔 보여줌 (대조군)', /GDAL could not read/.test(raw) && /study ZIP/.test(raw), raw.slice(-160))
+    const checks = [await rejectedFile(file('깨진 파일.tif'), 'geotiff.inspect'), await rejectedFile(file('깨진 파일.zip'), 'study.verify')]
+    const others = checks.map((item) => item.text)
+    check('TIFF와 ZIP을 각각 거절하고 엔진 진단을 노출하지 않음 (대조군)', checks.every((item) => item.matched), checks.map(({ method, matched }) => `${method} ${matched}`).join(', '))
     check('확장자만 맞는 GeoTIFF와 ZIP도 쉬운 말로 거절', others.every((text) => h.plain(text) && text.length > 30), others.join(' / '))
     await h.drop(file('날짜 없는 기록.csv')); const order = await trouble(); check('지도 없이 놓은 현장 기록은 순서를 알려줌', order.includes('지도를 연 다음'), order); await h.button('닫기').click()
   })
