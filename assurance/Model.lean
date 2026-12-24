@@ -127,6 +127,37 @@ theorem bounds : Containment := by
   simp only [within, decide_eq_true_eq]
   omega
 
+-- A profile is a set of requested cells, never the bounding box of the path.
+def adjacent (row col height width y x : Int) : Bool :=
+  decide (height = 1 ∧ row = y ∧ col + width = x)
+
+def RowExtension : Prop := ∀ row col height width y x limit : Int,
+  within col width limit → 0 ≤ x → x < limit → limit ≤ 2147483647 →
+  adjacent row col height width y x →
+  height = 1 ∧ row = y ∧ within col (width + 1) limit ∧ width + 1 ≤ 2147483647 ∧
+  ∀ i : Int, (col ≤ i ∧ i < col + (width + 1)) ↔ (col ≤ i ∧ i < col + width) ∨ i = x
+theorem extendRow : RowExtension := by
+  simp only [RowExtension, within, adjacent, decide_eq_true_eq]
+  intros
+  refine ⟨by omega, by omega, by omega, by omega, ?_⟩
+  intro i
+  omega
+
+-- A rejected mask or coherence value replaces the observation by NA before
+-- referencing. No date or point adjustment can turn it into a measurement.
+def skipFit (g : Gate) (n : Link) : Bool :=
+  decide (g ≠ .None ∨ n = .Missing ∨ n = .Disconnected)
+def NoFit : Prop := ∀ g n, skipFit g n = true ↔
+  ∀ t b d x p y r, cell n t b d (if g = .None then x else none) p y r = none
+theorem excluded : NoFit := by
+  intro g n
+  constructor
+  · intro h t b d x p y r
+    cases g <;> cases n <;> simp_all [skipFit, cell, read, adjust, offset]
+  · intro h
+    specialize h .Connected false false (some 0) none none none
+    cases g <;> cases n <;> simp_all [skipFit, cell, read, adjust, offset]
+
 -- The end of a block is a cut in a half-open interval of addressable cells.
 def extent (a left cap align : Nat) : Nat :=
   if left ≤ cap then left else
@@ -158,6 +189,8 @@ elab "reviewLaws" : term => do
     (``release, ``Publication, [``finish, ``publishes]),
     (``reasons, ``Attribution, [``explain]),
     (``bounds, ``Containment, [``within]),
+    (``extendRow, ``RowExtension, [``adjacent, ``within]),
+    (``excluded, ``NoFit, [``skipFit, ``cell, ``Desk.read, ``adjust, ``offset]),
     (``advance, ``Progress, [``extent])]
   for (proof, law, core) in required do
     let some (.thmInfo info) := env.checked.get.find? proof | throwError "missing proof {proof}"
@@ -216,6 +249,12 @@ def main : IO Unit := do
   let positions : List Int := [-2147483648, -1, 0, 1, 2, 3, 4, 5, 2147483646, 2147483647]
   for start in positions do for length in positions do for limit in positions do
     emit ["axis", toString start, toString length, toString limit, digit (within start length limit)]
+  for col in positions do for width in [1, 2, 4096] do for x in positions do
+    for row in [0, 1] do for height in [1, 2] do
+      emit ["row", toString row, toString col, toString height, toString width, toString x,
+        digit (adjacent row col height width 0 x)]
+  for gate in [Gate.None, .Mask, .Coherence] do for link in links do
+    emit ["skip", tag gate, tag link, digit (skipFit gate link)]
   for size in [1:7] do for start in [0, 3, 2147483647 - size] do
     for cap in [1:5] do for align in [1:5] do walk start size cap align
   walk (2147483647 - 65536) 65536 0 0

@@ -108,6 +108,7 @@ public static class Displacement
         var grid = series.Grid;
         if (grid.Height < 1 || grid.Width < 1 || series.Dates.Length == 0 ||
             (long)grid.Height * grid.Width != series.Network.Length ||
+            (series.Exclusions is { } exclusions && exclusions.Length != series.Network.Length) ||
             (long)series.Network.Length * series.Dates.Length != series.ValuesMeters.Length)
             throw new InvalidDataException("Inconsistent raster dimensions.");
         for (int i = 1; i < series.Dates.Length; i++)

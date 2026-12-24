@@ -31,10 +31,24 @@ public static class MintPyReader
     /// </summary>
     public static RasterScan Scan(string path, RasterReadOptions? options = null,
         Action<RasterSeries>? visit = null, CancellationToken cancellationToken = default)
+        => Scan(path, options ?? new(), null, visit, cancellationToken);
+
+    /// <summary>Consume an optional reference pixel before the first block, under the
+    /// same leases and final fingerprint check. Its coordinates are relative to the scan.
+    /// As with a block, copy needed values before returning from the callback.</summary>
+    public static RasterScan Scan(string path, RasterReadOptions options,
+        (int Row, int Column, Action<RasterSeries> Consume)? reference,
+        Action<RasterSeries>? visit, CancellationToken cancellationToken)
     {
-        options ??= new();
         return Open(path, options, cancellationToken, (info, window, chunk, read) =>
         {
+            if (reference is { } point)
+            {
+                var pixel = new RasterWindow(point.Row, point.Column, 1, 1);
+                if (!pixel.Fits(window.Height, window.Width))
+                    throw new ArgumentOutOfRangeException(nameof(reference));
+                point.Consume(read(pixel with { Row = window.Row + point.Row, Column = window.Column + point.Column }));
+            }
             int capacity = new ReadBudget(options.MaxBytes).ScanCapacity(info.Dates.Length);
             SourceFingerprint[]? sources = null;
             foreach (var tile in ReadBudget.Tiles(window, capacity, chunk?.Rows ?? 1, chunk?.Columns ?? 1))
@@ -135,7 +149,7 @@ public static class MintPyReader
                 if (scan) previous = values;
                 return new RasterSeries(Crop(native, block), [.. info.Dates], values, info.Component, info.SourceUnit,
                     network, files.Snapshot(), block, info.Reference)
-                { Exclusions = exclusions };
+                { Exclusions = exclusions, NativeGrid = native };
             }
         });
         VerifySources(files.Snapshot(), cancellationToken);

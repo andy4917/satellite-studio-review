@@ -23,15 +23,17 @@ public sealed partial class Studies
         if (basis?.Point is { } selected) Index(selected);
         MapBuilder.CheckCapacity(grid, period.Measure);
         progress?.Invoke(new("read", "Checking sources, reference and observation network.", 5));
-        var transform = ReferenceFor(input, basis, token);
-        var gaps = transform.Gaps(basis?.Date is DateOnly date ? dates.Append(date).Distinct().Order().ToArray() : dates);
+        var transform = basis?.Point is null ? Unanchored(input, basis) : null;
         var fit = new MapBuilder(grid, window, input.Dates, period);
         var network = new NetworkStatus[checked(grid.Height * grid.Width)];
         int offset = 0;
         PixelSeries? sample = null;
-        Datasets.Scan(input, raw =>
+        RelativeSeries Reference() => transform ?? throw new InvalidDataException("기준점을 읽지 못했습니다.");
+        void SetReference(RasterSeries cell) =>
+            transform = new RelativeSeries(input.Dates, input.Component, cell, basis?.Date);
+        Datasets.Scan(input, basis?.Point, SetReference, raw =>
         {
-            var block = transform.Apply(raw, token);
+            var block = Reference().ApplyToScanBlock(raw, token);
             fit.Append(block, token);
             block.Network.CopyTo(network, offset);
             if (focus is not null && target is int index && index >= offset && index - offset < block.Network.Length)
@@ -44,6 +46,7 @@ public sealed partial class Studies
             offset += block.Network.Length;
             progress?.Invoke(new("fit", "Processing observation blocks.", 5 + (int)(65L * offset / network.Length)));
         }, token);
+        var gaps = Reference().Gaps(basis?.Date is DateOnly date ? dates.Append(date).Distinct().Order().ToArray() : dates);
         var result = fit.Finish();
         PointReading? reading = target is int i
             ? new(sample ?? throw new InvalidDataException("Selected cell is missing from the scan."),
@@ -60,12 +63,11 @@ public sealed partial class Studies
         static double? Finite(double? value) => value.HasValue && double.IsFinite(value.Value) ? value : null;
     }
 
-    private static RelativeSeries ReferenceFor(Dataset input, StudyReference? basis, CancellationToken token)
+    private static RelativeSeries Unanchored(Dataset input, StudyReference? basis)
     {
         if (basis is { Point: null, Date: null })
             throw new ArgumentException("기준점이나 기준일을 지정하거나 원본 기준을 선택하세요.");
-        var pixel = basis?.Point is { } p ? Datasets.Read(input, new(p.Row, p.Column, 1, 1), token) : null;
-        return new RelativeSeries(input.Dates, input.Component, pixel, basis?.Date);
+        return new RelativeSeries(input.Dates, input.Component, null, basis?.Date);
     }
 
     // The reference and the requested windows must see the same files. Read them in order
@@ -75,7 +77,7 @@ public sealed partial class Studies
     {
         if (basis?.Point is not { } point)
         {
-            var original = ReferenceFor(input, basis, token);
+            var original = Unanchored(input, basis);
             Datasets.VisitWindows(input, windows, (i, block) => consume(i, block, original), token, captureExclusions);
             return;
         }

@@ -74,6 +74,17 @@ public sealed class MapBuilder
         {
             if ((pixel & 1023) == 0) token.ThrowIfCancellationRequested();
             counts[(int)series.Network[pixel]]++;
+            // The reader excludes these cells for every epoch. They still contribute
+            // to network coverage, but no reference or date selection can recover a fit.
+            if (series.Network[pixel] is NetworkStatus.Missing or NetworkStatus.Disconnected ||
+                series.Exclusions?[pixel] is QualityExclusion.Mask or QualityExclusion.Coherence)
+            {
+                int index = _offset + pixel;
+                _values[index] = double.NaN;
+                _samples[index] = 0;
+                if (_rmse is not null) _rmse[index] = double.NaN;
+                continue;
+            }
             double mm;
             if (_period.Measure == Measure.Velocity)
             {

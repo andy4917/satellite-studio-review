@@ -85,10 +85,33 @@ public sealed class Datasets(Workspace store)
         if (points.Length is < 1 or > MaximumProfilePoints || points.Any(point => point is null) ||
             points.LongLength * snapshot.Dates.Length > MaximumProfileSamples)
             throw new ArgumentException($"Choose 1–{MaximumProfilePoints} cells and at most {MaximumProfileSamples} samples.");
-        var result = new PixelSeries[points.Length];
-        VisitWindows(snapshot, points.Select(p => new RasterWindow(p.Row, p.Column, 1, 1)).ToArray(), (i, cell) =>
+        // Read adjacent cells together, without fetching gaps in a sparse profile.
+        // Group only the I/O. Return duplicates and reversed paths in caller order.
+        var cells = Enumerable.Range(0, points.Length).GroupBy(i => points[i])
+            .OrderBy(g => g.Key.Row).ThenBy(g => g.Key.Column).ToArray();
+        var windows = new List<RasterWindow>();
+        foreach (var group in cells)
         {
-            result[i] = Displacement.Sample(cell, 0, 0) with { Row = points[i].Row, Column = points[i].Column };
+            var point = group.Key;
+            if (windows.Count > 0 && windows[^1].CanAppendCell(point.Row, point.Column))
+                windows[^1] = windows[^1] with { Width = windows[^1].Width + 1 };
+            else
+                windows.Add(new(point.Row, point.Column, 1, 1));
+        }
+        var result = new PixelSeries[points.Length];
+        int next = 0;
+        VisitWindows(snapshot, windows, (_, line) =>
+        {
+            for (int column = 0; column < line.Grid.Width; column++)
+            {
+                token.ThrowIfCancellationRequested();
+                var group = cells[next++];
+                var series = Displacement.Sample(line, 0, column) with
+                {
+                    Row = group.Key.Row, Column = group.Key.Column, X = line.ColumnCenter(column)
+                };
+                foreach (var index in group) result[index] = series;
+            }
         }, token);
         return result;
     }
@@ -137,10 +160,17 @@ public sealed class Datasets(Workspace store)
     private static RasterSeries Load(DatasetInput input, CancellationToken token) =>
         MintPyReader.Read(input.Path, Options(input), token);
 
-    internal static void Scan(Dataset snapshot, Action<RasterSeries> consume, CancellationToken token)
+    internal static void Scan(Dataset snapshot, StudyPoint? point, Action<RasterSeries> setReference,
+        Action<RasterSeries> consume, CancellationToken token)
     {
         var input = Normalise(snapshot.Input);
-        var scan = MintPyReader.Scan(input.Path, Options(input), block =>
+        (int, int, Action<RasterSeries>)? reference = point is null ? null : (point.Row, point.Column, cell =>
+        {
+            CheckWindow(snapshot, new(point.Row, point.Column, 1, 1), cell);
+            setReference(cell);
+        });
+        var options = Options(input) with { CaptureExclusions = true };
+        var scan = MintPyReader.Scan(input.Path, options, reference, block =>
         {
             if (!snapshot.Sources.SequenceEqual(block.Sources) || !snapshot.Dates.SequenceEqual(block.Dates) ||
                 snapshot.Component != block.Component || snapshot.SourceUnit != block.SourceUnit ||

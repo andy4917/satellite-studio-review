@@ -62,6 +62,28 @@ internal static class LocalCheck
                 empty.Datasets.Attach(new(project.Id, project.Revision, id, masked), limit.Token);
                 var blocked = empty.Studies.Plan(new(project.Id, id, new(Measure.Velocity)), limit.Token);
                 Check(blocked is { Valid: 0, Summary: null, CanRun: false, Status: StudyStatus.NoObservations });
+
+                // Preserve the exact native cell centers and caller order across row batching.
+                string fractional = Path.Combine(root, "profile.h5");
+                new H5File
+                {
+                    Attributes = new() { ["UNIT"] = "mm", ["FILE_TYPE"] = "timeseries", ["EPSG"] = 4326,
+                        ["X_FIRST"] = 126.0, ["Y_FIRST"] = 37.0, ["X_STEP"] = .01, ["Y_STEP"] = -.01 },
+                    ["date"] = new[] { "20240101", "20240106" },
+                    ["timeseries"] = new double[,,] { { { 0, 1, 2, 3, 4 } }, { { 5, 6, 7, 8, 9 } } }
+                }.Write(fractional);
+                var key = new DatasetKey(project.Id, Guid.NewGuid());
+                empty.Datasets.Attach(new(project.Id, empty.Workspace.Open(project.Id).Revision,
+                    key.DatasetId, new(fractional)), limit.Token);
+                StudyPoint[] points = [new(0, 2), new(0, 1), new(0, 4), new(0, 0), new(0, 2)];
+                var profiles = empty.Datasets.Profiles(new(project.Id, key.DatasetId, points), limit.Token);
+                Check(profiles.Length == points.Length);
+                for (int i = 0; i < points.Length; i++)
+                {
+                    var sample = empty.Datasets.Sample(key, 0, points[i].Column, limit.Token);
+                    Check(profiles[i].Millimetres.SequenceEqual(sample.Millimetres) &&
+                        profiles[i].X == sample.X && profiles[i].Column == sample.Column);
+                }
             }
             await Call("", "plan", input, folder, "velocity", "--point", "0,1", "--mask", Path.Combine(root, "mask.h5"),
                 "--reference", "0,0", "--reference-date", "2024-01-06", "--exclude", "2024-01-21");

@@ -33,7 +33,15 @@ public sealed class RelativeSeries
 
     /// <summary>The input block remains unchanged. Missing reference observations
     /// propagate to every dependent value, including the chosen reference cell.</summary>
-    public RasterSeries Apply(RasterSeries source, CancellationToken token = default)
+    public RasterSeries Apply(RasterSeries source, CancellationToken token = default) =>
+        Apply(source, reuse: false, token);
+
+    /// <summary>Consumes a scan block whose samples will be overwritten by the next read.
+    /// Temporal adjustments still need the original reference plane throughout the pass.</summary>
+    public RasterSeries ApplyToScanBlock(RasterSeries source, CancellationToken token) =>
+        Apply(source, reuse: _origin is null, token);
+
+    private RasterSeries Apply(RasterSeries source, bool reuse, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         Displacement.Validate(source);
@@ -41,7 +49,12 @@ public sealed class RelativeSeries
             throw new InvalidDataException("Reference and observation axes differ.");
         if (_point is null && _origin is null) return source;
 
-        var values = new double[source.ValuesMeters.Length];
+        // An entirely filtered block already contains NaN at every epoch.
+        // Retain the scan buffer rather than allocating another cube of NaNs.
+        if (source.Exclusions is { } quality && !quality.AsSpan().Contains(QualityExclusion.None))
+            return source with { Reference = null };
+
+        var values = reuse ? source.ValuesMeters : GC.AllocateUninitializedArray<double>(source.ValuesMeters.Length);
         int size = source.Network.Length;
         for (int epoch = 0; epoch < _dates.Length; epoch++)
         {

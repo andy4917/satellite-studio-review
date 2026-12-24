@@ -6,6 +6,9 @@ public sealed record RasterWindow(int Row, int Column, int Height, int Width)
     public bool Fits(int height, int width) =>
         FitsAxis(Row, Height, height) && FitsAxis(Column, Width, width);
 
+    public bool CanAppendCell(int row, int column) =>
+        Height == 1 && Row == row && (long)Column + Width == column;
+
     // Do not add untrusted signed coordinates before testing containment.
     internal static bool FitsAxis(int start, int length, int limit) =>
         start >= 0 && length > 0 && length <= limit && start <= limit - length;
@@ -104,6 +107,18 @@ public sealed record RasterSeries(
     SourceFingerprint[] Sources, RasterWindow Window, RasterReference? Reference = null)
 {
     public QualityExclusion[]? Exclusions { get; init; }
+    internal RasterGrid? NativeGrid { get; init; }
+
+    // Reproduce a one-cell read even when a cropped profile starts between
+    // fractional grid lines. Rounding a row origin first can change the last bit.
+    public double ColumnCenter(int column)
+    {
+        if ((uint)column >= Grid.Width) throw new ArgumentOutOfRangeException(nameof(column));
+        var native = NativeGrid ?? Grid;
+        int index = NativeGrid is null ? column : checked(Window.Column + column);
+        return native.XFirst + index * native.XStep + 0.5 * native.XStep;
+    }
+
     public string PositiveDirection => Components.PositiveDirection(Component);
 }
 

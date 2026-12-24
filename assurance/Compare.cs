@@ -46,6 +46,8 @@ static async Task Compare()
         "Desk.release proves Desk.Publication using [Desk.finish, Desk.publishes] with axioms #[]",
         "Desk.reasons proves Desk.Attribution using [Desk.explain] with axioms #[]",
         "Desk.bounds proves Desk.Containment using [Desk.within] with axioms #[propext, Classical.choice, Quot.sound]",
+        "Desk.extendRow proves Desk.RowExtension using [Desk.adjacent, Desk.within] with axioms #[Quot.sound, propext, Classical.choice]",
+        "Desk.excluded proves Desk.NoFit using [Desk.skipFit, Desk.cell, Desk.read, Desk.adjust, Desk.offset] with axioms #[propext, Quot.sound]",
         "Desk.advance proves Desk.Progress using [Desk.extent] with axioms #[Classical.choice, propext, Quot.sound]"
     ];
     var checks = audit.ReplaceLineEndings("\n").TrimEnd().Split('\n');
@@ -80,7 +82,13 @@ static async Task Compare()
     foreach (var (source, anchor, point, date, (x, p), (y, r)) in cells)
     {
         var reference = new RelativeSeries(dates, "los", point ? Sample(anchor, r, p) : null, date ? dates[0] : null);
-        var actual = Displacement.Sample(reference.Apply(Sample(source, y, x)), 0, 0).Millimetres[1];
+        var original = Sample(source, y, x);
+        var adjusted = reference.Apply(original);
+        var scan = reference.ApplyToScanBlock(Sample(source, y, x), CancellationToken.None);
+        if (!scan.ValuesMeters.SequenceEqual(adjusted.ValuesMeters) ||
+            !original.ValuesMeters.SequenceEqual(new[] { y, x }))
+            throw new InvalidDataException("Scan and non-mutating reference adjustments differ.");
+        var actual = Displacement.Sample(adjusted, 0, 0).Millimetres[1];
         Match("cell", source, anchor, point, date, Value(x), Value(p), Value(y), Value(r), actual is double mm ? Value(mm / 1000) : "NA");
     }
     foreach (var observed in flags)
@@ -112,6 +120,26 @@ static async Task Compare()
         foreach (var length in positions)
             foreach (var limit in positions)
                 Match("axis", start, length, limit, RasterWindow.FitsAxis(start, length, limit));
+
+    foreach (int column in positions)
+        foreach (int width in new[] { 1, 2, 4096 })
+            foreach (int x in positions)
+                foreach (int row in new[] { 0, 1 })
+                    foreach (int height in new[] { 1, 2 })
+                        Match("row", row, column, height, width, x,
+                            new RasterWindow(row, column, height, width).CanAppendCell(0, x));
+    foreach (var gate in Enum.GetValues<QualityExclusion>())
+        foreach (var link in networks)
+        {
+            double x = gate == QualityExclusion.None ? 0 : double.NaN;
+            var series = Sample(link, x, x) with { Exclusions = [gate] };
+            var map = Displacement.Observe(series, new(Measure.Velocity, MinimumSamples: 2));
+            bool skipped = map.Summary is null;
+            if (map.Samples[0] != (skipped ? 0 : 2) || !map.Values[0].Equals(skipped ? double.NaN : 0) ||
+                !map.FitRmseMm![0].Equals(skipped ? double.NaN : 0))
+                throw new InvalidDataException("Unexpected support, rate or residual.");
+            Match("skip", gate, link, skipped);
+        }
 
     void Walk(int start, int size, int limit, int edge)
     {
