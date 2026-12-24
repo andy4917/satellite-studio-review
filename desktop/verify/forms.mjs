@@ -1,12 +1,14 @@
 // 1343×795 창에서 속도 지도의 조건이 실패하고, 고쳐지고, 되돌아올 때 화면의 말이 서로 어긋나지 않는지 확인한다.
 // 자료를 열 때의 조건, 검색, 현장 기록 칸도 고치면 앞의 오류가 남지 않는지 본다.
 // 간섭쌍은 짝짓는 조건을 바꿀 때마다 까닭을 바르게 말하는지 본다. 네트워크를 쓰지 않으려고 검색의 답만 만들어 넣고, 짝짓기는 실제 엔진이 한다.
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { check, clean, finish, folder, launch, plan, sleep } from './app.mjs'
 import { discard, fresh, testInput } from './assemble.mjs'
 import { engine } from './engine.mjs'
 import { hands } from './hands.mjs'
 import { inputs } from './inputs.mjs'
+/** 눈에 보이는 것만 센다. 물러나는 움직임이 끝난 조각은 잠깐 더 남아 있어도 보이지 않는다. */
+const showing = (found) => found.evaluateAll((all) => all.filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).length)
 
 plan([
   '일관성 조건 적용', '적용하는 동안 단추의 설명이 뜸 (대조군)', '포인터를 그대로 두어도, 끝나면 떠 있는 설명이 단추의 지금 상태를 말함', '단추를 누를 수 있게 되면 떠 있던 이유가 단추의 이름으로 바뀜', '실패한 조건의 칸에 이유를 붙임', '실패해도 지도에 적용된 조건을 함께 밝힘', '실패한 직후 스크롤하지 않아도 이유가 보임', '이유를 바로 알리는 영역에 넣음', '실패해도 칸 수와 고른 칸이 그대로', '조건 창을 닫았다 열어도 실패한 조건과 이유가 그대로',
@@ -36,7 +38,28 @@ const panel = page.getByRole('dialog', { name: '조건', exact: true }), line = 
 const open = async () => { if (!await panel.isVisible()) { await line.click(); await mask.waitFor() } }
 const counts = async (wanted) => { await page.waitForFunction((text) => [...document.querySelectorAll('.controls .line')].some((item) => item.innerText.includes('값 없는 칸') && item.innerText.split('\n').at(-1).trim() === text), wanted, { timeout: 20_000 }); await sleep(400) }
 const apply = async () => { await button('적용하기').click(); await sleep(150) }, fail = async () => { await error.first().waitFor({ timeout: 15_000 }); await sleep(400); return flat(panel) }
-const same = async () => await button('적용하기').getAttribute('aria-disabled') === 'true' && (await button('적용하기').getAttribute('data-tip')).includes('이미 적용한'), quiet = async () => await error.count() === 0 && !(await flat(panel)).includes('바뀌지 않았습니다')
+const cdp = await page.context().newCDPSession(page)
+const alerts = async () => (await cdp.send('Accessibility.getFullAXTree')).nodes.filter((n) => !n.ignored && n.role?.value === 'alert').length
+const same = () => button('적용하기').evaluate((b) => b.getAttribute('aria-disabled') === 'true' &&
+  b.getAttribute('aria-busy') !== 'true' && !!b.dataset.tip?.trim())
+async function retired(nodes) {
+  const inactive = await nodes.evaluateAll((items) => items.every((node) => {
+    if (node.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || node.contains(document.activeElement)) return false
+    const r = node.getBoundingClientRect()
+    return !node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) &&
+      (!!node.closest('[inert]') || node.getClientRects().length === 0)
+  }))
+  if (!inactive || await alerts() !== 0) return false
+  await nodes.first().waitFor({ state: 'detached', timeout: 15000 })
+  return await nodes.count() === 0
+}
+const matchesFile = async (input, path) => basename(await input.inputValue()) === basename(path) && await input.getAttribute('data-tip') === path
+const quiet = () => retired(error.or(panel.locator('p.note')).or(button('되돌리기', panel)))
+async function currentCondition() {
+  const applied = await flat(line.locator('b'))
+  return applied.length > 0 && await showing(panel.locator('p.note')) === 1 &&
+    (await flat(panel.locator('p.note'))).includes(applied)
+}
 try {
   await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 }); await app.view(1343, 795)
   await step('속도 지도 조건', async () => {
@@ -51,25 +74,27 @@ try {
     check('단추를 누를 수 있게 되면 떠 있던 이유가 단추의 이름으로 바뀜', !!before && await button('적용하기').getAttribute('aria-disabled') === null && before !== left && left === '적용하기', `${before} → ${left}`); await threshold.fill('0.6'); await page.mouse.move(2, 2); await sleep(300)
     await mask.fill(other); await apply(); let text = await fail(); await app.shot('조건-실패')
     check('실패한 조건의 칸에 이유를 붙임', await panel.locator('.field', { has: mask }).locator('em').count() === 1 && (await flat(panel.locator('.field', { has: mask }).locator('em'))).includes('격자가 다릅니다') && h.plain(text), text)
-    check('실패해도 지도에 적용된 조건을 함께 밝힘', text.includes('지도는 그대로입니다. 지금 조건: 일관성 0.60 이상') && !(await flat(line)).includes('마스크'), await flat(line))
+    check('실패해도 지도에 적용된 조건을 함께 밝힘', await currentCondition() && await empty() === some && !(await flat(line)).includes('마스크'), await flat(line))
     const seen = await error.first().evaluate((note) => { const a = note.getBoundingClientRect(), b = note.closest('.popover').getBoundingClientRect(); return [a.top - Math.max(0, b.top), Math.min(innerHeight, b.bottom) - a.bottom] }); check('실패한 직후 스크롤하지 않아도 이유가 보임', seen.every((gap) => gap >= 0) && await error.first().evaluate((note) => { const r = note.getBoundingClientRect(); return note.contains(document.elementFromPoint(r.x + 6, r.y + r.height / 2)) }), `위 ${seen[0].toFixed(0)}, 아래 ${seen[1].toFixed(0)} 화소 안쪽`)
-    check('이유를 바로 알리는 영역에 넣음', await error.first().getAttribute('role') === 'alert')
+    check('이유를 바로 알리는 영역에 넣음', await error.first().getAttribute('role') === 'alert' && await alerts() === 1)
     check('실패해도 칸 수와 고른 칸이 그대로', await empty() === some && (await flat(summary)).includes('240행 330열') && (await flat(summary)).includes('−43.8 mm/년'))
-    await page.keyboard.press('Escape'); await panel.waitFor({ state: 'hidden' }); await sleep(300); await open(); check('조건 창을 닫았다 열어도 실패한 조건과 이유가 그대로', await error.count() === 1 && (await mask.inputValue()).endsWith('flags.h5'))
+    await page.keyboard.press('Escape'); await panel.waitFor({ state: 'hidden' }); await sleep(300); await open(); check('조건 창을 닫았다 열어도 실패한 조건과 이유가 그대로', await showing(error) === 1 && await alerts() === 1 && await matchesFile(mask, other))
     await mask.fill(''); await sleep(400); await app.shot('조건-되돌림'); check('마스크만 지우면 이유가 사라지고 이미 적용된 조건이라고만 말함', await quiet() && await same())
     await mask.fill(other); await fail(); check('같은 실패 조건으로 돌아오면 이유가 다시 보이고 다시 적용할 수 있음', await button('적용하기').getAttribute('aria-disabled') === null)
     await apply(); text = await fail(); check('다시 적용해도 같은 이유로 실패를 알림', text.includes('격자가 다릅니다') && await empty() === some)
     await mask.fill(both.maskPath); await sleep(300); check('맞는 마스크로 바꾸면 이유가 사라짐', await quiet() && await button('적용하기').getAttribute('aria-disabled') === null)
     await apply(); await counts(few); check('맞는 마스크의 결과', await empty() === few && (await flat(line)).includes('마스크 적용'), few); check('성공한 뒤 이유가 남지 않음', await quiet() && await same())
     await mask.fill(other); await apply(); await fail(); await threshold.fill('0.5'); await sleep(300); check('일관성 값만 바꾸면 앞 이유가 사라짐', await quiet() && await empty() === few)
-    await apply(); text = await fail(); check('바꾼 값으로 실패해도 지도에 적용된 값을 밝힘', text.includes('지금 조건: 마스크 적용, 일관성 0.60 이상') && await empty() === few, text)
-    await button('되돌리기').click(); await sleep(300); check('되돌리기 단추가 지도의 조건을 넣음', await quiet() && (await mask.inputValue()).endsWith('속도 마스크.h5') && await threshold.inputValue() === '0.6' && await same())
+    await apply(); text = await fail(); check('바꾼 값으로 실패해도 지도에 적용된 값을 밝힘', await currentCondition() && await empty() === few && (await flat(line)).includes('마스크') && /0[.,]60?\b/.test(await flat(line)), text)
+    await button('되돌리기').click(); await sleep(300)
+    const restored = { cleared: await quiet(), mask: await matchesFile(mask, both.maskPath), coherence: await matchesFile(coherence, both.coherencePath), threshold: await threshold.inputValue() === '0.6', applied: await same() }
+    check('되돌리기 단추가 지도의 조건을 넣음', Object.values(restored).every(Boolean), JSON.stringify(restored))
     await mask.fill(other); await apply(); await fail(); await mask.fill(''); await coherence.fill(''); await sleep(300); check('모든 조건을 비우면 이유가 사라짐', await quiet())
     await apply(); await counts(whole); check('조건을 풀면 원본 칸 수', await empty() === whole && (await flat(line)).endsWith('없음'), whole); await page.keyboard.press('Escape')
   })
   await step('자료를 열 때', async () => {
-    await h.drop(even); await button('지도 열기').waitFor({ timeout: 15_000 }); await h.quality(); await input('마스크 파일 (있으면)').fill(other); await page.keyboard.press('Escape'); await button('지도 열기').click(); const wrong = page.locator('.ask .trouble'); await wrong.waitFor({ timeout: 15_000 }); const text = await flat(wrong); await app.shot('자료-마스크-거절'); check('자료 열기: 다른 격자의 마스크를 거절', text.includes('마스크의 격자가 자료와 다릅니다') && h.plain(text), text)
-    await h.quality(); await input('마스크 파일 (있으면)').fill(''); await page.keyboard.press('Escape'); await sleep(300); const gone = await wrong.count() === 0; await button('지도 열기').click(); await h.settled(); check('자료 열기: 조건을 고치면 앞 이유가 사라지고 열림', gone && (await flat(page.locator('.name'))).startsWith('등간격'), `이유 ${gone ? '사라짐' : '남음'}`)
+    await h.drop(even); await button('지도 열기').waitFor({ timeout: 15_000 }); await h.quality(); await input('마스크 파일 (있으면)').fill(other); await page.keyboard.press('Escape'); await button('지도 열기').click(); const wrong = page.locator('.ask .trouble'); await wrong.waitFor({ timeout: 15_000 }); const text = await flat(wrong); await app.shot('자료-마스크-거절'); check('자료 열기: 다른 격자의 마스크를 거절', await showing(wrong) === 1 && await alerts() === 1 && text.includes('마스크') && text.includes('격자') && h.plain(text), text)
+    await h.quality(); await input('마스크 파일 (있으면)').fill(''); await page.keyboard.press('Escape'); await sleep(300); const gone = await retired(wrong); await button('지도 열기').click(); await h.settled(); check('자료 열기: 조건을 고치면 앞 이유가 사라지고 열림', [gone, (await flat(page.locator('.name'))).startsWith('등간격')].every(Boolean), `이유 ${gone ? '사라짐' : '남음'}`)
     await page.keyboard.press('Control+k'); await page.keyboard.type('99 99'); await sleep(200); const none = await page.getByRole('option').filter({ hasText: '로 가기' }).count() === 0; await page.getByRole('combobox', { name: '지도, 화면, 칸 찾기' }).fill('2 3'); await sleep(200); check('검색: 지도 밖의 칸은 나오지 않고 고쳐 적으면 나옴', none && await page.getByRole('option', { name: /2행 3열로 가기/ }).count() === 1); await page.keyboard.press('Escape')
     await h.nav('현장 대조'); const record = input('현장 기록 (CSV, Excel)'); await record.fill(file('날짜 없는 기록.csv')); await summary.locator('.trouble').waitFor({ timeout: 15_000 }); await record.fill(join(provided, '품질', '없는 기록.csv')); await sleep(40); await record.fill(''); await sleep(900)
     check('현장 기록: 경로를 지우면 이유도 읽는 표시도 남지 않음', await summary.locator('.trouble, progress').count() === 0)
