@@ -48,11 +48,12 @@ internal static class Program
         계측 대조에서 --same-reference는 변경한 기준점과 같은 기준임을 직접 확인했을 때만 사용하세요.
 
         Local processing host (protocol 1)
-        .\engine\SatSonar.Engine.exe --workspace <directory> [--engine <python.exe> [--engine-timeout-seconds N]] [--offline] [--batch]
+        .\engine\SatSonar.Engine.exe --workspace <directory> [--engine <python.exe> [--engine-timeout-seconds N]] [--offline] [--batch] [--draft-projects]
         .\engine\SatSonar.Engine.exe --schema
         .\engine\SatSonar.Engine.exe --mcp
 
         Use UTF-8 JSON Lines on stdin and stdout. --batch runs requests in order.
+        --draft-projects defers empty project creation until the first attachment or job.
         --offline disables remote data services. An engine is optional for native analysis.
         --mcp reads a temporary SATSONAR_MCP_GRANT from the environment. No workspace argument is allowed.
         """;
@@ -82,7 +83,7 @@ internal static class Program
             return await RunLocal(args, shutdown.Token, Console.Out, Console.Error);
         string? directory = null, python = null;
         int? timeout = null;
-        bool batch = false, offline = false;
+        bool batch = false, offline = false, draftProjects = false;
         for (int i = 0; i < args.Length; i++)
         {
             bool hasValue = i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1]) && !args[i + 1].StartsWith('-');
@@ -101,6 +102,7 @@ internal static class Program
                     break;
                 case "--offline": offline = true; break;
                 case "--batch": batch = true; break;
+                case "--draft-projects": draftProjects = true; break;
                 default: Console.Error.WriteLine(Help); return 2;
             }
         }
@@ -111,7 +113,7 @@ internal static class Program
         }
         try
         {
-            await using var session = new Session(DeskOptions.PathOf(directory), python, offline, timeout);
+            await using var session = new Session(DeskOptions.PathOf(directory), python, offline, timeout, draftProjects);
             using var output = Console.OpenStandardOutput();
             var protocol = new Protocol(session, output);
             return await protocol.Serve(Console.In, batch, shutdown.Token);

@@ -117,6 +117,37 @@ theorem stable : NoReturn := by
     unfold transition
     split <;> simp [seen] <;> split <;> simp [seen]
 
+inductive Draft where
+  | absent | pending | kept | attached
+  deriving DecidableEq, Repr
+
+def publish (s : Draft) (action : Nat) : Draft × Nat :=
+  match action with
+  | 0 => (if s = .absent then .pending else s, 0)
+  | 1 => (s, 0)
+  | 2 => if s = .absent then (s, 1) else (.attached, 0)
+  | 3 => (if s = .pending then .absent else s, 0)
+  | 4 => (if s = .attached then s else .kept, 0)
+  | _ => (s, if s = .absent then 1 else 2)
+
+def persisted (s : Draft) := s == .kept || s == .attached
+
+def Deferred := ∀ s a, persisted (publish s a).1 = true ↔
+  persisted s = true ∨ a = 4 ∨ (a = 2 ∧ s = .pending)
+
+theorem deferUntilUse : Deferred := by
+  intro s a
+  cases s <;> unfold publish <;> split <;> simp_all [persisted]
+
+def DraftSafe := ∀ s a, ((publish s a).2 ≠ 0 → (publish s a).1 = s) ∧
+  (persisted s = true → persisted (publish s a).1 = true) ∧
+  (publish (publish Draft.pending 1).1 3).1 = Draft.absent
+
+theorem draftSafety : DraftSafe := by
+  intro s a
+  refine ⟨?_, ?_, rfl⟩
+  all_goals cases s <;> unfold publish <;> split <;> simp_all [persisted]
+
 end Workflow
 
 open Lean Workflow in
@@ -130,7 +161,9 @@ elab "checkWorkflow" : term => do
     (``support, ``Movement, [``includeCell]),
     (``recoverable, ``Reversible, [``transition, ``run]),
     (``rejection, ``FailClosed, [``transition]),
-    (``stable, ``NoReturn, [``transition, ``run])]
+    (``stable, ``NoReturn, [``transition, ``run]),
+    (``deferUntilUse, ``Deferred, [``publish, ``persisted]),
+    (``draftSafety, ``DraftSafe, [``publish, ``persisted])]
   let mut report := #[]
   for (proof, law, core) in required do
     let some (.thmInfo info) := env.checked.get.find? proof | throwError "missing {proof}"
@@ -157,6 +190,15 @@ def trace (start : Stage) (actions : List Nat) : IO Unit := do
     let kind := match s.stage with | .fresh | .active => 0 | .hidden => 1 | .removed => 2
     IO.println s!"T {action} {result} {kind} {s.revision} {changed.toNat}"
 
+def draftTrace (actions : List Nat) : IO Unit := do
+  let mut s := Draft.absent
+  for a in actions do
+    let (t, result) := publish s a
+    let kind := match t with | .absent => 0 | .pending => 1 | .kept => 2 | .attached => 3
+    let write := persisted t && s != t
+    IO.println s!"P {a} {result} {kind} {(persisted t).toNat} {write.toNat}"
+    s := t
+
 def main : IO Unit := do
   IO.eprintln checkWorkflow
   let v : List Int := [-2147483648,-1,0,1,2,30,31,365,2147483647]
@@ -179,3 +221,10 @@ def main : IO Unit := do
       seed := (seed * 48271) % 2147483647
       actions := actions.push (seed % 7)
     trace start actions.toList
+  for a in [:6] do for b in [:6] do for c in [:6] do draftTrace [a,b,c]
+  for _ in [:8] do
+    let mut actions := #[]
+    for _ in [:128] do
+      seed := (seed * 48271) % 2147483647
+      actions := actions.push (seed % 6)
+    draftTrace actions.toList

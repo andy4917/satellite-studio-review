@@ -24,10 +24,13 @@ public sealed partial class Workspace : IDisposable
     private readonly FileStream _lease;
     private readonly Lock _writer = new();
     private readonly string _projects;
+    private readonly bool _draftProjects;
+    private readonly Dictionary<Guid, ProjectState> _drafts = [];
 
-    public Workspace(string directory)
+    public Workspace(string directory, bool draftProjects = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        _draftProjects = draftProjects;
         string root = Path.GetFullPath(directory);
         EnsureDirectory(root);
         try
@@ -63,6 +66,12 @@ public sealed partial class Workspace : IDisposable
         lock (_writer)
         {
             string folder = ProjectDirectory(id);
+            if (_drafts.TryGetValue(id, out var draft))
+            {
+                if (draft.Name != name || dataset is not null)
+                    throw new DomainException("id_conflict", "A different import holds this project identifier.");
+                return preserveEmptyOnCancel ? Update(draft, token, advance: false) : draft.View();
+            }
             if (File.Exists(Path.Combine(folder, "project.json")))
             {
                 var existing = Open(id);
@@ -71,9 +80,13 @@ public sealed partial class Workspace : IDisposable
                     return existing;
                 throw new DomainException("id_conflict", "The project identifier already refers to a different project.");
             }
-            if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any())
-                throw new DomainException("id_conflict", "The project directory is not empty.");
+            RequireUnusedProjectPath(folder);
             var project = new ProjectState(1, id, name, DateTimeOffset.UtcNow, 1, dataset is null ? [] : [dataset]);
+            if (_draftProjects && dataset is null && !preserveEmptyOnCancel)
+            {
+                _drafts.Add(id, project);
+                return project.View();
+            }
             PublishNew(project, token);
             if (dataset is null && !preserveEmptyOnCancel) _newProjects.Add(id);
             return project.View();
@@ -104,7 +117,8 @@ public sealed partial class Workspace : IDisposable
                         summaries.Add(new(id, p.Name, p.CreatedUtc, p.Revision, p.Datasets.Length));
                 }
             }
-            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
+                or DomainException { Code: "id_conflict" })
             {
                 unreadable.Add(id);
             }
@@ -149,7 +163,17 @@ public sealed partial class Workspace : IDisposable
         CheckRedirect(_projects);
         var folder = Path.Combine(_projects, id.ToString("N"));
         CheckRedirect(folder);
+        lock (_writer)
+        {
+            if (_drafts.ContainsKey(id)) RequireUnusedProjectPath(folder);
+        }
         return folder;
+    }
+
+    private static void RequireUnusedProjectPath(string path)
+    {
+        if (Directory.Exists(path) || File.Exists(path))
+            throw new DomainException("id_conflict", "The project identifier is already in use.");
     }
 
     internal static void RequireId(Guid id)

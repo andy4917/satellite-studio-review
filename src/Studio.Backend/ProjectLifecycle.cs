@@ -47,6 +47,11 @@ public sealed partial class Workspace
 
     private ProjectState ReadActive(Guid id)
     {
+        if (_drafts.TryGetValue(id, out var draft))
+        {
+            ProjectDirectory(id);
+            return draft;
+        }
         var state = ReadState(id);
         if (state.RemovedUtc is not null)
             throw new DomainException("project_removed", "Restore this project before accessing it.");
@@ -55,32 +60,65 @@ public sealed partial class Workspace
 
     private ProjectState Current(Guid id, long revision, bool includeRemoved = false)
     {
+        if (_drafts.ContainsKey(id))
+            throw new DomainException("project_pending", "Attach data or start a job before managing this project.");
         var current = includeRemoved ? ReadState(id) : ReadActive(id);
         if (current.Revision != revision)
             throw new DomainException("revision_conflict", "Reopen the project before applying this change.", true);
         return current;
     }
 
-    private void PublishNew(ProjectState state, CancellationToken token)
+    private void RejectDraftCollision(Guid id)
     {
+        if (_drafts.ContainsKey(id))
+            throw new DomainException("id_conflict", "An unfinished import holds this project identifier.");
+    }
+
+    private void PublishNew(ProjectState state, CancellationToken token, bool promote = false, JobRecord? firstJob = null)
+    {
+        if (!promote) RejectDraftCollision(state.Id);
         string destination = ProjectDirectory(state.Id);
         string stage = Path.Combine(_projects, "." + Guid.NewGuid().ToString("N") + ".import");
+        string? job = firstJob is null ? null : Path.Combine(stage, "jobs", firstJob.Id.ToString("N"));
         token.ThrowIfCancellationRequested();
         EnsureDirectory(stage);
         try
         {
             StudioJson.Save(Path.Combine(stage, "project.json"), state, replace: false, token);
             File.Copy(Path.Combine(stage, "project.json"), Path.Combine(stage, Backup));
-            token.ThrowIfCancellationRequested();
-            if (Directory.Exists(destination))
-                throw new DomainException("id_conflict", "This project identifier is already in use.");
-            StudioJson.Commit(() => Directory.Move(stage, destination), token);
+            if (job is not null)
+            {
+                EnsureDirectory(job);
+                StudioJson.Save(Path.Combine(job, "job.json"), firstJob!, replace: false, token);
+            }
+            StudioJson.Commit(() =>
+            {
+                RequireUnusedProjectPath(destination);
+                try { Directory.Move(stage, destination); }
+                catch (IOException) when (Directory.Exists(destination) || File.Exists(destination))
+                {
+                    throw new DomainException("id_conflict", "The project identifier is already in use.");
+                }
+            }, token);
+            if (promote) _drafts.Remove(state.Id);
         }
         finally
         {
             if (Directory.Exists(stage))
             {
                 CheckRedirect(stage);
+                if (job is not null)
+                {
+                    string jobs = Path.Combine(stage, "jobs");
+                    CheckRedirect(jobs);
+                    CheckRedirect(job);
+                    if (Directory.Exists(job))
+                    {
+                        File.Delete(Path.Combine(job, "job.json"));
+                        Directory.Delete(job);
+                    }
+                    if (Directory.Exists(jobs)) Directory.Delete(jobs);
+                }
                 File.Delete(Path.Combine(stage, "project.json"));
                 File.Delete(Path.Combine(stage, Backup));
                 Directory.Delete(stage);
@@ -92,6 +130,11 @@ public sealed partial class Workspace
     {
         string dir = ProjectDirectory(state.Id);
         if (advance) state = state with { Revision = checked(state.Revision + 1) };
+        if (_drafts.ContainsKey(state.Id))
+        {
+            PublishNew(state, token, promote: true);
+            return state.View();
+        }
         StudioJson.Save(Path.Combine(dir, "project.json"), state, token: token);
         _newProjects.Remove(state.Id);
         // The primary commit is final. A failed checkpoint must never turn it into a reported cancellation.
@@ -108,17 +151,25 @@ public sealed partial class Workspace
         lock (_writer)
         {
             var project = ReadActive(id);
-            if (!project.CancelledImport) Remember(id);
+            if (!project.CancelledImport && !_drafts.ContainsKey(id)) Remember(id);
             return project.View();
         }
     }
 
-    internal Project BeginWork(Guid id)
+    internal void AcceptJob(JobRecord record, string path)
     {
         lock (_writer)
         {
-            var state = ReadActive(id);
-            return state.CancelledImport ? Update(state with { CancelledImport = false }) : state.View();
+            var state = ReadActive(record.ProjectId);
+            if (_drafts.ContainsKey(state.Id))
+            {
+                PublishNew(state, default, promote: true, firstJob: record);
+                return;
+            }
+            EnsureDirectory(Path.GetDirectoryName(path)!);
+            if (state.CancelledImport) Update(state with { CancelledImport = false });
+            StudioJson.Save(path, record, replace: false);
+            _newProjects.Remove(state.Id);
         }
     }
 
@@ -174,7 +225,8 @@ public sealed partial class Workspace
                     if (state.RemovedUtc is not null || state.CancelledImport)
                         removed.Add(new(state.Summary(), state.RemovedUtc, state.CancelledImport));
                 }
-                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
+                    or DomainException { Code: "id_conflict" })
                 {
                     unreadable.Add(id);
                 }

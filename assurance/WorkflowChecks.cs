@@ -32,7 +32,9 @@ internal static class WorkflowChecks
             "Workflow.support Workflow.Movement [Workflow.includeCell] #[propext, Quot.sound, Classical.choice]",
             "Workflow.recoverable Workflow.Reversible [Workflow.transition, Workflow.run] #[]",
             "Workflow.rejection Workflow.FailClosed [Workflow.transition] #[propext]",
-            "Workflow.stable Workflow.NoReturn [Workflow.transition, Workflow.run] #[propext]"
+            "Workflow.stable Workflow.NoReturn [Workflow.transition, Workflow.run] #[propext]",
+            "Workflow.deferUntilUse Workflow.Deferred [Workflow.publish, Workflow.persisted] #[propext]",
+            "Workflow.draftSafety Workflow.DraftSafe [Workflow.publish, Workflow.persisted] #[propext]"
         ];
         if (child.ExitCode != 0 || !expected.SequenceEqual(log.ReplaceLineEndings("\n").TrimEnd().Split('\n')))
             throw new InvalidDataException($"Workflow proof audit failed ({child.ExitCode}) {log} {text[..Math.Min(text.Length, 800)]}");
@@ -72,8 +74,79 @@ internal static class WorkflowChecks
         long seed = 240418;
         foreach (bool keep in starts)
             Trace(keep, Enumerable.Range(0, 512).Select(_ => (int)((seed = seed * 48271 % 2147483647) % 7)).ToArray());
-        if (count != 4229 || rows.ReadLine() != null) throw new InvalidDataException("Incomplete workflow replay.");
-        Console.WriteLine($"PASS · {expected.Length} workflow checks · {count} comparisons including 3082 workspace transitions");
+        if (count != 4229) throw new InvalidDataException("Incomplete workflow replay.");
+        for (int a = 0; a < 6; a++)
+            for (int b = 0; b < 6; b++)
+                for (int c = 0; c < 6; c++) DraftTrace([a, b, c]);
+        for (int i = 0; i < 8; i++)
+            DraftTrace(Enumerable.Range(0, 128).Select(_ => (int)((seed = seed * 48271 % 2147483647) % 6)).ToArray());
+        if (count != 5901 || rows.ReadLine() != null) throw new InvalidDataException("Incomplete draft replay.");
+        Console.WriteLine($"PASS · {expected.Length} workflow checks · {count} comparisons including 4754 workspace transitions");
+
+        void DraftTrace(int[] actions)
+        {
+            var dir = Directory.CreateTempSubdirectory("SatSonarDraft-");
+            Guid id = Guid.NewGuid();
+            string root = Path.Combine(dir.FullName, "projects", id.ToString("N"));
+            string path = Path.Combine(root, "project.json");
+            var store = new Workspace(dir.FullName, draftProjects: true);
+            var item = new Dataset(Guid.NewGuid(), DateTimeOffset.UtcNow, new("sample"),
+                new(1, 1, 4326, 0, 0, 1, -1), [new(2024, 1, 1)], "los", "toward", "m",
+                new(null, null, null, null), [new("sample", 1, "test")]);
+            bool clean = false;
+            int step = 0;
+            try
+            {
+                foreach (int action in actions)
+                {
+                    int result = 0;
+                    string? before = File.Exists(path) ? File.ReadAllText(path) : null;
+                    try
+                    {
+                        switch (action)
+                        {
+                            case 0: store.Create(id, "sample"); break;
+                            case 1: store.CancelInitialAttachment(new(id, 1, item.Id, item.Input)); break;
+                            case 2: store.Register(id, 1, item); break;
+                            case 3: store.Dispose(); store = new Workspace(dir.FullName, draftProjects: true); break;
+                            case 4: store.Create(id, "sample", preserveEmptyOnCancel: true); break;
+                            case 5: store.Register(id, 9, item with { Id = Guid.NewGuid() }); break;
+                            default: throw new ArgumentOutOfRangeException();
+                        }
+                    }
+                    catch (IOException error) when (error is DirectoryNotFoundException or FileNotFoundException) { result = 1; }
+                    catch (DomainException error) when (error.Code == "revision_conflict") { result = 2; }
+                    Project? project = null;
+                    try { project = store.Open(id); }
+                    catch (IOException error) when (error is DirectoryNotFoundException or FileNotFoundException) { }
+                    var list = store.List();
+                    var deleted = store.Removed();
+                    string? after = File.Exists(path) ? File.ReadAllText(path) : null;
+                    int state = project is null ? 0 : after is null ? 1 : project.Datasets.Length == 0 ? 2 : 3;
+                    if (list.Unreadable.Length + deleted.Unreadable.Length + deleted.Projects.Length != 0 ||
+                        list.Projects.Length != (after is null ? 0 : 1) ||
+                        project != null && (project.Id != id || project.Revision != (state == 3 ? 2 : 1) ||
+                            project.Datasets.Length != (state == 3 ? 1 : 0)) ||
+                        after != null && (after != File.ReadAllText(Path.Combine(root, "project.recovery.json")) ||
+                            list.Projects[0].DatasetCount != project!.Datasets.Length) ||
+                        Directory.EnumerateDirectories(Path.Combine(dir.FullName, "projects")).Count() != list.Projects.Length)
+                        throw new InvalidDataException("The draft disagrees with the project list or files.");
+                    Check('P', action, result, state, list.Projects.Length, after == before ? 0 : 1);
+                    step++;
+                }
+                clean = true;
+            }
+            catch (Exception error)
+            {
+                throw new InvalidDataException($"{error.Message} draft={string.Join(',', actions.Take(step + 1))}, {dir.FullName}", error);
+            }
+            finally
+            {
+                store.Dispose();
+                if (clean && dir.Parent?.FullName == Path.TrimEndingDirectorySeparator(Path.GetTempPath()) &&
+                    !dir.Attributes.HasFlag(FileAttributes.ReparsePoint)) dir.Delete(recursive: true);
+            }
+        }
 
         void Trace(bool keep, int[] actions)
         {

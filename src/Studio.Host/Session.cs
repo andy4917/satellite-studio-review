@@ -29,13 +29,13 @@ internal sealed class Session : IAsyncDisposable
     public ConcurrentDictionary<string, CancellationTokenSource> Pending { get; } = new(StringComparer.Ordinal);
     public SemaphoreSlim Reader { get; } = new(1, 1);
 
-    public Session(string directory, string? engine, bool offline, int? timeoutSeconds = null)
+    public Session(string directory, string? engine, bool offline, int? timeoutSeconds = null, bool draftProjects = false)
     {
         EngineTimeoutSeconds = timeoutSeconds ?? MintPyEngine.DefaultTimeoutSeconds;
         var adapter = engine is null ? null : new MintPyEngine(engine, TimeSpan.FromSeconds(EngineTimeoutSeconds));
         EngineConfigured = adapter != null;
         Offline = offline;
-        Workspace = new Workspace(directory);
+        Workspace = new Workspace(directory, draftProjects);
         Jobs = new Jobs(Workspace);
         Datasets = new Datasets(Workspace);
         Studies = new Studies(Workspace, Jobs);

@@ -51,6 +51,7 @@ internal sealed class EngineProcess : IAsyncDisposable
         };
         info.ArgumentList.Add("--workspace");
         info.ArgumentList.Add(options.Workspace);
+        info.ArgumentList.Add("--draft-projects");
         if (options.Python is { Length: > 0 } python)
         {
             info.ArgumentList.Add("--engine");

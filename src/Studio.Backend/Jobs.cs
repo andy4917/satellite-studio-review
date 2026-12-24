@@ -76,11 +76,9 @@ public sealed partial class Jobs : IAsyncDisposable
             // A previous process can stop between mkdir and the first atomic journal write.
             if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).Any())
                 throw new DomainException("id_conflict", "An incomplete job already uses this identifier.");
-            Workspace.EnsureDirectory(folder);
-            _workspace.BeginWork(projectId);
             var accepted = new JobRecord(1, projectId, jobId, process, parameters, JobStatus.Accepted,
                 DateTimeOffset.UtcNow, null, null, new("accepted", "Waiting for the compute slot.", 0), false, [], null);
-            StudioJson.Save(path, accepted, replace: false);
+            _workspace.AcceptJob(accepted, path);
             var entry = new Active(accepted);
             _active.Add((projectId, jobId), entry);
             entry.Completion = Task.Run(() => Run(entry, work));

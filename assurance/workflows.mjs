@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { randomUUID, createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { copyFileSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -20,8 +20,8 @@ const contract = json(join(root, 'contracts', 'studio-v1.schema.json'))
 assert.deepEqual(JSON.parse(execFileSync(exe, ['--schema'], { encoding: 'utf8', windowsHide: true, maxBuffer: 32 << 20 })), contract)
 const methods = contract.oneOf.filter(r => r.properties.params).map(r => r.properties.method.const).sort()
 
-async function session(name, test) {
-  const child = spawn(exe, ['--offline', '--workspace', join(dir, name)], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] })
+async function session(name, test, options = []) {
+  const child = spawn(exe, ['--offline', '--workspace', join(dir, name), ...options], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] })
   const closed = once(child, 'close')
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
   async function ask(method, params = {}, error) {
@@ -87,6 +87,69 @@ async function verify() {
     assert.deepEqual((await q('job.results', saved)).job.outputs, original)
     assert.equal((await q('study.review', saved)).source, 'current')
   })
+
+  await session('desktop', async q => {
+    const request = { ...key, name: 'Reserved' }
+    const pending = await q('project.create', request)
+    assert.deepEqual(await q('project.create', request), pending)
+    assert.equal((await q('project.open', key)).project.id, key.projectId)
+    await q('project.rename', { ...key, expectedRevision: 1, name: 'Changed' }, 'project_pending')
+    await q('project.delete', { ...key, expectedRevision: 1 }, 'project_pending')
+    await q('project.copy', { ...key, expectedRevision: 1, name: 'Other', newProjectId: randomUUID() }, 'project_pending')
+    await q('project.package', { ...key, expectedRevision: 1 }, 'project_pending')
+    await q('project.unpack', { path: zip.path, sha256: zip.sha256 }, 'id_conflict')
+    await q('project.import', { ...first, name: 'Other', input: { path: sample } }, 'id_conflict')
+    const attach = { ...first, expectedRevision: 1, input: { path: sample } }
+    await q('dataset.attach', { ...attach, input: { path: join(dir, 'absent.h5') } }, 'not_found')
+    assert.deepEqual((await q('project.list')).projects, [])
+    assert.deepEqual((await q('project.recent')).projects, [])
+    assert.deepEqual((await q('project.removed')).projects, [])
+    const ready = await q('dataset.attach', attach)
+    assert.equal(ready.revision, 2)
+    assert.deepEqual(await q('dataset.attach', attach), ready)
+    await q('project.create', { projectId: randomUUID(), name: 'Cancelled before attachment' })
+    await q('project.create', { projectId: randomUUID(), name: 'Empty', preserveEmptyOnCancel: true })
+  }, ['--draft-projects'])
+  await session('desktop', async q => {
+    const after = (await q('project.list')).projects.map(p => [p.name, p.datasetCount]).sort()
+    assert.deepEqual(after, [['Empty', 0], ['Reserved', 1]])
+  })
+
+  await session('reserved', async q => {
+    assert.deepEqual((await q('project.list')).projects, [])
+    const projects = join(dir, 'reserved', 'projects')
+    for (const before of [true, false]) {
+      for (const folder of [true, false]) {
+        const projectId = randomUUID(), request = { projectId, name: 'Hold' }
+        const dest = join(projects, projectId.replaceAll('-', ''))
+        if (!before) await q('project.create', request)
+        if (folder) mkdirSync(dest)
+        else writeFileSync(dest, 'existing', { flag: 'wx' })
+        if (before) await q('project.create', request, 'id_conflict')
+        else await q('dataset.attach', { projectId, expectedRevision: 1, datasetId: randomUUID(), input: { path: sample } }, 'id_conflict')
+        if (folder) assert.deepEqual(readdirSync(dest), [])
+        else assert.equal(readFileSync(dest, 'utf8'), 'existing')
+      }
+    }
+    assert.equal(readdirSync(projects).length, 4)
+  }, ['--draft-projects'])
+
+  await session('collision', async q => {
+    await q('project.create', { ...key, name: 'Unpublished' })
+    const part = join('projects', key.projectId.replaceAll('-', ''), 'jobs', saved.jobId.replaceAll('-', ''))
+    const other = join(dir, 'collision', part)
+    mkdirSync(other, { recursive: true })
+    const foreignJob = join(other, 'job.json')
+    const record = json(join(dir, 'source', part, 'job.json'))
+    writeFileSync(foreignJob, JSON.stringify({ ...record, status: 'accepted', startedUtc: null, finishedUtc: null, outputs: [] }))
+    const stamp = digest(foreignJob)
+    await q('project.open', key, 'id_conflict')
+    await q('job.status', saved, 'id_conflict')
+    await q('job.list', key, 'id_conflict')
+    assert.equal(digest(foreignJob), stamp)
+    assert.deepEqual(readdirSync(other), ['job.json'])
+    assert.deepEqual((await q('project.list')).unreadable, [key.projectId])
+  }, ['--draft-projects'])
 
   const path = join(dir, 'source.h5')
   let maskPath = join(dir, 'numInvIfgram.h5')

@@ -64,6 +64,7 @@ $reply.result | Select-Object title, method, requirement
 [호출 규격](../contracts/studio-v1.schema.json)에서 입력 형식을 확인할 수 있습니다. 오류는 `error.code`, 재시도 가능 여부는 `error.retryable`을 확인하세요. 배치의 응답과 종료 코드를 모두 확인합니다.
 
 - 입력 전체를 한 번에 연결할 때는 `project.import`를 사용합니다. 조회 중인 요청은 `request.cancel`, 등록된 실행 작업은 `job.dismiss`로 취소합니다. 기존 프로젝트의 한 자료만 정리할 때는 `dataset.delete`와 `dataset.restore`가 있습니다.
+- 데스크톱은 엔진을 `--draft-projects`로 시작합니다. 이름을 만든 직후에는 목록이나 디스크에 기록하지 않습니다. 첫 자료 또는 첫 작업과 함께 등록됩니다. 이 사이에 창을 닫아도 빈 항목이 남지 않습니다. 이 옵션을 쓰는 호출자가 의도적으로 빈 프로젝트를 보존하려면 `project.create`에 `preserveEmptyOnCancel: true`를 지정합니다. 옵션 없이 사용하는 기존 도구의 생성 동작은 유지됩니다.
 - 설치 상태는 `engine.installStatus`, 선택한 환경은 `engine.probe`로 확인합니다. `engine.install`은 별도 환경을 준비하므로 설치 파일을 내려받을 수 있습니다.
 - 외부 조회와 자료 수령, HyP3 주문은 서로 다른 동작입니다. `hyp3.review`로 계정, 작업 수, 크레딧과 지문을 확인하세요. 사용자 승인이 있을 때만 `hyp3.submit`으로 비용을 승인합니다. 응답이 불분명한 경우 먼저 주문 내역과 상태를 대조하세요.
 - AI 도구 연결은 선택 사항입니다. `agent.review`로 자료 범위를 검토한 후 `agent.authorize`로 허용한 스냅숏만 유효기간 안에 읽을 수 있습니다. `agent.revoke`로 허가를 철회합니다. 인증 정보와 임시 접근권은 기록이나 공유 파일에 남기지 마세요.

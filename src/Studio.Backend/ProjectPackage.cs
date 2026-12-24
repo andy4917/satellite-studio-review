@@ -180,6 +180,7 @@ public sealed partial class Workspace
             var sources = PackageSources(state, destination, out var mapped);
             if (jobs != null)
             {
+                lock (_writer) RejectDraftCollision(state.Id);
                 PermitPublication(destination, true, token);
                 string directory = Path.Combine(_projects, $".{Guid.NewGuid():N}.restore");
                 PermitPublication(directory, true, token);
@@ -231,6 +232,7 @@ public sealed partial class Workspace
             {
                 lock (_writer)
                 {
+                    RejectDraftCollision(state.Id);
                     PublishPackage(stage, destination, true, true, token);
                     stage = null;
                     return new PackageResult(info, mapped.View());
