@@ -30,25 +30,10 @@ public static partial class GeoRaster
         {
             var (row, column, height, width) = window;
             var grid = info.Grid;
-            if (!window.Fits(grid.Height, grid.Width))
-                throw new ArgumentOutOfRangeException(nameof(window), "Window extends outside the source grid.");
-
-            var raw = new double[height * width];
-            Check(band.ReadRaster(column, row, width, height, raw, width, height, 0, 0));
-            token.ThrowIfCancellationRequested();
-            byte[]? mask = null;
-            var maskFlags = band.GetMaskFlags();
-            if (maskFlags != GdalConst.GMF_ALL_VALID && maskFlags != GdalConst.GMF_NODATA)
-            {
-                mask = new byte[raw.Length];
-                using var maskBand = band.GetMaskBand();
-                CheckBlockSize(maskBand);
-                Check(maskBand.ReadRaster(column, row, width, height, mask, width, height, 0, 0));
-            }
+            var raw = ReadValues(band, info, window, token);
             var values = new double?[raw.Length];
             for (var i = 0; i < raw.Length; i++)
-                if (double.IsFinite(raw[i]) && raw[i] != info.NoDataValue && (mask is null || mask[i] != 0))
-                    values[i] = raw[i];
+                if (double.IsFinite(raw[i])) values[i] = raw[i];
             var subset = grid with
             {
                 Height = height,
@@ -58,6 +43,49 @@ public static partial class GeoRaster
             };
             return new GeoRasterTile(info, subset, window, values);
         }, sourceVersion);
+    }
+
+    public static void Visit(string path, Action<GeoRasterInfo, Func<RasterWindow, double[]>> consume,
+        CancellationToken token = default, string? sourceVersion = null)
+    {
+        ArgumentNullException.ThrowIfNull(consume);
+        Read(path, token, (band, info) =>
+        {
+            bool active = true;
+            try
+            {
+                consume(info, window =>
+                {
+                    ObjectDisposedException.ThrowIf(!active, band);
+                    return ReadValues(band, info, window, token);
+                });
+            }
+            finally { active = false; }
+            return true;
+        }, sourceVersion);
+    }
+
+    private static double[] ReadValues(Band band, GeoRasterInfo info, RasterWindow window, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var (row, column, height, width) = window;
+        if (!window.Fits(info.Grid.Height, info.Grid.Width) || (long)width * height > MaxWindowPixels)
+            throw new ArgumentOutOfRangeException(nameof(window), "Window exceeds the source grid or tile limit.");
+        var raw = new double[height * width];
+        Check(band.ReadRaster(column, row, width, height, raw, width, height, 0, 0));
+        byte[]? mask = null;
+        var flags = band.GetMaskFlags();
+        if (flags != GdalConst.GMF_ALL_VALID && flags != GdalConst.GMF_NODATA)
+        {
+            mask = new byte[raw.Length];
+            using var maskBand = band.GetMaskBand();
+            CheckBlockSize(maskBand);
+            Check(maskBand.ReadRaster(column, row, width, height, mask, width, height, 0, 0));
+        }
+        for (int i = 0; i < raw.Length; i++)
+            if (!double.IsFinite(raw[i]) || raw[i] == info.NoDataValue || mask?[i] == 0) raw[i] = double.NaN;
+        token.ThrowIfCancellationRequested();
+        return raw;
     }
 
     private static T Read<T>(string path, CancellationToken token, Func<Band, GeoRasterInfo, T> read,
