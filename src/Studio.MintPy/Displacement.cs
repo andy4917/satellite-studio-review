@@ -3,7 +3,8 @@ namespace Studio.MintPy;
 public sealed partial class MintPyEngine
 {
     private sealed record Displacement(string EngineVersion, int Width, int Height, string[] Dates,
-        bool HasVelocity, bool HasTimeSeries, int? RefRow, int? RefColumn, string? RefDate);
+        bool Loaded, bool HasVelocity, bool HasTimeSeries, int? RefRow, int? RefColumn, string? RefDate,
+        int RowOffset, int ColumnOffset);
 
     private string OutputRoot(string path, string? inputDirectory = null)
     {
@@ -23,8 +24,8 @@ public sealed partial class MintPyEngine
             !dates.Select(day => day.Replace("-", "")).SequenceEqual(data.Dates))
             throw new MintPyException("invalid_output",
                 "MintPy did not return finite displacement on the requested acquisition dates and grid.", 0, run.LogPath);
-        return run.Result(data.EngineVersion, ["timeseries.h5", "velocity.h5"],
+        return run.Result(data.EngineVersion, ["timeseries.h5", "velocity.h5", "validation.json"],
             "temporalCoherence.h5", "maskTempCoh.h5", "numInvIfgram.h5",
-            "corrections.json", "correction_velocity_change.tif");
+            "corrections.json", "correction_velocity_change.tif", "displacement.he5");
     }
 }

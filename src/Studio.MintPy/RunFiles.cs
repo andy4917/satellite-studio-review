@@ -3,14 +3,17 @@ using System.Text.Json;
 
 namespace Studio.MintPy;
 
-internal sealed class RunFiles
+internal sealed class RunFiles : IDisposable
 {
+    private bool _complete;
+    private readonly string _root;
     public string Folder { get; }
     public string LogPath => Path.Combine(Folder, "engine.log");
 
     public RunFiles(string root, string prefix)
     {
-        Folder = Path.Combine(root, $"{prefix}_{Guid.NewGuid():N}");
+        _root = LocalPaths.Absolute(root);
+        Folder = Path.Combine(_root, $"{prefix}_{Guid.NewGuid():N}");
         Directory.CreateDirectory(Folder);
         using var log = new FileStream(LogPath, FileMode.CreateNew, FileAccess.Write);
     }
@@ -47,6 +50,32 @@ internal sealed class RunFiles
                 throw new MintPyException("invalid_output", $"Missing or empty engine output: {name}.", 0, LogPath);
             outputs.Add(path);
         }
+        _complete = true;
         return new EngineResult(Folder, outputs.AsReadOnly(), LogPath, version);
+    }
+
+    public void Dispose()
+    {
+        if (_complete || !Directory.Exists(Folder)) return;
+        try
+        {
+            var dir = new DirectoryInfo(LocalPaths.Absolute(Folder));
+            if (dir.Parent?.FullName != _root) throw new IOException("Unexpected processing directory.");
+            foreach (var file in dir.EnumerateFileSystemInfos())
+            {
+                if (file.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                    throw new IOException("Unexpected redirect in the private processing directory.");
+                if (file is DirectoryInfo child &&
+                    (child.Name is "inputs_source" or "inputs" or "uncorrected" or "weather" ||
+                     child.Name.StartsWith("sme2_", StringComparison.Ordinal) &&
+                     Guid.TryParseExact(child.Name[5..], "N", out _)))
+                    child.Delete(recursive: true);
+                else if (file is FileInfo item && item.Extension is ".h5" or ".he5" or ".tif") item.Delete();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            throw new MintPyException("cleanup_failed", "Private working files could not be released.", logPath: LogPath, inner: ex);
+        }
     }
 }

@@ -9,6 +9,7 @@ public sealed partial class MintPyEngine
         WithDeadlineAsync(async token =>
         {
             ArgumentNullException.ThrowIfNull(request);
+            CheckSettings(request.MemoryGb, request.LastStep);
             var root = OutputRoot(request.OutputRoot);
             var area = Bounds(request.Area);
             var dem = LocalPaths.Absolute(request.DemFile);
@@ -26,11 +27,19 @@ public sealed partial class MintPyEngine
             if (request.Troposphere) corrections.Add("troposphere");
             if (request.Tides) corrections.Add("tides");
 
+            if (corrections.Any(name => !inspection.Details.Corrections.Contains(name)))
+                throw new MintPyException("missing_correction", "The requested correction is unavailable on one or more GUNW pairs.");
+
             // The loader can create hard links. Give it only private working copies.
-            var run = new RunFiles(root, "gunw");
+            using var run = new RunFiles(root, "gunw");
             var inputs = Directory.CreateDirectory(Path.Combine(run.Folder, "inputs_source")).FullName;
             var files = new string[source.Files.Length];
-            for (var index = 0; index < files.Length; index++)
+            if (request.ResumeFiles is not null)
+            {
+                await CopyStageAsync(request.ResumeFiles, run.Folder, token).ConfigureAwait(false);
+                files = source.Files;
+            }
+            for (var index = 0; request.ResumeFiles is null && index < files.Length; index++)
             {
                 progress?.Report(new EngineProgress("StageGunw", $"Copying pair {index + 1} of {files.Length}."));
                 files[index] = Path.Combine(inputs, $"pair_{index:D5}.h5");
@@ -42,20 +51,42 @@ public sealed partial class MintPyEngine
             if (request.ExpectedDemSha256 is { } approved &&
                 !string.Equals(demSha256, approved, StringComparison.OrdinalIgnoreCase))
                 throw new MintPyException("input_changed", "DEM contents changed after inspection. Review the DEM again.");
-            var job = new { run.Folder, files, demFile, area, corrections, request.DemError };
+            var job = new
+            {
+                run.Folder,
+                files,
+                demFile,
+                area,
+                corrections,
+                request.DemError,
+                inspection.Dates,
+                request.MemoryGb,
+                end = EndStep(request.LastStep),
+                resume = request.ResumeFiles is not null
+            };
             await run.WriteProvenanceAsync(new
             {
                 inspection,
-                originalFiles = source.Files,
-                dem,
+                originalFiles = source.Files.Select(source.ContentReference),
                 demSha256,
                 request.EllipsoidConfirmed,
-                job
+                area,
+                corrections,
+                request.DemError,
+                request.MemoryGb,
+                request.LastStep,
+                resumed = request.ResumeFiles is not null
             }, token).ConfigureAwait(false);
             var result = await Worker.InvokeAsync<Displacement>(_python, Operation.RunGunw,
                 job, run.LogPath, progress, token).ConfigureAwait(false);
-            if (corrections.Count > 0) VerifyCorrections(run, corrections);
-            return DisplacementResult(run, result, inspection.Dates);
+            if (request.ResumeFiles is not null)
+            {
+                source.EnsureCurrent(ObservationFiles.Nisar(source.Files, token));
+                var verify = ObservationFiles.Nisar(source.Files, token);
+                await verify.FingerprintAsync(inspection.Fingerprint, progress, token).ConfigureAwait(false);
+            }
+            if (request.LastStep != ProcessingStep.LoadData && corrections.Count > 0) VerifyCorrections(run, corrections);
+            return VerifiedStage(run, result, request.LastStep, inspection.Dates);
         }, cancellationToken);
 
     private static void VerifyCorrections(RunFiles run, IReadOnlyList<string> corrections)

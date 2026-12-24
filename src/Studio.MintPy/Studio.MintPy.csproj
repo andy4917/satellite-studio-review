@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <Import Project="Python/Origins.props" />
   <ItemGroup>
-    <Content Include="Python/worker.py;@(ImportedHelper)"
+    <EmbeddedResource Include="Distribution.lock" LogicalName="Studio.MintPy.Distribution.lock" />
+    <Content Include="Python/worker.py;Python/science_input.py;Python/soil_tiles.py;@(ImportedHelper)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="CheckImportedHelpers" BeforeTargets="PrepareForBuild">

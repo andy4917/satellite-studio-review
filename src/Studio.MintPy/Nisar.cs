@@ -36,7 +36,7 @@ public sealed partial class MintPyEngine
             var area = request.Area is null ? null : Bounds(request.Area);
             var (source, inspection) = await CheckedProductsAsync(request.Files, "SME2", request.ExpectedFingerprint,
                 progress, token).ConfigureAwait(false);
-            var run = new RunFiles(root, "sme2");
+            using var run = new RunFiles(root, "sme2");
             var job = new { source.Files, run.Folder, area, request.QualityOnly };
             var receipt = new { files = source.Files.Select(source.ContentReference), area, request.QualityOnly };
             await run.WriteProvenanceAsync(new { inspection, job = receipt }, token).ConfigureAwait(false);

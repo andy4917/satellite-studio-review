@@ -82,25 +82,40 @@ def _annotate(root, selected, dem_error):
 
 def run(root, request):
     os.chdir(root)
+    from science_input import validate_stack, write_validation
+
     west, south, east, north = request["aoi_wgs84"]
-    load_nisar(
-        SimpleNamespace(
-            input_files=_staged_inputs(root, request),
-            dem_file=request["dem"],
-            mask_file=None,
-            out_dir=str(root),
-            update_mode=True,
-            frequency=request["frequency"],
-            polarization=request["polarization"],
-            subset_lon=[west, east],
-            subset_lat=[south, north],
+    if not request["resume"]:
+        load_nisar(
+            SimpleNamespace(
+                input_files=_staged_inputs(root, request),
+                dem_file=request["dem"],
+                mask_file=None,
+                out_dir=str(root),
+                update_mode=True,
+                frequency=request["frequency"],
+                polarization=request["polarization"],
+                subset_lon=[west, east],
+                subset_lat=[south, north],
+            )
         )
-    )
 
     from mintpy.cli.smallbaselineApp import main as sbas
 
     selected = request["corrections"]
     dem_error = request["dem_error"]
+    final = request["end"]
+    loaded = validate_stack(root, request["dates"])
+    loaded.update(resumed=request["resume"], memoryGb=request["memory_gb"], area=request["aoi_wgs84"],
+                  corrections=selected, demError=dem_error)
+    if selected:
+        from nisar_corrections import prepare, comparison
+
+        report = prepare(root, selected, verify_only=final == "load_data")
+        loaded.update(commonValidPixels=report["common_valid_pixels"], reference=report["reference_yx"])
+    write_validation(root, loaded)
+    if final == "load_data":
+        return loaded
     settings = """mintpy.load.processor = nisar
 mintpy.troposphericDelay.method = no
 mintpy.topographicResidual = no
@@ -108,11 +123,11 @@ mintpy.deramp = no
 mintpy.solidEarthTides = no
 mintpy.ionosphericDelay.method = no
 mintpy.plot = no
+mintpy.compute.cluster = none
+mintpy.save.kmz = no
 """
+    settings += f"mintpy.compute.maxMemory = {request['memory_gb']}\n"
     if selected:
-        from nisar_corrections import prepare, comparison
-
-        report = prepare(root, selected)
         row, col = report["reference_yx"]
         settings += f"mintpy.reference.yx = {row},{col}\n"
         raw = root / "uncorrected"
@@ -121,6 +136,8 @@ mintpy.plot = no
         sbas([str(raw_config), "--dir", str(raw), "--start", "modify_network", "--end", "velocity"])
         os.chdir(root)
 
+    if final == "hdfeos5":
+        settings += "mintpy.save.hdfEos5 = yes\n"
     if dem_error:
         dates = {
             item["metadata"][key][:10]
@@ -157,3 +174,4 @@ mintpy.plot = no
         report["dem_error"] = bool(dem_error)
         comparison(root, report)
     _annotate(root, selected, dem_error)
+    return loaded

@@ -172,16 +172,28 @@ internal static class Operations
         Async<AgentApproval, AgentGrant>("agent.authorize", (s, p, t) => s.Agents.AuthorizeAsync(p, t), reads: true);
         Sync<Empty, AgentStatus>("agent.status", (s, _, _) => s.Agents.Status());
         Async<Empty, bool>("agent.revoke", (s, _, _) => s.Agents.RevokeAsync());
+        Sync<InstallationQuery, InstallationState>("engine.installStatus", (_, p, _) => EngineInstaller.Status(p.LastVerified));
+        Async<EngineInstall, InstallationState>("engine.install", (s, p, t) => EngineInstaller.InstallAsync(p, s.Offline, t));
         Async<Empty, EngineInfo>("engine.probe", (s, _, t) => s.Engines.RequireEngine().ProbeAsync(cancellationToken: t), reads: true);
         Async<FileInput, HyP3Inspection>("engine.hyp3.inspect", (s, p, t) =>
             s.Engines.RequireEngine().InspectHyP3Async(p.Path, cancellationToken: t), reads: true);
+        Async<FileInput, NisarFolderInspection>("engine.nisar.folder", (s, p, t) =>
+            s.Engines.RequireEngine().InspectNisarFolderAsync(p.Path, t), reads: true);
+        Async<FileInput, AuxiliaryFile>("engine.auxiliary.inspect", (_, p, t) =>
+            MintPyEngine.InspectAuxiliaryAsync(p.Path, t), reads: true);
         Async<InspectNisar, NisarInspection>("engine.nisar.inspect", (s, p, t) =>
             s.Engines.RequireEngine().InspectNisarAsync(p.Files, cancellationToken: t), reads: true);
         Async<FileInput, DemInspection>("engine.dem.inspect", (_, p, t) =>
             EngineRuns.InspectDemAsync(p.Path, t), reads: true);
+        Async<HyP3Run, JobRecord>("engine.hyp3.validate", (s, p, _) => s.Engines.StartAsync(p, validate: true));
+        Async<GunwRun, JobRecord>("engine.gunw.validate", (s, p, _) => s.Engines.StartAsync(p, validate: true));
         Async<HyP3Run, JobRecord>("engine.hyp3.run", (s, p, _) => s.Engines.StartAsync(p));
         Async<GunwRun, JobRecord>("engine.gunw.run", (s, p, _) => s.Engines.StartAsync(p));
         Async<Sme2Run, JobRecord>("engine.sme2.run", (s, p, _) => s.Engines.StartAsync(p));
+
+        Async<JobKey, SoilSeries>("engine.sme2.series", (s, p, t) => s.Engines.ObservationsAsync(p.ProjectId, p.JobId, t), reads: true);
+        Async<Sme2Window, SoilTile>("engine.sme2.window", (s, p, t) => s.Engines.WindowAsync(p, t), reads: true);
+        Async<Sme2Export, JobRecord>("engine.sme2.export", (s, p, _) => s.Engines.StartAsync(p));
 
         Sync<ProjectKey, JobIndex>("job.list", (s, p, _) => s.Jobs.List(p.ProjectId));
         Sync<JobKey, JobRecord>("job.status", (s, p, _) => s.Jobs.Get(p.ProjectId, p.JobId));

@@ -9,12 +9,13 @@
                     Sha256="644A32D353184987C7D976D78D8A4870B5DFB6A88534C2AFF8FDDBFEAE9B1679" />
     <ImportedHelper Include="Python/studio_nisar/gunw.py" Origin="docs/nisar_engine.py"
                     OriginalSha256="F3E5A85F018FB1AA7D0B2D3C9F6A45A070E9F9BF2B5D1E0894BF54BA18D277C8"
-                    Sha256="CCA742FDB02395BDF41F14459F106D27745EE53BC47F89512F9BBFC99E086AA7" />
+                    Sha256="C3FD2F4FD36A32FEAFDF5395A6C4DB8D53DD701277D0C5934F79EB9C2328D2EE" />
     <ImportedHelper Include="Python/prep_nisar.py" Origin="docs/prep_nisar.py"
                     OriginalSha256="987CDC9843C46E1EE826F0DF04D75AE882E5E89FDC377CBAE55E228CF4641B50"
                     Sha256="1197171D220AE8CD27BF562A9CD6079FC37377B1246768395B750623BF789B13" />
     <ImportedHelper Include="Python/nisar_corrections.py" Origin="docs/nisar_corrections.py"
-                    Sha256="A9684CFE4AA74C8046E6EF3330475B3A170DAA61B171482EEF0CA23BD6B22296" />
+                    OriginalSha256="A9684CFE4AA74C8046E6EF3330475B3A170DAA61B171482EEF0CA23BD6B22296"
+                    Sha256="D90F903D433E184DCA5D8C954544FADCC63B46063AC36D2FE6C844C662DFB49F" />
     <ImportedHelper Include="Python/studio_nisar/products.py" Origin="satellite_studio_v4/input/products.py"
                     Sha256="60A28BF277EF9C8FA1CC7B6A7BD26299914133440D9954EFF08A964180CC892D" />
     <ImportedHelper Include="Python/studio_nisar/analysis.py" Origin="satellite_studio_v4/input/analysis.py"

@@ -15,32 +15,59 @@ public sealed partial class MintPyEngine
                 .ConfigureAwait(false);
             if (!inspection.Ready)
                 throw new MintPyException("invalid_inputs", string.Join(Environment.NewLine, inspection.Issues));
+            CheckSettings(request, inspection);
             var pixel = request.ReferencePixel;
             if (pixel is not null && ((uint)pixel.Row >= inspection.Height || (uint)pixel.Column >= inspection.Width))
                 throw new ArgumentException("The reference pixel must be inside the checked grid.");
             string? date = request.ReferenceDate?.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture);
             if (date is not null && !inspection.Dates.Contains(date))
                 throw new ArgumentException("The reference date must be a checked acquisition.");
-            var run = new RunFiles(root, "hyp3");
-            await StagePairsAsync(input, pairs, source, run, pixel, date, progress, token).ConfigureAwait(false);
+            using var run = new RunFiles(root, "hyp3");
+            if (request.ResumeFiles is not null)
+                await CopyStageAsync(request.ResumeFiles, run.Folder, token).ConfigureAwait(false);
+            await StagePairsAsync(input, pairs, source, run, request, date, progress, token).ConfigureAwait(false);
             source.EnsureCurrent(ObservationFiles.HyP3(input, token));
-            await run.WriteProvenanceAsync(new { input, inspection, pairs, request.ReferencePixel, request.ReferenceDate },
+            await run.WriteProvenanceAsync(new
+            {
+                inspection,
+                request.ReferencePixel,
+                request.ReferenceDate,
+                request.Area,
+                request.MemoryGb,
+                request.LastStep,
+                resumed = request.ResumeFiles is not null
+            },
                 token).ConfigureAwait(false);
             var result = await Worker.InvokeAsync<Displacement>(_python, Operation.RunHyP3,
-                new { run.Folder }, run.LogPath, progress, token).ConfigureAwait(false);
-            if ((pixel is not null && (pixel.Row != result.RefRow || pixel.Column != result.RefColumn)) ||
-                (date is not null && date != result.RefDate))
+                new
+                {
+                    run.Folder,
+                    inspection.Dates,
+                    request.ReferencePixel,
+                    area = request.Area is null ? null : Bounds(request.Area),
+                    end = EndStep(request.LastStep),
+                    resume = request.ResumeFiles is not null,
+                    ion = request.Settings?.IonosphereStack is not null,
+                    weather = request.Settings?.Weather is not null
+                }, run.LogPath, progress, token).ConfigureAwait(false);
+            if (request.LastStep != ProcessingStep.LoadData &&
+                ((pixel is not null && (result.RefRow is null || result.RefColumn is null ||
+                  ReferencePixel.Local(pixel.Row, result.RowOffset, result.Height) != result.RefRow ||
+                  ReferencePixel.Local(pixel.Column, result.ColumnOffset, result.Width) != result.RefColumn)) ||
+                 (date is not null && date != result.RefDate)))
                 throw new MintPyException("reference_mismatch", "MintPy did not apply the requested reference.", 0, run.LogPath);
-            return DisplacementResult(run, result, inspection.Dates, inspection.Width, inspection.Height);
+            if (request.Area is null && (result.Width != inspection.Width || result.Height != inspection.Height))
+                throw new MintPyException("invalid_output", "Unexpected HyP3 grid size.");
+            return VerifiedStage(run, result, request.LastStep, inspection.Dates);
         }, cancellationToken);
 
     private static async Task StagePairsAsync(string input, Pair[] pairs, ObservationFiles files, RunFiles run,
-        ReferencePixel? pixel, string? date,
+        HyP3Request request, string? date,
         IProgress<EngineProgress>? progress, CancellationToken token)
     {
         var geometry = new Dictionary<string, string>();
         var components = 0;
-        for (var index = 0; index < pairs.Length; index++)
+        for (var index = 0; request.ResumeFiles is null && index < pairs.Length; index++)
         {
             token.ThrowIfCancellationRequested();
             var pair = pairs[index];
@@ -67,10 +94,21 @@ public sealed partial class MintPyEngine
                 if (key is not null) geometry.TryAdd(key, $"{relative}/{name}");
             }
         }
-        if (!geometry.ContainsKey("demFile"))
+        if (request.ResumeFiles is null && !geometry.ContainsKey("demFile"))
             throw new MintPyException("invalid_inputs", "The staged observations do not include a DEM.");
 
-        // Fixed offline template. Only normalized, app-created relative paths are used.
+        if (request.Settings?.IonosphereStack is { } ion && request.ResumeFiles is null)
+        {
+            var target = Directory.CreateDirectory(Path.Combine(run.Folder, "inputs")).FullName;
+            await CopyAuxiliaryAsync(ion, Path.Combine(target, "ionStack.h5"), token).ConfigureAwait(false);
+        }
+        if (request.Settings?.Weather is { } weather)
+        {
+            var target = Directory.CreateDirectory(Path.Combine(run.Folder, "weather", "ERA5")).FullName;
+            foreach (var grib in weather)
+                await CopyAuxiliaryAsync(grib, Path.Combine(target, Path.GetFileName(grib.Path)), token).ConfigureAwait(false);
+        }
+
         var config = new StringBuilder()
             .AppendLine("mintpy.load.processor = hyp3")
             .AppendLine("mintpy.load.unwFile = inputs_source/*/*_unw_phase.tif")
@@ -78,15 +116,8 @@ public sealed partial class MintPyEngine
             .AppendLine(components == pairs.Length
                 ? "mintpy.load.connCompFile = inputs_source/*/*_conncomp.tif" : "mintpy.load.connCompFile = no")
             .AppendLine("mintpy.compute.cluster = none")
-            .AppendLine("mintpy.plot = no")
-            .AppendLine("mintpy.troposphericDelay.method = no")
-            .AppendLine("mintpy.topographicResidual = no")
-            .AppendLine("mintpy.ionosphericDelay.method = no")
-            .AppendLine("mintpy.solidEarthTides = no")
-            .AppendLine("mintpy.unwrapError.method = no")
-            .AppendLine("mintpy.deramp = no");
-        if (pixel is not null)
-            config.AppendLine(FormattableString.Invariant($"mintpy.reference.yx = {pixel.Row},{pixel.Column}"));
+            .AppendLine("mintpy.plot = no");
+        WriteSettings(config, request);
         if (date is not null) config.AppendLine($"mintpy.reference.date = {date}");
         foreach (var (key, path) in geometry) config.AppendLine($"mintpy.load.{key} = {path}");
         await File.WriteAllTextAsync(Path.Combine(run.Folder, "studio.cfg"), config.ToString(), token)

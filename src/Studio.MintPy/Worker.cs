@@ -84,12 +84,13 @@ internal static class Worker
         env["GDAL_DATA"] = Path.Combine(root, "Library", "share", "gdal");
         env["PROJ_NETWORK"] = "OFF";
         env["GDAL_PAM_ENABLED"] = "NO";
+        env["GDAL_CACHEMAX"] = "64";
         env["MPLBACKEND"] = "Agg";
         env["QT_QPA_PLATFORM"] = "offscreen";
         return start;
     }
 
-    private static async Task ExecuteAsync(ProcessStartInfo start, string stage, string? logPath,
+    internal static async Task ExecuteAsync(ProcessStartInfo start, string stage, string? logPath,
         IProgress<EngineProgress>? progress, CancellationToken token)
     {
         using var log = logPath is null ? null : new StreamWriter(logPath, append: true) { AutoFlush = true };
