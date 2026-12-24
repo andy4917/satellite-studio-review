@@ -170,6 +170,9 @@ internal static class Operations
         Report<PlateReport>("result.plates", "plates.json");
         Report<SlopeReport>("result.slope", "slope.json");
         Report<EngineReport>("result.engine", "engine.json");
+        Async<BoundaryRequest, JobRecord>("analysis.boundaries", (s, p, _) => s.Studies.StartAsync(p));
+        Report<BoundaryReport>("result.boundaries", "boundaries.json");
+        Async<SpatialWindow, BoundaryTile>("boundary.window", (s, p, t) => s.Studies.BoundaryWindowAsync(p, t), reads: true);
         return methods;
     }
 }
