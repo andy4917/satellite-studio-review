@@ -229,6 +229,8 @@ internal static class Operations
         Report<FieldReport>("result.comparison", "comparison.json");
         Report<ComparisonBasis>("study.basis", "basis.json");
         Report<RegionReport>("result.regions", "regions.json");
+        Async<RegionEvidenceQuery, RegionEvidence>("result.regionEvidence",
+            (s, p, t) => s.Studies.RegionEvidenceAsync(p, t), reads: true);
         Report<PlateReport>("result.plates", "plates.json");
         Report<SlopeReport>("result.slope", "slope.json");
         Report<CatalogAreaReport>("result.area", "products/aoi-export.json");

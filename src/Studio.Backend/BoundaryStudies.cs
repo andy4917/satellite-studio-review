@@ -194,7 +194,7 @@ public sealed partial class Studies
     }
 
     private static (DateOnly[] Dates, RegionScan Scan) SpatialSeries(
-        Dataset input, SpatialConditions? conditions, CancellationToken token)
+        Dataset input, SpatialConditions? conditions, CancellationToken token, RasterWindow? area = null)
     {
         var basis = conditions?.RelativeTo;
         var excludes = conditions?.Exclude ?? [];
@@ -223,16 +223,21 @@ public sealed partial class Studies
                     samples = samples with { Dates = dates, ValuesMeters = values };
                 }
                 consume(samples, offset);
-            }, basis?.Point, point => transform = new RelativeSeries(input.Dates, input.Component, point, basis?.Date));
+            }, basis?.Point, point => transform = new RelativeSeries(input.Dates, input.Component, point, basis?.Date), area);
         }
         return (dates, Scan);
     }
 
     private static void VisitSpatial(Dataset input, CancellationToken token, Action<RasterSeries, int> consume,
-        StudyPoint? reference = null, Action<RasterSeries>? setReference = null)
+        StudyPoint? reference = null, Action<RasterSeries>? setReference = null, RasterWindow? window = null)
     {
         int offset = 0;
         var area = SourceWindow(input);
+        if (window is not null)
+        {
+            if (!window.Fits(area.Height, area.Width)) throw new ArgumentOutOfRangeException(nameof(window));
+            area = window with { Row = area.Row + window.Row, Column = area.Column + window.Column };
+        }
         Datasets.Scan(input, reference, setReference ?? (_ => { }), strip =>
         {
             var tile = strip.Window;
@@ -241,7 +246,7 @@ public sealed partial class Studies
                 throw GridChanged();
             consume(strip, offset);
             offset = checked(offset + strip.Network.Length);
-        }, token, null);
+        }, token, null, window);
         if (offset != (long)area.Width * area.Height) throw GridChanged();
     }
 
