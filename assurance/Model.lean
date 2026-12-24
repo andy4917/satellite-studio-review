@@ -192,6 +192,30 @@ theorem advance : Progress := by
   dsimp only [extent]
   split <;> first | omega | split <;> omega
 
+def versionMatches (wanted : Option Nat) (current : Nat) : Bool :=
+  match wanted with | none => true | some n => decide (n = current)
+
+def VersionConsistency : Prop :=
+  (∀ v, versionMatches none v = true ∧ versionMatches (some v) v = true) ∧
+  ∀ v a b, versionMatches (some v) a = true → versionMatches (some v) b = true → a = b
+
+theorem sameVersion : VersionConsistency := by
+  constructor
+  · intro v; exact ⟨rfl, decide_eq_true (Eq.refl v)⟩
+  · intro v a b ha hb
+    exact (of_decide_eq_true ha : v = a).symm.trans (of_decide_eq_true hb)
+
+def withinLimit (velocity : Bool) (cells : Nat) : Bool :=
+  decide (cells ≤ 536870912 / (if velocity then 29 else 21))
+
+def OutputBudget : Prop := ∀ v cells,
+  withinLimit v cells = true ↔ cells * (if v then 29 else 21) ≤ 536870912
+
+theorem capacity : OutputBudget := by
+  intro v cells
+  cases v <;> simp only [withinLimit, decide_eq_true_eq] <;>
+    apply Nat.le_div_iff_mul_le <;> decide
+
 end Desk
 
 -- Compare the kernel declaration against the named proposition. Inspect every local
@@ -210,7 +234,9 @@ elab "reviewLaws" : term => do
     (``extendRow, ``RowExtension, [``adjacent, ``within]),
     (``excluded, ``NoFit, [``skipFit, ``cell, ``Desk.read, ``adjust, ``offset]),
     (``reuse, ``BudgetSafety, [``covers]),
-    (``advance, ``Progress, [``extent])]
+    (``advance, ``Progress, [``extent]),
+    (``sameVersion, ``VersionConsistency, [``versionMatches]),
+    (``capacity, ``OutputBudget, [``withinLimit])]
   for (proof, law, core) in required do
     let some (.thmInfo info) := env.checked.get.find? proof | throwError "missing proof {proof}"
     unless info.type == mkConst law do throwError "expected {proof} to prove {law}"
@@ -293,3 +319,15 @@ def main : IO Unit := do
   for size in [1:7] do for start in [0, 3, 2147483647 - size] do
     for cap in [1:5] do for align in [1:5] do walk start size cap align
   walk (2147483647 - 65536) 65536 0 0
+  let versions : List (Option Nat) := [none, some 0, some 1, some 2]
+  for want in versions do for actual in [:3] do
+    emit ["version", (want.map toString).getD "NA", toString actual, digit (versionMatches want actual)]
+  let mut state := 1207009
+  for _ in [:4096] do
+    state := (state * 48271) % 2147483647
+    let want := versions[state % 4]!
+    let actual := state / 4 % 3
+    emit ["version", (want.map toString).getD "NA", toString actual, digit (versionMatches want actual)]
+  for velocity in flags do
+    for n in [1,18512789,18512790,18512791,20000000,25565280,25565281,25565282,2147483647] do
+      emit ["capacity", digit velocity, toString n, digit (withinLimit velocity n)]

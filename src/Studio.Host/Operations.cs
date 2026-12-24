@@ -15,7 +15,7 @@ internal sealed record ProjectKey(Guid ProjectId);
 internal sealed record ProjectDetail(Project Project, JobRecord[] Jobs, UnreadableJob[] UnreadableJobs);
 internal sealed record FileInput(string Path);
 internal sealed record InspectRaster(string Path, string Dataset = "timeseries");
-internal sealed record RasterRead(string Path, RasterWindow Window);
+internal sealed record RasterRead(string Path, RasterWindow Window, string? SourceVersion = null);
 internal sealed record VelocityWindowsRequest(VelocityInput Input, SourceFingerprint[] Sources, RasterWindow[] Windows);
 internal sealed record LocatePoint(Guid ProjectId, Guid DatasetId, double Longitude, double Latitude);
 internal sealed record Location(RasterCell? Cell);
@@ -89,7 +89,7 @@ internal static class Operations
         Sync<FileInput, GeoRasterInfo>("geotiff.inspect", (_, p, t) =>
             GeoRaster.Inspect(LocalPaths.Absolute(p.Path), t), reads: true);
         Sync<RasterRead, GeoRasterTile>("geotiff.window", (_, p, t) =>
-            GeoRaster.ReadWindow(LocalPaths.Absolute(p.Path), p.Window, t), reads: true);
+            GeoRaster.ReadWindow(LocalPaths.Absolute(p.Path), p.Window, t, p.SourceVersion), reads: true);
         Sync<LocatePoint, Location>("dataset.locate", (s, p, _) =>
             new(GeoRaster.Locate(s.Workspace.Find(p.ProjectId, p.DatasetId).Grid, p.Longitude, p.Latitude)));
         Sync<DatasetKey, Studio.Gis.GeoBounds>("dataset.bounds", (s, p, _) =>

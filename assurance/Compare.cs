@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Studio.Backend;
+using Studio.Gis;
 using Studio.Raster;
 using Studio.Science;
 
@@ -49,7 +50,9 @@ static async Task Compare()
         "Desk.extendRow proves Desk.RowExtension using [Desk.adjacent, Desk.within] with axioms #[Quot.sound, propext, Classical.choice]",
         "Desk.excluded proves Desk.NoFit using [Desk.skipFit, Desk.cell, Desk.read, Desk.adjust, Desk.offset] with axioms #[propext, Quot.sound]",
         "Desk.reuse proves Desk.BudgetSafety using [Desk.covers] with axioms #[propext, Quot.sound]",
-        "Desk.advance proves Desk.Progress using [Desk.extent] with axioms #[Classical.choice, propext, Quot.sound]"
+        "Desk.advance proves Desk.Progress using [Desk.extent] with axioms #[Classical.choice, propext, Quot.sound]",
+        "Desk.sameVersion proves Desk.VersionConsistency using [Desk.versionMatches] with axioms #[]",
+        "Desk.capacity proves Desk.OutputBudget using [Desk.withinLimit] with axioms #[propext]"
     ];
     var checks = audit.ReplaceLineEndings("\n").TrimEnd().Split('\n');
     if (!checks.SequenceEqual(requirements, StringComparer.Ordinal))
@@ -191,6 +194,33 @@ static async Task Compare()
                 for (int align = 1; align <= 4; align++)
                     Walk(start, size, cap, align);
     Walk(int.MaxValue - 65536, 65536, 0, 0);
+
+    string[] versions = ["a", "A", "aa"];
+    void Version(int wanted, int actual)
+    {
+        var expected = wanted == 0 ? null : versions[wanted - 1];
+        Match("version", wanted == 0 ? "NA" : (wanted - 1).ToString(), actual,
+            TiffVersion.Matches(expected, versions[actual]));
+    }
+    for (int wanted = 0; wanted <= versions.Length; wanted++)
+        for (int actual = 0; actual < versions.Length; actual++)
+            Version(wanted, actual);
+    long versionSeed = 1207009;
+    for (int i = 0; i < 4096; i++)
+    {
+        versionSeed = versionSeed * 48271 % int.MaxValue;
+        Version((int)versionSeed % 4, (int)versionSeed / 4 % 3);
+    }
+
+    foreach (bool velocity in flags)
+        foreach (int n in new[] { 1, 18512789, 18512790, 18512791, 20000000, 25565280, 25565281, 25565282, int.MaxValue })
+        {
+            var grid = new RasterGrid(1, n, 32652, 400000, 4100000, 0.01, -0.01);
+            bool fits = true;
+            try { MapBuilder.CheckCapacity(grid, velocity ? Measure.Velocity : Measure.Change); }
+            catch (MapCapacityException) { fits = false; }
+            Match("capacity", velocity, n, fits);
+        }
     if (model.ReadLine() != null) throw new InvalidDataException("Unexpected model output.");
     Console.WriteLine($"PASS · {requirements.Length} kernel checks · {seen} decisions agreed with the product.");
 }

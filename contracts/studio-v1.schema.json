@@ -3429,6 +3429,9 @@
                 "north"
               ],
               "additionalProperties": false
+            },
+            "sourceVersion": {
+              "type": "string"
             }
           },
           "required": [
@@ -3438,7 +3441,8 @@
             "dataType",
             "hasNoData",
             "noDataValue",
-            "bounds"
+            "bounds",
+            "sourceVersion"
           ],
           "additionalProperties": false
         }
@@ -3857,6 +3861,9 @@
             "north"
           ],
           "additionalProperties": false
+        },
+        "sourceVersion": {
+          "type": "string"
         }
       },
       "required": [
@@ -3866,7 +3873,8 @@
         "dataType",
         "hasNoData",
         "noDataValue",
-        "bounds"
+        "bounds",
+        "sourceVersion"
       ],
       "additionalProperties": false
     },
@@ -3899,6 +3907,13 @@
             "width"
           ],
           "additionalProperties": false
+        },
+        "sourceVersion": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         }
       },
       "required": [
@@ -3993,6 +4008,9 @@
                 "north"
               ],
               "additionalProperties": false
+            },
+            "sourceVersion": {
+              "type": "string"
             }
           },
           "required": [
@@ -4002,7 +4020,8 @@
             "dataType",
             "hasNoData",
             "noDataValue",
-            "bounds"
+            "bounds",
+            "sourceVersion"
           ],
           "additionalProperties": false
         },

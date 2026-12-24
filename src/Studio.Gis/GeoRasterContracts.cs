@@ -17,7 +17,7 @@ public sealed record GeoBounds(double West, double South, double East, double No
 /// <summary>When HasNoData is true, a null NoDataValue denotes NaN. An absent unit remains empty.</summary>
 public sealed record GeoRasterInfo(
     RasterGrid Grid, string Unit, string Description, string DataType,
-    bool HasNoData, double? NoDataValue, GeoBounds Bounds);
+    bool HasNoData, double? NoDataValue, GeoBounds Bounds, string SourceVersion);
 
 /// <summary>Source-coordinate window, its native subset grid and row-major cells. Null denotes missing data.</summary>
 public sealed record GeoRasterTile(

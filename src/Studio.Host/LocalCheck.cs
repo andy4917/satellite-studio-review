@@ -178,6 +178,23 @@ internal static class LocalCheck
             Near(GeoRaster.ReadPoint(FileOf("map-samples.tif"), 0, 1), 4);
             Near(GeoRaster.ReadPoint(FileOf("map-fit-rmse.tif"), 0, 1), 0);
 
+            string copy = Path.Combine(root, "copy.tif");
+            File.Copy(FileOf("map.tif"), copy);
+            var version = GeoRaster.Inspect(copy, limit.Token).SourceVersion;
+            var pixel = new RasterWindow(0, 1, 1, 1);
+            Near(GeoRaster.ReadWindow(copy, pixel, limit.Token, version).Values[0], -73.05);
+            var lastWrite = File.GetLastWriteTimeUtc(copy);
+            var changed = File.ReadAllBytes(copy);
+            changed[^1] ^= 1;
+            File.WriteAllBytes(copy, changed);
+            File.SetLastWriteTimeUtc(copy, lastWrite);
+            try
+            {
+                GeoRaster.ReadWindow(copy, pixel, limit.Token, version);
+                throw new InvalidDataException("변경된 지도 조각을 이전 원본의 값으로 읽었습니다.");
+            }
+            catch (SourceChangedException error) { Check(error.Path == copy); }
+
             stage = "현장 계측과 공통 관측일";
             string[] compare = ["compare", folder, Path.Combine(root, "field.csv"), "--positive", "down", "--incidence", "60",
                 "--assume-zero-horizontal"];

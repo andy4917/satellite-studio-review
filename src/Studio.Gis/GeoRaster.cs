@@ -17,7 +17,8 @@ public static partial class GeoRaster
         ReadWindow(path, new RasterWindow(row, column, 1, 1), token).Values[0];
 
     /// <summary>Read a bounded native window. Do not resample, normalize signs or invent missing units.</summary>
-    public static GeoRasterTile ReadWindow(string path, RasterWindow window, CancellationToken token = default)
+    public static GeoRasterTile ReadWindow(string path, RasterWindow window, CancellationToken token = default,
+        string? sourceVersion = null)
     {
         token.ThrowIfCancellationRequested();
         ArgumentNullException.ThrowIfNull(window);
@@ -56,15 +57,21 @@ public static partial class GeoRaster
                 YFirst = grid.YFirst + row * grid.YStep
             };
             return new GeoRasterTile(info, subset, window, values);
-        });
+        }, sourceVersion);
     }
 
-    private static T Read<T>(string path, CancellationToken token, Func<Band, GeoRasterInfo, T> read)
+    private static T Read<T>(string path, CancellationToken token, Func<Band, GeoRasterInfo, T> read,
+        string? expectedVersion = null)
     {
         token.ThrowIfCancellationRequested();
         var source = TiffPath(path);
         // Hold the source identity through both the metadata and pixel reads.
         using var lease = File.Open(source, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var mask = TiffVersion.Companion(source + ".msk");
+        using var auxiliary = TiffVersion.Companion(source + ".aux.xml");
+        var version = TiffVersion.Read(lease, mask, auxiliary, token);
+        if (!TiffVersion.Matches(expectedVersion, version))
+            throw new SourceChangedException(source);
         GdalRuntime.EnsureReady();
         try
         {
@@ -73,10 +80,13 @@ public static partial class GeoRaster
             if (dataset is null || dataset.RasterCount != 1)
                 throw new InvalidDataException("A single-band GeoTIFF is required.");
             using var band = dataset.GetRasterBand(1);
-            var info = Metadata(dataset, band);
+            var info = Metadata(dataset, band, version);
             token.ThrowIfCancellationRequested();
             var result = read(band, info);
             token.ThrowIfCancellationRequested();
+            if ((mask is null && File.Exists(source + ".msk")) ||
+                (auxiliary is null && File.Exists(source + ".aux.xml")))
+                throw new SourceChangedException(source);
             return result;
         }
         catch (ApplicationException ex)
@@ -85,7 +95,7 @@ public static partial class GeoRaster
         }
     }
 
-    private static GeoRasterInfo Metadata(Dataset dataset, Band band)
+    private static GeoRasterInfo Metadata(Dataset dataset, Band band, string version)
     {
         using var crs = dataset.GetSpatialRef();
         if (crs is null || crs.GetAuthorityName(null) != "EPSG" ||
@@ -132,7 +142,7 @@ public static partial class GeoRaster
             throw new InvalidDataException("Use a finite sentinel or NaN to declare missing cells.");
         return new GeoRasterInfo(grid, band.GetUnitType() ?? "", band.GetDescription() ?? "",
             Gdal.GetDataTypeName(band.DataType), hasNoData != 0,
-            hasNoData != 0 && double.IsFinite(noData) ? noData : null, bounds);
+            hasNoData != 0 && double.IsFinite(noData) ? noData : null, bounds, version);
     }
 
     private static void CheckBlockSize(Band band)
