@@ -27,14 +27,16 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
         var input = store.Find(request.ProjectId, request.DatasetId);
         return jobs.SubmitAsync(request.ProjectId, request.JobId, "analysis.map", request, context =>
         {
-            var fit = ObserveMap(input, request.Period, null, null, context.Token, context.Progress);
-            var map = fit.RequireMap();
-            var moran = request.Moran is null ? null :
-                SpatialStatistics.Moran(map, request.Moran.Adjacency, request.Moran.Weights, context.Token);
+            if (request.Moran is null)
+                return StreamMap(context, input, request.Period);
+            var fit = ObserveMap(input, request.Period, null, null, context.Token, context.Progress, retain: true);
+            fit.RequireSummary();
+            var map = fit.Layer!;
+            var moran = SpatialStatistics.Moran(map, request.Moran.Adjacency, request.Moran.Weights, context.Token);
             var report = new AnalysisReport(1, "native-grid", [input], [map.Summary], moran,
                 ["Original grid and component.", "Elapsed days / 365.25 for annual rates."],
                 Warnings(input, map.Summary, moran));
-            return Publish(context, report, [("map", map, fit.Network)]);
+            return Publish(context, report, [("map", map, fit.Network!)]);
         });
     }
 
@@ -155,12 +157,11 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
 
     private static Task<IReadOnlyList<string>> Publish(JobContext context, AnalysisReport report,
         (string Name, MapLayer Layer, NetworkStatus[] Network)[] maps,
-        (string Name, RasterSeries Series)[]? series = null, bool localReview = false)
+        (string Name, RasterSeries Series)[]? series = null)
     {
         context.Progress(new("export", "Writing native cells and provenance.", 75));
         string metadata = Path.Combine(context.Directory, "summary.json");
-        var saved = localReview ? report :
-            report with { Schema = 2, Inputs = Array.ConvertAll(report.Inputs, ReportInput) };
+        var saved = report with { Schema = 2, Inputs = Array.ConvertAll(report.Inputs, ReportInput) };
         StudioJson.Save(metadata, saved, replace: false);
         List<string> outputs = [metadata];
         foreach (var (name, layer, network) in maps)
@@ -206,17 +207,33 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
 
     private static void WriteMap(string path, MapLayer layer, NetworkStatus[] network, CancellationToken token)
     {
-        var grid = layer.Summary.Grid;
-        using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 1);
-        file.Write(Encoding.UTF8.Preamble);
-        file.Write("row,column,x,y,epsg,component,value,unit,samples,fit_rmse_mm,network"u8);
-        var newline = Encoding.UTF8.GetBytes(Environment.NewLine);
-        file.Write(newline);
-        var buffer = new byte[64 * 1024];
+        using var file = StartMapCsv(path);
+        WriteMapRows(file, new byte[64 * 1024], layer.Summary.Grid, layer.Summary.Component, layer.Summary.Unit,
+            0, layer.Values, layer.Samples, layer.FitRmseMm, network, token);
+    }
+
+    private static FileStream StartMapCsv(string path)
+    {
+        var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, bufferSize: 1);
+        try
+        {
+            file.Write(Encoding.UTF8.Preamble);
+            file.Write("row,column,x,y,epsg,component,value,unit,samples,fit_rmse_mm,network"u8);
+            file.Write(MapNewline);
+            return file;
+        }
+        catch { file.Dispose(); throw; }
+    }
+
+    private static readonly byte[] MapNewline = Encoding.UTF8.GetBytes(Environment.NewLine);
+
+    private static void WriteMapRows(FileStream file, byte[] buffer, RasterGrid grid, string component, string unit,
+        int offset, double[] values, int[] samples, double[]? errors, NetworkStatus[] network, CancellationToken token)
+    {
         int used = 0;
         Span<byte> value = stackalloc byte[32];
         Span<byte> residual = stackalloc byte[32];
-        for (int i = 0; i < layer.Values.Length; i++)
+        for (int i = 0; i < network.Length; i++)
         {
             if ((i & 1023) == 0) token.ThrowIfCancellationRequested();
             if (buffer.Length - used < 512)
@@ -224,13 +241,13 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
                 file.Write(buffer.AsSpan(0, used));
                 used = 0;
             }
-            int row = i / grid.Width, col = i % grid.Width;
+            int row = (offset + i) / grid.Width, col = (offset + i) % grid.Width;
             double x = grid.XFirst + (col + .5) * grid.XStep;
             double y = grid.YFirst + (row + .5) * grid.YStep;
-            int length = Number(layer.Values[i], value);
-            int error = layer.FitRmseMm is null ? 0 : Number(layer.FitRmseMm[i], residual);
+            int length = Number(values[i], value);
+            int error = errors is null ? 0 : Number(errors[i], residual);
             if (!Utf8.TryWrite(buffer.AsSpan(used), CultureInfo.InvariantCulture,
-                $"{row},{col},{x:R},{y:R},{grid.Epsg},{layer.Summary.Component},{value[..length]},{layer.Summary.Unit},{layer.Samples[i]},{residual[..error]},{Enum.GetName(network[i])}{newline.AsSpan()}",
+                $"{row},{col},{x:R},{y:R},{grid.Epsg},{component},{value[..length]},{unit},{samples[i]},{residual[..error]},{Enum.GetName(network[i])}{MapNewline.AsSpan()}",
                 out int written))
                 throw new DomainException("map_csv_format", "The map record exceeds its output buffer.");
             used += written;

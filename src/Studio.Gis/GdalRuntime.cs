@@ -17,6 +17,7 @@ internal static class GdalRuntime
             throw new PlatformNotSupportedException("Studio.Gis requires Windows x64.");
         GdalBase.ConfigureAll();
         Gdal.UseExceptions();
+        Gdal.SetCacheMax(Math.Min(Gdal.GetCacheMax(), 64 * 1024 * 1024));
         Osr.UseExceptions();
         Osr.SetPROJEnableNetwork(false);
         return true;

@@ -15,9 +15,15 @@ public sealed class MapBuilder
     private readonly DateOnly[] _dates;
     private readonly Period _period;
     private readonly int[] _indices;
-    private readonly double[] _values;
-    private readonly int[] _samples;
-    private readonly double[]? _rmse;
+    private double[] _values;
+    private int[] _samples;
+    private double[]? _rmse;
+    private readonly int _total;
+    private readonly bool _stream;
+    public bool HasTwoSamples { get; private set; }
+    public Coverage Network => new(_counts[(int)NetworkStatus.Connected], _counts[(int)NetworkStatus.Unknown],
+        _counts[(int)NetworkStatus.Missing], _counts[(int)NetworkStatus.Disconnected],
+        _counts[(int)NetworkStatus.NotApplicable]);
     private readonly int[] _counts = new int[5];
     private string? _component;
     private string? _direction;
@@ -36,7 +42,7 @@ public sealed class MapBuilder
         if (cells > limit) throw new MapCapacityException(cells, limit);
     }
 
-    public MapBuilder(RasterGrid grid, RasterWindow window, DateOnly[] dates, Period period)
+    public MapBuilder(RasterGrid grid, RasterWindow window, DateOnly[] dates, Period period, bool stream = false)
     {
         if (grid.Height <= 0 || grid.Width <= 0 || window.Height != grid.Height || window.Width != grid.Width ||
             window.Row < 0 || window.Column < 0 || dates.Length == 0)
@@ -48,13 +54,17 @@ public sealed class MapBuilder
         _period = period;
         _indices = Displacement.SelectDates(dates, period);
         _dates = Array.ConvertAll(_indices, i => dates[i]);
-        int size = checked(grid.Height * grid.Width);
+        _total = checked(grid.Height * grid.Width);
+        _stream = stream;
+        int size = stream ? 0 : _total;
         _values = new double[size];
         _samples = new int[size];
         _rmse = period.Measure == Measure.Velocity ? new double[size] : null;
     }
 
-    public void Append(RasterSeries series, CancellationToken token = default)
+    /// <summary>Buffers returned in streaming mode are borrowed until the next append.</summary>
+    public (double[] Values, int[] Samples, double[]? FitRmseMm, int Start) Append(
+        RasterSeries series, CancellationToken token = default)
     {
         Displacement.Validate(series);
         var block = series.Window;
@@ -69,8 +79,15 @@ public sealed class MapBuilder
             !RasterGrid.SameOrigin(_grid.XFirst, _grid.XStep, _window.Column, column, series.Grid.XFirst) ||
             !RasterGrid.SameOrigin(_grid.YFirst, _grid.YStep, _window.Row, _offset / _grid.Width, series.Grid.YFirst) ||
             column + (long)block.Width > _grid.Width || (block.Height > 1 && block.Width != _grid.Width) ||
-            size > _values.Length - _offset)
+            size > _total - _offset)
             throw new InvalidDataException("Map blocks must cover the source window once in row-major order.");
+        int start = _stream ? 0 : _offset;
+        if (_stream && size > _values.Length)
+        {
+            _values = GC.AllocateUninitializedArray<double>(size);
+            _samples = GC.AllocateUninitializedArray<int>(size);
+            if (_rmse is not null) _rmse = GC.AllocateUninitializedArray<double>(size);
+        }
         var stats = _stats;
         Span<int> counts = stackalloc int[_counts.Length];
         _counts.CopyTo(counts);
@@ -83,7 +100,7 @@ public sealed class MapBuilder
             if (series.Network[pixel] is NetworkStatus.Missing or NetworkStatus.Disconnected ||
                 series.Exclusions?[pixel] is QualityExclusion.Mask or QualityExclusion.Coherence)
             {
-                int index = _offset + pixel;
+                int index = start + pixel;
                 _values[index] = double.NaN;
                 _samples[index] = 0;
                 if (_rmse is not null) _rmse[index] = double.NaN;
@@ -98,10 +115,10 @@ public sealed class MapBuilder
                     double v = Displacement.At(series, d, pixel);
                     if (double.IsFinite(v)) regression.Add(series.Dates[d], v);
                 }
-                _samples[_offset + pixel] = regression.Count;
+                _samples[start + pixel] = regression.Count;
                 mm = regression.Count >= _period.MinimumSamples ? regression.PerYear * 1000 : double.NaN;
                 // Residuals describe the fit on the actual observations, never sensor accuracy.
-                _rmse![_offset + pixel] = double.NaN;
+                _rmse![start + pixel] = double.NaN;
                 if (double.IsFinite(mm))
                 {
                     double squared = 0;
@@ -112,7 +129,7 @@ public sealed class MapBuilder
                         double error = (v - regression.Predict(series.Dates[d])) * 1000;
                         squared += error * error;
                     }
-                    _rmse[_offset + pixel] = Math.Sqrt(squared / regression.Count);
+                    _rmse[start + pixel] = Math.Sqrt(squared / regression.Count);
                 }
             }
             else
@@ -120,31 +137,36 @@ public sealed class MapBuilder
                 double a = Displacement.At(series, _indices[0], pixel);
                 double b = Displacement.At(series, _indices[^1], pixel);
                 bool single = _period.Measure == Measure.Epoch;
-                _samples[_offset + pixel] = (double.IsFinite(a) ? 1 : 0) + (!single && double.IsFinite(b) ? 1 : 0);
+                _samples[start + pixel] = (double.IsFinite(a) ? 1 : 0) + (!single && double.IsFinite(b) ? 1 : 0);
                 mm = (single ? a : b - a) * 1000;
             }
 
-            _values[_offset + pixel] = double.IsFinite(mm) ? mm : double.NaN;
+            _values[start + pixel] = double.IsFinite(mm) ? mm : double.NaN;
             if (double.IsFinite(mm)) stats.Add(mm);
         }
         _component ??= series.Component;
         _direction ??= direction;
         _stats = stats;
         counts.CopyTo(_counts);
+        if (_period.MinimumSamples == 2 && !HasTwoSamples)
+            HasTwoSamples = _samples.AsSpan(start, size).Contains(2);
         _offset += size;
+        return (_values, _samples, _rmse, start);
     }
 
     public (MapSummary? Summary, double[] Values, int[] Samples, double[]? FitRmseMm) Finish()
     {
-        if (_offset != _values.Length)
+        if (_stream) throw new InvalidOperationException("A streamed map retains only the last block.");
+        return (FinishSummary(), _values, _samples, _rmse);
+    }
+
+    public MapSummary? FinishSummary()
+    {
+        if (_offset != _total)
             throw new InvalidDataException("The scan did not cover the full map.");
-        if (_stats.Count == 0) return (null, _values, _samples, _rmse);
-        var coverage = new Coverage(_counts[(int)NetworkStatus.Connected], _counts[(int)NetworkStatus.Unknown],
-            _counts[(int)NetworkStatus.Missing], _counts[(int)NetworkStatus.Disconnected],
-            _counts[(int)NetworkStatus.NotApplicable]);
-        var summary = new MapSummary(_grid, _component!, _direction!,
+        if (_stats.Count == 0) return null;
+        return new MapSummary(_grid, _component!, _direction!,
             _period.Measure, _period.Measure == Measure.Velocity ? "mm/year" : "mm",
-            _dates[0], _dates[^1], _dates, _stats.Count, _values.Length - _stats.Count, _stats.Min, _stats.Max, _stats.Mean, coverage);
-        return (summary, _values, _samples, _rmse);
+            _dates[0], _dates[^1], _dates, _stats.Count, _total - _stats.Count, _stats.Min, _stats.Max, _stats.Mean, Network);
     }
 }

@@ -5,15 +5,18 @@ namespace Studio.Backend;
 
 public sealed partial class Studies
 {
-    private sealed record Observation(MapSummary? Summary, double[] Values, int[] Samples, double[]? FitRmseMm,
-        NetworkStatus[] Network, PointReading? Focus, DateOnly[] Dates, DateOnly[] Gaps)
+    private delegate void WriteBlock(int offset, RasterSeries input, double[] values, int[] samples, double[]? errors);
+
+    private sealed record Observation(MapSummary? Summary, Coverage Coverage, bool HasTwoSamples,
+        PointReading? Focus, DateOnly[] Dates, DateOnly[] Gaps, MapLayer? Layer, NetworkStatus[]? Network)
     {
-        public MapLayer RequireMap() => new(Summary ?? throw new InvalidDataException(
-            "No cell has enough usable observations for the requested period."), Values, Samples, FitRmseMm);
+        public MapSummary RequireSummary() => Summary ?? throw new InvalidDataException(
+            "No cell has enough usable observations for the requested period.");
     }
 
     private static Observation ObserveMap(Dataset input, Period period, StudyReference? basis, StudyPoint? focus,
-        CancellationToken token, Action<ProgressInfo>? progress = null, MintPyReader.ReadBlocks? prepared = null)
+        CancellationToken token, Action<ProgressInfo>? progress = null, MintPyReader.ReadBlocks? prepared = null,
+        bool retain = false, WriteBlock? write = null)
     {
         token.ThrowIfCancellationRequested();
         var grid = input.Grid;
@@ -24,35 +27,43 @@ public sealed partial class Studies
         MapBuilder.CheckCapacity(grid, period.Measure);
         progress?.Invoke(new("read", "Checking sources, reference and observation network.", 5));
         var transform = basis?.Point is null ? Unanchored(input, basis) : null;
-        var fit = new MapBuilder(grid, window, input.Dates, period);
-        var network = new NetworkStatus[checked(grid.Height * grid.Width)];
+        var fit = new MapBuilder(grid, window, input.Dates, period, stream: !retain);
+        int cells = checked(grid.Height * grid.Width);
+        var network = retain ? new NetworkStatus[cells] : null;
         int offset = 0;
-        PixelSeries? sample = null;
+        PointReading? reading = null;
         RelativeSeries Reference() => transform ?? throw new InvalidDataException("기준점을 읽지 못했습니다.");
         void SetReference(RasterSeries cell) =>
             transform = new RelativeSeries(input.Dates, input.Component, cell, basis?.Date);
         Datasets.Scan(input, basis?.Point, SetReference, raw =>
         {
             var block = Reference().ApplyToScanBlock(raw, token);
-            fit.Append(block, token);
-            block.Network.CopyTo(network, offset);
+            var result = fit.Append(block, token);
+            if (network is not null) block.Network.CopyTo(network, offset);
+            write?.Invoke(offset, block, result.Values, result.Samples, result.FitRmseMm);
             if (focus is not null && target is int index && index >= offset && index - offset < block.Network.Length)
             {
                 int local = index - offset;
-                sample = Displacement.Sample(block, local / block.Grid.Width, local % block.Grid.Width)
+                var sample = Displacement.Sample(block, local / block.Grid.Width, local % block.Grid.Width)
                     with
                 { Row = focus.Row, Column = focus.Column };
+                int position = result.Start + local;
+                reading = new(sample, Finite(result.Values[position]), result.Samples[position],
+                    Finite(result.FitRmseMm?[position]));
             }
             offset += block.Network.Length;
-            progress?.Invoke(new("fit", "Processing observation blocks.", 5 + (int)(65L * offset / network.Length)));
+            progress?.Invoke(new("fit", "Processing observation blocks.", 5 + (int)(65L * offset / cells)));
         }, token, prepared);
         var gaps = Reference().Gaps(basis?.Date is DateOnly date ? dates.Append(date).Distinct().Order().ToArray() : dates);
-        var result = fit.Finish();
-        PointReading? reading = target is int i
-            ? new(sample ?? throw new InvalidDataException("Selected cell is missing from the scan."),
-                Finite(result.Values[i]), result.Samples[i], Finite(result.FitRmseMm?[i]))
-            : null;
-        return new(result.Summary, result.Values, result.Samples, result.FitRmseMm, network, reading, dates, gaps);
+        if (target.HasValue && reading is null) throw new InvalidDataException("Selected cell is missing from the scan.");
+        var summary = fit.FinishSummary();
+        MapLayer? layer = null;
+        if (retain && summary is not null)
+        {
+            var data = fit.Finish();
+            layer = new(summary, data.Values, data.Samples, data.FitRmseMm);
+        }
+        return new(summary, fit.Network, fit.HasTwoSamples, reading, dates, gaps, layer, network);
 
         int Index(StudyPoint cell)
         {

@@ -179,6 +179,7 @@ internal static class Hdf
     {
         private Array? _source;
         private double[]? _converted;
+        internal int Capacity => capacity;
 
         internal ReadOnlySpan<double> Read(RasterWindow tile, int first, int days)
         {
