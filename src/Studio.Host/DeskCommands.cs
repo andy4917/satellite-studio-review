@@ -14,6 +14,7 @@ internal static class DeskCommands
         token.ThrowIfCancellationRequested();
         if (args is ["guide" or "find" or "explain-example", ..])
             return await QuickStart.Execute(args, token, output);
+        if (args is ["projects", ..]) return await ProjectCommands.Execute(args, token, output);
         if (args is ["inspect-velocity", ..])
         {
             var report = VelocityReader.Read(DeskOptions.Velocity(args), token, Gis.GeoRaster.CoordinateUnit);

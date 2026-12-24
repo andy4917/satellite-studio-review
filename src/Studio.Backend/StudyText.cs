@@ -58,7 +58,7 @@ public static class StudyText
         return output.ToString();
     }
 
-    private static string Direction(string component) => component switch
+    public static string Direction(string component) => component switch
     {
         "los" => "위성 시선 방향 (LOS), 위성에 가까워지면 양수",
         "up" => "수직 방향, 위로 움직이면 양수",

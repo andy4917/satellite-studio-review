@@ -16,6 +16,16 @@ internal static class Program
         .\engine\SatSonar.Engine.exe guide [ko|en|ja]
         .\engine\SatSonar.Engine.exe find <검색어> [ko|en|ja]
         .\engine\SatSonar.Engine.exe explain-example [ko|en|ja]
+        .\engine\SatSonar.Engine.exe projects <동작> [인수] [--workspace 폴더]
+          list | recent | removed | inputs <프로젝트 ID>
+          remove | restore <프로젝트 ID> <버전>
+          copy | rename <프로젝트 ID> <버전> <이름>
+          relink <프로젝트 ID> <버전> <자료 ID> <시계열 경로>
+          explain | retry <프로젝트 ID> <작업 ID>
+          pack <프로젝트 ID> <버전> [--include-sources]
+          inspect <프로젝트.zip> | unpack <프로젝트.zip> <SHA256>
+        앱을 닫은 뒤 실행하세요. remove는 목록에서만 제거합니다.
+        프로젝트 묶음에는 작업 경로와 계측값이 들어갈 수 있습니다.
         .\engine\SatSonar.Engine.exe demo [새 작업 폴더]
         .\engine\SatSonar.Engine.exe inspect-velocity <속도.h5> [--point 행,열] [--mask 파일] [--coherence 파일 --threshold 값]
         .\engine\SatSonar.Engine.exe plan <자료.h5> <새 작업 폴더> <change|velocity|epoch> [설정]

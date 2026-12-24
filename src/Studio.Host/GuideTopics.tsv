@@ -1,4 +1,7 @@
 guide	help.guide	Local	첫 자료와 예제	Start with a sample	サンプルから始める	도움말;가이드;안내서;처음;시작;사용법;가상 자료;무엇을;예제;demo;tutorial;help;入門;使い方
+sample	help.example	Local	가상 자료로 지점 읽기	Read the sample point	サンプルの測定値を読む	예제;가상 자료;체험;연습;첫 지점;sample;example;練習
+pack	project.package	Local	프로젝트 이전용 사본	Transfer a project	プロジェクトの移行	백업;이전;다른 PC;작업 인계;backup;package;transfer;バックアップ
+unpack	project.unpack	Local	프로젝트 묶음 복원	Restore a project package	プロジェクトの復元	가져오기;프로젝트 복원;압축 풀기;unpack;復元
 import	project.import	Local	시계열 자료 열기	Open a time series	時系列を開く	열기;지도 열기;timeseries;HDF5;h5;時系列;새 프로젝트;MintPy 파일
 velocity	raster.velocity	Local	속도 자료 조회	Inspect a velocity file	速度ファイルの確認	velocity.h5;velocity;속도 지도;연간 속도;速度分布
 raster	raster.band	Local	한 층의 값과 단위	Inspect one grid band	バンドの値と単位	GeoTIFF;TIF;지오티프;수치 지도;래스터;HDF;バンド
