@@ -1,0 +1,64 @@
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { host, onHost, resolveDrop } from './engine/host'
+import { explain } from './engine/text'
+import { Catalog } from './screens/Catalog'
+import { Command } from './screens/Command'
+import { File } from './screens/File'
+import { Home } from './screens/Home'
+import { Nav } from './screens/Nav'
+import { Settings } from './screens/Settings'
+import { Study } from './screens/Study'
+import { Undrawn } from './screens/Undrawn'
+import { Velocity } from './screens/Velocity'
+import { boot, fill, go, startEngine, toast, useApp } from './state/app'
+import { browse, openPath, useOpen } from './state/open'
+import { useStudy } from './state/study'
+import { useLayout, useScheme } from './ui/env'
+import { FoldLayer } from './ui/flight'
+import { Guard } from './ui/Guard'
+import { Button, Tips, Toasts } from './ui/kit'
+import { morph } from './ui/morph'
+
+export function App() {
+  const { page: wanted, engine, info } = useApp(), [page, setPage] = useState(wanted), scheme = useScheme(), { panel } = useLayout()
+  const project = useStudy((state) => state.project), velocity = useOpen((state) => state.velocity), file = useOpen((state) => state.file)
+  const [dropping, setDropping] = useState(false), [finding, setFinding] = useState(false)
+  useEffect(() => { void boot().then((ready) => { if (ready.open) void openPath(ready.open) }) }, [])
+  useLayoutEffect(() => { document.documentElement.style.setProperty('--side', `${panel}px`) }, [panel])
+  useLayoutEffect(() => { if (wanted !== page) queueMicrotask(() => morph(() => setPage(wanted))) }, [wanted])
+  useLayoutEffect(() => {
+    const style = getComputedStyle(document.documentElement)
+    void host('window.style', { dark: scheme === 'dark', caption: style.getPropertyValue('--frame').trim(), ink: style.getPropertyValue('--ink').trim() }).catch(() => {})
+  }, [scheme])
+  const name = page.name === 'project' ? project?.name : page.name === 'velocity' ? velocity?.path.split(/[\\/]/).pop() : page.name === 'file' ? file?.path.split(/[\\/]/).pop() : page.name === 'catalog' ? '위성자료' : page.name === 'settings' ? '설정' : null
+  useEffect(() => { void host('window.title', { title: name ? `${name} - SatSonar` : 'SatSonar' }).catch(() => {}) }, [name])
+  useEffect(() => {
+    const stop = onHost('drop', ({ paths }) => { if (paths.length > 1) toast({ tone: 'caution', title: '첫 파일만 열었습니다' }); if (paths[0]) void openPath(paths[0]) })
+    const key = (event: KeyboardEvent) => {
+      if (event.key === 'F11') { event.preventDefault(); if (!event.repeat) void fill(!useApp.getState().full); return }
+      if (!(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]:not(.command)')) return
+      const letter = event.key.toLowerCase()
+      if (letter === 'o') { event.preventDefault(); setFinding(false); void browse() } else if (letter === 'k') { event.preventDefault(); setFinding((now) => !now) }
+    }
+    // 창 밖에서 끌어온 파일만 받는다. 놓는 순간 경로는 네이티브 창이 알려준다.
+    let depth = 0
+    const files = (event: DragEvent) => event.dataTransfer?.types.includes('Files')
+    const enter = (event: DragEvent) => { if (files(event)) { event.preventDefault(); depth++; setDropping(true) } }
+    const leave = () => { if (--depth <= 0) { depth = 0; setDropping(false) } }
+    const over = (event: DragEvent) => event.preventDefault()
+    const drop = (event: DragEvent) => { event.preventDefault(); depth = 0; setDropping(false); if (event.dataTransfer?.files.length) resolveDrop(event.dataTransfer.files) }
+    // 단축키만 쓰는 동안에는 지도에 초점 테를 두르지 않는다. 화면을 키보드로 옮겨 다닐 때만 두른다.
+    const walk = (event: KeyboardEvent) => { if (event.key === 'Tab' || event.key.startsWith('Arrow')) document.documentElement.dataset.keys = '' }, touch = () => { delete document.documentElement.dataset.keys }
+    const events: Array<[string, (event: never) => void]> = [['keydown', key], ['keydown', walk], ['pointerdown', touch], ['dragenter', enter], ['dragleave', leave], ['dragover', over], ['drop', drop]]
+    events.forEach(([type, listener]) => addEventListener(type, listener as EventListener))
+    return () => { stop(); events.forEach(([type, listener]) => removeEventListener(type, listener as EventListener)) }
+  }, [])
+  const cut = page.name !== 'home' && (engine.kind === 'stopped' || engine.kind === 'missing')
+  return <>
+    {info && <div className="app"><Nav onFind={() => setFinding(true)} />
+      <Guard key={page.name === 'project' ? page.id : page.name} instead={() => <Undrawn onLeave={page.name === 'home' ? undefined : () => go({ name: 'home' })} />}>{page.name === 'home' ? <Home /> : page.name === 'project' ? <Study /> : page.name === 'velocity' ? <Velocity /> : page.name === 'file' ? <File /> : page.name === 'catalog' ? <Catalog /> : <Settings />}</Guard></div>}
+    {cut && <div className="cut" role="alert"><strong>{engine.kind === 'stopped' ? explain(engine.error).title : '계산 엔진을 찾을 수 없습니다'}</strong><span>보이는 값은 마지막으로 읽은 것입니다.</span><Button kind="primary" onClick={() => void startEngine()}>다시 연결</Button></div>}
+    <FoldLayer /><Command open={finding} onClose={() => setFinding(false)} /><Toasts /><Tips />
+    {dropping && <div className="drop"><p>놓으면 엽니다</p></div>}
+  </>
+}

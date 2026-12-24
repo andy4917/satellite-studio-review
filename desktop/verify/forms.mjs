@@ -1,0 +1,95 @@
+// 1343×795 창에서 속도 지도의 품질 조건이 실패하고, 고쳐지고, 되돌아올 때 화면의 말이 서로 어긋나지 않는지 확인한다.
+// 자료를 열 때의 조건, 검색, 현장 기록 칸도 고치면 앞의 오류가 남지 않는지 본다.
+// 간섭쌍은 짝짓는 조건을 바꿀 때마다 까닭을 바르게 말하는지 본다. 네트워크를 쓰지 않으려고 검색의 답만 만들어 넣고, 짝짓기는 실제 엔진이 한다.
+import { join } from 'node:path'
+import { check, clean, finish, folder, launch, plan, sleep } from './app.mjs'
+import { discard, fresh, testInput } from './assemble.mjs'
+import { engine } from './engine.mjs'
+import { hands } from './hands.mjs'
+import { inputs } from './inputs.mjs'
+
+plan([
+  '일관성 조건 적용', '실패한 조건의 칸에 이유를 붙임', '실패해도 지도에 적용된 조건을 함께 밝힘', '실패한 직후 스크롤하지 않아도 이유가 보임', '이유를 바로 알리는 영역에 넣음', '실패해도 칸 수와 고른 칸이 그대로', '조건 창을 닫았다 열어도 실패한 조건과 이유가 그대로',
+  '마스크만 지우면 이유가 사라지고 이미 적용된 조건이라고만 말함', '같은 실패 조건으로 돌아오면 이유가 다시 보이고 다시 적용할 수 있음', '다시 적용해도 같은 이유로 실패를 알림',
+  '맞는 마스크로 바꾸면 이유가 사라짐', '맞는 마스크의 결과', '성공한 뒤 이유가 남지 않음', '일관성 값만 바꾸면 앞 이유가 사라짐', '바꾼 값으로 실패해도 지도에 적용된 값을 밝힘', '되돌리기 단추가 지도의 조건을 넣음', '모든 조건을 비우면 이유가 사라짐', '조건을 풀면 원본 칸 수',
+  '자료 열기: 다른 격자의 마스크를 거절', '자료 열기: 조건을 고치면 앞 이유가 사라지고 열림', '검색: 지도 밖의 칸은 나오지 않고 고쳐 적으면 나옴', '현장 기록: 경로를 지우면 이유도 읽는 표시도 남지 않음',
+  '흉내: 만든 검색 답을 실제 엔진이 다섯 가지로 짝지음 (대조군)', '흉내: 검색을 엔진과 네트워크로 보내지 않음', '흉내: 간섭쌍의 수가 엔진과 같음', '흉내: 짝지을 영상이 없는 것, 맞는 쌍이 없는 것, 끊긴 것을 서로 다르게 말함', '흉내: 짝이 없는 영상만 빈 표시로 그림', '화면 오류 없음'
+])
+/** 짝짓는 조건과, 엔진이 돌려줄 [짝지을 영상, 쌍이 있는 묶음, 짝 없는 영상]. */
+const PAIRS = [['끊김', 'vv', 24, [6, 2, 1]], ['맞는 쌍 없음', 'vv', 1, [6, 0, 6]], ['모두 이어짐', 'vv', 400, [6, 1, 0]], ['하나뿐', 'hh', 24, [1, 0, 1]], ['영상 없음', 'hv', 24, [0, 0, 0]]]
+const scenes = [[0, 'VV+VH'], [12, 'VV+VH'], [24, 'VV+VH'], [48, 'HH'], [96, 'VV+VH'], [108, 'VV+VH'], [200, 'VV+VH']].map(([days, polarization], i) => ({
+  id: `흉내-${i}`, sceneName: `흉내-${i}`, product: 'sentinel1Slc', acquired: new Date(Date.UTC(2024, 0, 3 + days, 9)).toISOString(), relativeOrbit: 137, direction: 'ascending', polarization, beamMode: 'IW',
+  footprintWkt: 'POLYGON((126 37, 129 37, 129 39, 126 39, 126 37))', temporalBaselineDays: days, perpendicularBaselineMetres: [0, 40, -30, 10, 60, 20, -50][i], baselineReference: '흉내-0'
+}))
+const provided = testInput('품질/flags.h5', '실측 대조/등간격.h5'), other = join(provided, '품질', 'flags.h5'), even = join(provided, '실측 대조', '등간격.h5')
+const { work, folder: files } = inputs(), file = (name) => join(files, name)
+const box = fresh('satsonar 조건 대조 '), direct = engine(join(box, 'w'))
+const wide = { path: file('넓은 속도.h5') }, coherent = { ...wide, coherencePath: file('속도 일관성.h5'), coherenceThreshold: 0.6 }, both = { ...coherent, maskPath: file('속도 마스크.h5') }
+const [whole, some, few] = [await direct.call('raster.velocity', wide), await direct.call('raster.velocity', coherent), await direct.call('raster.velocity', both)].map((report) => (report.noDataCells + report.filteredCells).toLocaleString('ko-KR'))
+const planned = []; for (const [, channel, maxDays] of PAIRS) planned.push(await direct.call('catalog.plan', { scenes, criteria: { channel, maxDays, maxMetres: 150, requireOverlap: true } }))
+await direct.close(); discard(box)
+check('흉내: 만든 검색 답을 실제 엔진이 다섯 가지로 짝지음 (대조군)', planned.every(({ components, isolated }, i) => [components.flat().length, components.length - isolated.length, isolated.length].join() === PAIRS[i][3].join()), planned.map(({ pairs, components, isolated }) => `${pairs.length}쌍 ${components.length}묶음 ${isolated.length}개`).join(' / '))
+
+const data = folder(), app = await launch({ data }), h = hands(app), { page, button, summary, controls, flat, step } = h
+const input = (name) => page.getByLabel(name, { exact: true }), mask = input('마스크 파일'), coherence = input('일관성 파일'), threshold = page.getByLabel('이 값보다 낮은 칸 빼기')
+const panel = page.getByRole('dialog', { name: '품질 조건', exact: true }), line = controls.locator('.line', { hasText: '품질 조건' }), error = panel.locator('em[role=alert], .trouble'), empty = () => controls.locator('.line', { hasText: '값 없는 칸' }).locator('b').innerText()
+const open = async () => { if (!await panel.isVisible()) { await line.click(); await mask.waitFor() } }
+const counts = async (wanted) => { await page.waitForFunction((text) => [...document.querySelectorAll('.controls .line')].some((item) => item.innerText.includes('값 없는 칸') && item.innerText.split('\n').at(-1).trim() === text), wanted, { timeout: 20_000 }); await sleep(400) }
+const apply = async () => { await button('적용하기').click(); await sleep(150) }, fail = async () => { await error.first().waitFor({ timeout: 15_000 }); await sleep(400); return flat(panel) }
+const same = async () => await button('적용하기').getAttribute('aria-disabled') === 'true' && (await button('적용하기').getAttribute('data-tip')).includes('이미 적용된'), quiet = async () => await error.count() === 0 && !(await flat(panel)).includes('바뀌지 않았습니다')
+try {
+  await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 }); await app.view(1343, 795)
+  await step('속도 지도 조건', async () => {
+    await h.drop(wide.path); await h.settled(); await h.cell(240, 330)
+    await open(); await coherence.fill(coherent.coherencePath); await threshold.fill('0.6'); await apply(); await counts(some); check('일관성 조건 적용', await empty() === some && (await flat(line)).includes('일관성 0.60 이상') && await quiet(), `${await empty()} ${await flat(line)}`)
+    await mask.fill(other); await apply(); let text = await fail(); await app.shot('조건-실패')
+    check('실패한 조건의 칸에 이유를 붙임', await panel.locator('.field', { has: mask }).locator('em').count() === 1 && (await flat(panel.locator('.field', { has: mask }).locator('em'))).includes('격자가 다릅니다') && h.plain(text), text)
+    check('실패해도 지도에 적용된 조건을 함께 밝힘', text.includes('지도는 바뀌지 않았습니다. 적용된 조건: 일관성 0.60 이상') && !(await flat(line)).includes('마스크'), await flat(line))
+    const seen = await error.first().evaluate((note) => { const a = note.getBoundingClientRect(), b = note.closest('.popover').getBoundingClientRect(); return [a.top - Math.max(0, b.top), Math.min(innerHeight, b.bottom) - a.bottom] }); check('실패한 직후 스크롤하지 않아도 이유가 보임', seen.every((gap) => gap >= 0) && await error.first().evaluate((note) => { const r = note.getBoundingClientRect(); return note.contains(document.elementFromPoint(r.x + 6, r.y + r.height / 2)) }), `위 ${seen[0].toFixed(0)}, 아래 ${seen[1].toFixed(0)} 화소 안쪽`)
+    check('이유를 바로 알리는 영역에 넣음', await error.first().getAttribute('role') === 'alert')
+    check('실패해도 칸 수와 고른 칸이 그대로', await empty() === some && (await flat(summary)).includes('240행 330열') && (await flat(summary)).includes('−43.8 mm/년'))
+    await page.keyboard.press('Escape'); await panel.waitFor({ state: 'hidden' }); await sleep(300); await open(); check('조건 창을 닫았다 열어도 실패한 조건과 이유가 그대로', await error.count() === 1 && (await mask.inputValue()).endsWith('flags.h5'))
+    await mask.fill(''); await sleep(400); await app.shot('조건-되돌림'); check('마스크만 지우면 이유가 사라지고 이미 적용된 조건이라고만 말함', await quiet() && await same())
+    await mask.fill(other); await fail(); check('같은 실패 조건으로 돌아오면 이유가 다시 보이고 다시 적용할 수 있음', await button('적용하기').getAttribute('aria-disabled') === null)
+    await apply(); text = await fail(); check('다시 적용해도 같은 이유로 실패를 알림', text.includes('격자가 다릅니다') && await empty() === some)
+    await mask.fill(both.maskPath); await sleep(300); check('맞는 마스크로 바꾸면 이유가 사라짐', await quiet() && await button('적용하기').getAttribute('aria-disabled') === null)
+    await apply(); await counts(few); check('맞는 마스크의 결과', await empty() === few && (await flat(line)).includes('마스크 적용'), few); check('성공한 뒤 이유가 남지 않음', await quiet() && await same())
+    await mask.fill(other); await apply(); await fail(); await threshold.fill('0.5'); await sleep(300); check('일관성 값만 바꾸면 앞 이유가 사라짐', await quiet() && await empty() === few)
+    await apply(); text = await fail(); check('바꾼 값으로 실패해도 지도에 적용된 값을 밝힘', text.includes('적용된 조건: 마스크 적용, 일관성 0.60 이상') && await empty() === few, text)
+    await button('지도의 조건으로 되돌리기').click(); await sleep(300); check('되돌리기 단추가 지도의 조건을 넣음', await quiet() && (await mask.inputValue()).endsWith('속도 마스크.h5') && await threshold.inputValue() === '0.6' && await same())
+    await mask.fill(other); await apply(); await fail(); await mask.fill(''); await coherence.fill(''); await sleep(300); check('모든 조건을 비우면 이유가 사라짐', await quiet())
+    await apply(); await counts(whole); check('조건을 풀면 원본 칸 수', await empty() === whole && (await flat(line)).endsWith('없음'), whole); await page.keyboard.press('Escape')
+  })
+  await step('자료를 열 때', async () => {
+    await h.drop(even); await button('지도 열기').waitFor({ timeout: 15_000 }); await input('마스크 파일 (있으면)').fill(other); await button('지도 열기').click(); const wrong = page.locator('.ask .trouble'); await wrong.waitFor({ timeout: 15_000 }); const text = await flat(wrong); await app.shot('자료-마스크-거절'); check('자료 열기: 다른 격자의 마스크를 거절', text.includes('마스크의 격자가 자료와 다릅니다') && h.plain(text), text)
+    await input('마스크 파일 (있으면)').fill(''); await sleep(300); const gone = await wrong.count() === 0; await button('지도 열기').click(); await h.settled(); check('자료 열기: 조건을 고치면 앞 이유가 사라지고 열림', gone && (await flat(page.locator('.name'))).startsWith('등간격'), `이유 ${gone ? '사라짐' : '남음'}`)
+    await page.keyboard.press('Control+k'); await page.keyboard.type('99 99'); await sleep(200); const none = await page.getByRole('option').filter({ hasText: '로 가기' }).count() === 0; await page.getByRole('combobox', { name: '지도, 화면, 칸 찾기' }).fill('2 3'); await sleep(200); check('검색: 지도 밖의 칸은 나오지 않고 고쳐 적으면 나옴', none && await page.getByRole('option', { name: /2행 3열로 가기/ }).count() === 1); await page.keyboard.press('Escape')
+    await h.nav('현장 대조'); const record = input('현장 기록 (CSV, Excel)'); await record.fill(file('날짜 없는 기록.csv')); await summary.locator('.trouble').waitFor({ timeout: 15_000 }); await record.fill(join(provided, '품질', '없는 기록.csv')); await sleep(40); await record.fill(''); await sleep(900)
+    check('현장 기록: 경로를 지우면 이유도 읽는 표시도 남지 않음', await summary.locator('.trouble, progress').count() === 0)
+  })
+  await step('간섭쌍', async () => {
+    await h.nav('위성자료')
+    // 엔진은 계속 오프라인으로 켜 두고, 화면만 온라인으로 여기게 한다. 검색 요청은 같은 번호의 다른 조회로 바꿔 보내고 답을 갈아 끼운다.
+    await page.evaluate((scenes) => {
+      const view = window.chrome.webview, send = view.postMessage.bind(view), parse = JSON.parse, made = {}; window.__leaked = []; window.__started = []
+      view.postMessage = (message) => {
+        if (message.includes('"engine.start"')) { message = message.replace('"offline":false', '"offline":true'); window.__started.push(message) }
+        const at = message.indexOf('\t'), line = message[0] === 'L' && at > 0 ? parse(message.slice(at + 1)) : null
+        if (line && ['catalog.search', 'catalog.stack'].includes(line.method)) { made[line.id] = { scenes: line.method === 'catalog.search' ? scenes.map((item) => ({ ...item, temporalBaselineDays: null, perpendicularBaselineMetres: null, baselineReference: null })) : scenes, excluded: [], limited: false, providerCount: scenes.length }; message = message.slice(0, at + 1) + JSON.stringify({ ...line, method: 'system.limits', params: {} }) }
+        if (/"catalog\.(search|stack)"/.test(message)) window.__leaked.push(message)
+        send(message)
+      }
+      JSON.parse = (...all) => { const value = parse(...all); if (value?.result?.methods && value.result.offline) value.result.offline = false; if (value?.id in made) value.result = made[value.id]; return value }
+    }, scenes)
+    await button('온라인 조회 켜기').click(); await button('검색하기').waitFor({ timeout: 20_000 }); await input('찾을 곳 (경도, 위도)').fill('127.02, 37.51'); await button('검색하기').click(); await page.locator('.found tbody button').first().click({ timeout: 10_000 }); await button('짝이 될 영상 찾기').click()
+    const card = page.locator('.card', { has: page.getByRole('heading', { name: '간섭쌍', exact: true }) }), said = []; await card.locator('.reading').waitFor({ timeout: 10_000 })
+    for (const [name, channel, days] of PAIRS) { await card.getByLabel('편파').selectOption(channel); await card.getByLabel('최대 날짜 차이').fill(String(days)); await sleep(700); said.push({ big: await flat(card.locator('.big')), text: await flat(card.locator('.reading > p').last()), hollow: await card.locator('circle.unused').count() }); await app.shot(`간섭쌍-${name}`) }
+    const [broken, apart, whole, single, none] = said.map(({ text }) => text), all = said.map(({ big, text }) => `${big}: ${text}`).join(' / '), { leaked, started } = await page.evaluate(() => ({ leaked: window.__leaked.length, started: window.__started }))
+    check('흉내: 검색을 엔진과 네트워크로 보내지 않음', leaked === 0 && started.length === 1 && started[0].includes('"offline":true'), `샌 요청 ${leaked}개`)
+    check('흉내: 간섭쌍의 수가 엔진과 같음', said.every(({ big }, i) => PAIRS[i][3][0] === 0 ? !/\d/.test(big) : parseInt(big, 10) === planned[i].pairs.length), all)
+    check('흉내: 짝지을 영상이 없는 것, 맞는 쌍이 없는 것, 끊긴 것을 서로 다르게 말함', new Set([broken, apart, whole, single, none].map((text) => text.split('.')[0])).size === 5 && /끊|시계열이 되지/.test(broken) && [apart, single, none].every((text) => !/끊|묶음/.test(text)) && none.includes('7개'), all)
+    check('흉내: 짝이 없는 영상만 빈 표시로 그림', said.every(({ hollow }, i) => hollow === scenes.length - new Set(planned[i].pairs.flatMap((pair) => [pair.referenceId, pair.secondaryId])).size), said.map(({ hollow }) => hollow).join())
+  })
+  check('화면 오류 없음', app.errors.length === 0, app.errors.join(' | ').slice(0, 300))
+} finally { await app.close() }
+await clean(data); await sleep(300); discard(work); finish()

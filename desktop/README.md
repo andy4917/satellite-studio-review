@@ -1,0 +1,81 @@
+# SatSonar 화면
+
+Windows x64용 화면입니다. `ui`는 React와 TypeScript, `host`는 .NET WinForms와 WebView2이고, 빌드한 화면은 실행 파일 안에 들어갑니다. 계산과 저장은 모두 `SatSonar.Engine.exe`가 하며, 화면은 `contracts/studio-v1.schema.json`의 요청 55개로만 말합니다.
+
+디자인의 이유는 [DESIGN.md](DESIGN.md)에 있습니다.
+
+## 배포본
+
+루트의 `Build.ps1`만 배포본을 만듭니다. 이 폴더에는 배포 스크립트가 없습니다.
+
+~~~powershell
+pwsh ./Build.ps1 -Destination <새 폴더>
+<새 폴더>\SatSonar\SatSonar.exe
+~~~
+
+## 개발
+
+저장소 루트에서 실행합니다. PowerShell 7, .NET SDK 10, Node.js 26, WebView2 런타임이 필요합니다.
+
+~~~powershell
+# 처음 한 번
+npm ci --prefix desktop/ui --ignore-scripts
+
+# 계약 지문과 자료형 확인, 타입 검사, 화면 빌드
+npm run build --prefix desktop/ui
+
+# 실제 엔진을 붙여 실행. 자료 폴더를 따로 주면 평소 쓰는 설정과 지도를 건드리지 않습니다.
+$env:SATSONAR_ENGINE_PATH = "$PWD\artifacts\engine\SatSonar.Engine.exe"
+dotnet run --project desktop/host -c Release -- --data-dir "$env:TEMP\satsonar-dev"
+~~~
+
+- 엔진은 실행 파일 옆의 `engine\SatSonar.Engine.exe`만 씁니다. 없으면 없다고 알리고, 상위 폴더에서 비슷한 이름을 찾지 않습니다. 개발 때만 `SATSONAR_ENGINE_PATH`로 정합니다.
+- 계약이 바뀌면 `npm run contract --prefix desktop/ui`로 `ui/src/engine/contract.ts`를 다시 만듭니다. 이 파일은 손으로 고치지 않습니다. 지문이 다르면 빌드가 멈춥니다.
+- 설정은 자료 폴더의 `SatSonar.settings.json`, 지도는 `workspace`에 있습니다. `--data-dir`이 없으면 `%LOCALAPPDATA%\SatSonar`입니다.
+
+## 확인
+
+실제 앱을 띄워 실제 엔진으로 확인합니다. 모의 엔진은 쓰지 않습니다. 이름이 "흉내"로 시작하는 항목만 답을 고칩니다. `errors`는 실제 답의 일부를 지워 앱이 버티는지 보고, `forms`는 네트워크를 쓰지 않으려고 위성 목록의 답을 만들어 넣습니다. 짝짓기는 실제 엔진이 합니다.
+
+~~~powershell
+# 검증 자료가 없으면 한 번
+dotnet run --project tools/ReviewInputs -c Release
+
+# 전체. 임시 폴더에 앱을 새로 만들어 확인하고 지웁니다.
+node desktop/verify/run.mjs
+
+# 배포본을 확인할 때. 화면과 직접 호출이 모두 이 폴더의 엔진을 씁니다.
+$env:SATSONAR_DIST = "<새 폴더>\SatSonar"
+node desktop/verify/run.mjs
+
+# 하나만
+node desktop/verify/run.mjs keyboard
+~~~
+
+| 이름 | 보는 것 |
+|---|---|
+| `parity` | 화면이 쓰는 모든 계산과 직접 호출의 일치 |
+| `flow` | 예제를 열고, 기간과 기준을 바꾸고, 저장하고, 다시 켜고, 대조하기까지 |
+| `results` | 구역, 침하판, 사면의 결과 카드가 엔진의 답과 지도에 맞게 읽히는지, 다음 단추까지 스크롤 없이 보이는지 |
+| `conditions` | 뺀 날짜, 기준점, 현장값의 부호가 다른 자료의 것으로 바뀌거나 사라지지 않는지, 한도를 넘은 파일과 달라진 결과에서 빠져나올 수 있는지, 현장 대조를 하며 저장할 때 취소하고 이유를 들을 수 있는지 |
+| `layout` | 실제 창을 키우고 줄이고 전체 화면과 넓게 보기를 켰다 끌 때의 배치와, 조각마다 이어지는 움직임. 건너뛰거나 끊기거나 튀는 전환을 일부러 만들어 찾아내는지도 봅니다 |
+| `order` | 화면이 바빠 장면의 시각, 밝기가 바뀐 알림, 계산의 끝, 누름, 파일 놓기의 차례가 뒤바뀌어도 지도와 카드가 맞는지 |
+| `exports` | GeoTIFF, ZIP, CSV, JSON을 실제 저장 창으로 만들고 내용까지 대조. 취소 포함 |
+| `velocity` | 이미 계산된 속도 지도의 분포, 품질 조건, 표준편차 |
+| `forms` | 조건을 잘못 적었을 때와 고친 뒤, 간섭쌍이 나오지 않는 까닭 |
+| `p0` | 제공된 검증 자료의 기대값 |
+| `errors` | 엔진 없음, 깨진 파일, 바뀐 원본, 읽는 사이에 바뀐 GeoTIFF, 여는 중과 확인 중의 취소, 닫을 때 묻기, 엔진이 끊긴 뒤, 이전 `project.json`, 화면이 멈추거나 무너졌을 때의 닫기 |
+| `reading` | 숫자와 색의 일치, 유지되는 색 범위, 넘은 칸의 색과 개수, 기준 문구 |
+| `window` | 실제 창의 크기, 최대화, 최소화, 다음 실행의 자리 |
+| `look` | 화면 20개를 네 가지 크기와 배율로. 움직임의 중간 장면, 움직임 줄이기 |
+| `keyboard` | 마우스 없이 처음부터 끝까지, 읽을 이름, 초점 표시, 글자 대비 |
+
+- 확인할 항목을 먼저 선언하고, 하나라도 빠지거나 두 번 실행되거나 실패하면 종료 코드가 0이 아닙니다. 도중에 멈추거나 응답이 없어도 같습니다.
+- 임시 폴더와 앱은 검사가 만든 것만, 실패하거나 강제로 멈춰도 `janitor.mjs`가 치웁니다. `artifacts/test-input`은 읽기만 합니다.
+- 그림은 `artifacts/screenshots`에 남습니다. `SATSONAR_SHOTS`로 바꿀 수 있습니다. 사용자 폴더가 적힌 자리는 회색으로 덮습니다.
+- 실행하는 동안 앱의 창과 저장 창이 여러 번 뜹니다. 건드리지 않아도 됩니다.
+- `look`, `forms`, `order`의 창 크기와 배율은 WebView2의 화면 지표를 바꾼 것입니다. 실제 창은 `window`가 봅니다. 파일을 끌어 놓는 마우스 동작은 디버그 신호로 대신하고, 놓은 다음부터는 실제 경로를 지나갑니다.
+
+## 네트워크와 Python
+
+위성 목록 검색은 켜기 전까지 네트워크를 쓰지 않습니다. 원자료 처리에는 MintPy가 설치된 Python이 필요하고 설정에서 사용자가 직접 고릅니다. 나머지 기능에는 둘 다 필요하지 않습니다.

@@ -1,0 +1,9 @@
+# 생성 파일. 소스가 아닙니다.
+node_modules/
+bin/
+obj/
+/ui/dist/
+/out/
+/verify/.work/
+*.tsbuildinfo
+*.user

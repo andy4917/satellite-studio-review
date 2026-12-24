@@ -1,0 +1,13 @@
+import react from '@vitejs/plugin-react'
+import { lstatSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vite'
+
+// 빌드는 dist를 비우고 다시 채운다. 다른 곳으로 연결된 폴더라면 남의 파일을 지우게 되므로 멈춘다.
+if (lstatSync(fileURLToPath(new URL('dist', import.meta.url)), { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('ui/dist가 연결된 폴더입니다. 연결을 없앤 뒤 다시 빌드하세요.')
+
+export default defineConfig({
+  base: '/',
+  plugins: [react()],
+  build: { target: 'chrome140', assetsInlineLimit: 0, chunkSizeWarningLimit: 1200, sourcemap: false }
+})

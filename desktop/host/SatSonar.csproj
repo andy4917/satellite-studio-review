@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>SatSonar</AssemblyName>
+    <RootNamespace>SatSonar.Desktop</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>SatSonar</Product>
+    <AssemblyTitle>SatSonar</AssemblyTitle>
+    <Company>SatSonar</Company>
+    <ApplicationIcon>satsonar.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SelfContained>true</SelfContained>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <UiDist>$(MSBuildThisFileDirectory)..\ui\dist\</UiDist>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(UiDist)**\*" LogicalName="ui/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+  </ItemGroup>
+  <!-- The package always adds its WPF control. This window is WinForms, and the extra reference clashes with WindowsBase. -->
+  <Target Name="DropWpfControl" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup><Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" /></ItemGroup>
+  </Target>
+  <Target Name="RequireUi" BeforeTargets="BeforeBuild" Condition="!Exists('$(UiDist)index.html')">
+    <Error Text="화면 번들이 없습니다. desktop/ui 에서 npm ci, npm run build 를 먼저 실행하세요." />
+  </Target>
+</Project>
