@@ -100,6 +100,48 @@
             "minimumPairs": {
               "type": "integer",
               "default": 3
+            },
+            "alignment": {
+              "enum": [
+                "observed",
+                "field",
+                "monthly",
+                "yearly",
+                "satellite"
+              ],
+              "default": "observed"
+            },
+            "maximumGapDays": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "default": null
+            },
+            "exclude": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "format": "date"
+              },
+              "default": null
+            },
+            "stations": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "default": null
+            },
+            "detailedCsv": {
+              "type": "boolean",
+              "default": false
             }
           },
           "required": [
@@ -2830,6 +2872,28 @@
       ],
       "additionalProperties": false
     },
+    "DatasetChange": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedRevision": {
+          "type": "integer"
+        },
+        "datasetId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "projectId",
+        "expectedRevision",
+        "datasetId"
+      ],
+      "additionalProperties": false
+    },
     "LocatePoint": {
       "type": "object",
       "properties": {
@@ -3019,6 +3083,274 @@
           "network",
           "dates",
           "millimetres"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "RelinkDataset": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedRevision": {
+          "type": "integer"
+        },
+        "datasetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "path": {
+          "type": "string"
+        },
+        "maskPath": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "coherencePath": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "projectId",
+        "expectedRevision",
+        "datasetId",
+        "path"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectKey": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "projectId"
+      ],
+      "additionalProperties": false
+    },
+    "DatasetList": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "addedUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "input": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "window": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "row": {
+                    "type": "integer"
+                  },
+                  "column": {
+                    "type": "integer"
+                  },
+                  "height": {
+                    "type": "integer"
+                  },
+                  "width": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "row",
+                  "column",
+                  "height",
+                  "width"
+                ],
+                "additionalProperties": false,
+                "default": null
+              },
+              "maskPath": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "coherencePath": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "coherenceThreshold": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "default": null
+              },
+              "dataset": {
+                "type": "string",
+                "default": "timeseries"
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          },
+          "grid": {
+            "type": "object",
+            "properties": {
+              "height": {
+                "type": "integer"
+              },
+              "width": {
+                "type": "integer"
+              },
+              "epsg": {
+                "type": "integer"
+              },
+              "xFirst": {
+                "type": "number"
+              },
+              "yFirst": {
+                "type": "number"
+              },
+              "xStep": {
+                "type": "number"
+              },
+              "yStep": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "height",
+              "width",
+              "epsg",
+              "xFirst",
+              "yFirst",
+              "xStep",
+              "yStep"
+            ],
+            "additionalProperties": false
+          },
+          "dates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          "component": {
+            "type": "string"
+          },
+          "positiveDirection": {
+            "type": "string"
+          },
+          "sourceUnit": {
+            "type": "string"
+          },
+          "reference": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "date": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "row": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "column": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "orbitDirection": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "date",
+              "row",
+              "column",
+              "orbitDirection"
+            ],
+            "additionalProperties": false
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "size": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "sha256": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "size",
+                "sha256"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "addedUtc",
+          "input",
+          "grid",
+          "dates",
+          "component",
+          "positiveDirection",
+          "sourceUnit",
+          "reference",
+          "sources"
         ],
         "additionalProperties": false
       }
@@ -4121,19 +4453,6 @@
       ],
       "additionalProperties": false
     },
-    "ProjectKey": {
-      "type": "object",
-      "properties": {
-        "projectId": {
-          "type": "string",
-          "format": "uuid"
-        }
-      },
-      "required": [
-        "projectId"
-      ],
-      "additionalProperties": false
-    },
     "JobIndex": {
       "type": "object",
       "properties": {
@@ -4521,6 +4840,32 @@
       ],
       "additionalProperties": false
     },
+    "CopyProject": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedRevision": {
+          "type": "integer"
+        },
+        "newProjectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "expectedRevision",
+        "newProjectId",
+        "name"
+      ],
+      "additionalProperties": false
+    },
     "CreateProject": {
       "type": "object",
       "properties": {
@@ -4535,6 +4880,141 @@
       "required": [
         "projectId",
         "name"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectChange": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedRevision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "projectId",
+        "expectedRevision"
+      ],
+      "additionalProperties": false
+    },
+    "ProjectSummary": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "createdUtc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "datasetCount": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "createdUtc",
+        "revision",
+        "datasetCount"
+      ],
+      "additionalProperties": false
+    },
+    "ImportProject": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "datasetId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "input": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "window": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "row": {
+                  "type": "integer"
+                },
+                "column": {
+                  "type": "integer"
+                },
+                "height": {
+                  "type": "integer"
+                },
+                "width": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "row",
+                "column",
+                "height",
+                "width"
+              ],
+              "additionalProperties": false,
+              "default": null
+            },
+            "maskPath": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "coherencePath": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            },
+            "coherenceThreshold": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "default": null
+            },
+            "dataset": {
+              "type": "string",
+              "default": "timeseries"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "projectId",
+        "name",
+        "datasetId",
+        "input"
       ],
       "additionalProperties": false
     },
@@ -5031,6 +5511,420 @@
         "project",
         "jobs",
         "unreadableJobs"
+      ],
+      "additionalProperties": false
+    },
+    "RecoverProject": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "RecoveryResult": {
+      "type": "object",
+      "properties": {
+        "project": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "type": "integer"
+            },
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "name": {
+              "type": "string"
+            },
+            "createdUtc": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "datasets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "addedUtc": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "path": {
+                        "type": "string"
+                      },
+                      "window": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "row": {
+                            "type": "integer"
+                          },
+                          "column": {
+                            "type": "integer"
+                          },
+                          "height": {
+                            "type": "integer"
+                          },
+                          "width": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "row",
+                          "column",
+                          "height",
+                          "width"
+                        ],
+                        "additionalProperties": false,
+                        "default": null
+                      },
+                      "maskPath": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "coherencePath": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "coherenceThreshold": {
+                        "type": [
+                          "number",
+                          "null"
+                        ],
+                        "default": null
+                      },
+                      "dataset": {
+                        "type": "string",
+                        "default": "timeseries"
+                      }
+                    },
+                    "required": [
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "grid": {
+                    "type": "object",
+                    "properties": {
+                      "height": {
+                        "type": "integer"
+                      },
+                      "width": {
+                        "type": "integer"
+                      },
+                      "epsg": {
+                        "type": "integer"
+                      },
+                      "xFirst": {
+                        "type": "number"
+                      },
+                      "yFirst": {
+                        "type": "number"
+                      },
+                      "xStep": {
+                        "type": "number"
+                      },
+                      "yStep": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "height",
+                      "width",
+                      "epsg",
+                      "xFirst",
+                      "yFirst",
+                      "xStep",
+                      "yStep"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "dates": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "component": {
+                    "type": "string"
+                  },
+                  "positiveDirection": {
+                    "type": "string"
+                  },
+                  "sourceUnit": {
+                    "type": "string"
+                  },
+                  "reference": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "date": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date"
+                      },
+                      "row": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "column": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ]
+                      },
+                      "orbitDirection": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "date",
+                      "row",
+                      "column",
+                      "orbitDirection"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "sources": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "path": {
+                          "type": "string"
+                        },
+                        "size": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "sha256": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "path",
+                        "size",
+                        "sha256"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "addedUtc",
+                  "input",
+                  "grid",
+                  "dates",
+                  "component",
+                  "positiveDirection",
+                  "sourceUnit",
+                  "reference",
+                  "sources"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "schema",
+            "id",
+            "name",
+            "createdUtc",
+            "revision",
+            "datasets"
+          ],
+          "additionalProperties": false
+        },
+        "preservedFile": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "project",
+        "preservedFile"
+      ],
+      "additionalProperties": false
+    },
+    "RecoveryCandidate": {
+      "type": "object",
+      "properties": {
+        "snapshot": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "name": {
+              "type": "string"
+            },
+            "createdUtc": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "revision": {
+              "type": "integer"
+            },
+            "datasetCount": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "createdUtc",
+            "revision",
+            "datasetCount"
+          ],
+          "additionalProperties": false
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "snapshot",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "RemovedItems": {
+      "type": "object",
+      "properties": {
+        "projects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "project": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "createdUtc": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "revision": {
+                    "type": "integer"
+                  },
+                  "datasetCount": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "createdUtc",
+                  "revision",
+                  "datasetCount"
+                ],
+                "additionalProperties": false
+              },
+              "removedUtc": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "cancelledImport": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "project",
+              "removedUtc",
+              "cancelledImport"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "unreadable": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "required": [
+        "projects",
+        "unreadable"
+      ],
+      "additionalProperties": false
+    },
+    "RenameProject": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "expectedRevision": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "projectId",
+        "expectedRevision",
+        "name"
       ],
       "additionalProperties": false
     },
@@ -6403,6 +7297,48 @@
             "minimumPairs": {
               "type": "integer",
               "default": 3
+            },
+            "alignment": {
+              "enum": [
+                "observed",
+                "field",
+                "monthly",
+                "yearly",
+                "satellite"
+              ],
+              "default": "observed"
+            },
+            "maximumGapDays": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "default": null
+            },
+            "exclude": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "format": "date"
+              },
+              "default": null
+            },
+            "stations": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "default": null
+            },
+            "detailedCsv": {
+              "type": "boolean",
+              "default": false
             }
           },
           "required": [
@@ -6465,6 +7401,50 @@
                     },
                     "residualMm": {
                       "type": "number"
+                    },
+                    "groundInterval": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false,
+                      "default": null
+                    },
+                    "satelliteInterval": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "start": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "end": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      },
+                      "required": [
+                        "start",
+                        "end"
+                      ],
+                      "additionalProperties": false,
+                      "default": null
                     }
                   },
                   "required": [
@@ -6489,6 +7469,40 @@
                 "type": "number"
               },
               "rmseMm": {
+                "type": "number"
+              },
+              "pearson": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "default": null
+              },
+              "skipped": {
+                "type": [
+                  "array",
+                  "null"
+                ],
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "reason"
+                  ],
+                  "additionalProperties": false
+                },
+                "default": null
+              },
+              "measuredMinusSatelliteBiasMm": {
                 "type": "number"
               }
             },
@@ -8707,6 +9721,41 @@
         "minimumPairs": {
           "type": "integer",
           "default": 3
+        },
+        "alignment": {
+          "enum": [
+            "observed",
+            "field",
+            "monthly",
+            "yearly",
+            "satellite"
+          ],
+          "default": "observed"
+        },
+        "maximumGapDays": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null
+        },
+        "stations": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "default": null
+        },
+        "detailedCsv": {
+          "type": "boolean",
+          "default": false
+        },
+        "treatUnlabelledAsObserved": {
+          "type": "boolean",
+          "default": false
         }
       },
       "required": [
@@ -10360,6 +11409,48 @@
             "minimumPairs": {
               "type": "integer",
               "default": 3
+            },
+            "alignment": {
+              "enum": [
+                "observed",
+                "field",
+                "monthly",
+                "yearly",
+                "satellite"
+              ],
+              "default": "observed"
+            },
+            "maximumGapDays": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "default": null
+            },
+            "exclude": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string",
+                "format": "date"
+              },
+              "default": null
+            },
+            "stations": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              },
+              "default": null
+            },
+            "detailedCsv": {
+              "type": "boolean",
+              "default": false
             }
           },
           "required": [
@@ -10585,6 +11676,180 @@
         "document",
         "coordinates",
         "coordinatesSha256"
+      ],
+      "additionalProperties": false
+    },
+    "SurveySave": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "format": {
+          "enum": [
+            "csv",
+            "xlsx"
+          ]
+        },
+        "inputPositive": {
+          "enum": [
+            "up",
+            "down"
+          ]
+        },
+        "stations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "site": {
+                "type": "string"
+              },
+              "longitude": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "latitude": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "row": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "column": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "installed": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date"
+              },
+              "note": {
+                "type": "string"
+              },
+              "observations": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "valueMm": {
+                      "type": "number"
+                    },
+                    "isActual": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "date",
+                    "valueMm",
+                    "isActual",
+                    "note"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "site",
+              "longitude",
+              "latitude",
+              "row",
+              "column",
+              "installed",
+              "note",
+              "observations"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "originalPath": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        },
+        "originalSha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "projectId",
+        "jobId",
+        "format",
+        "inputPositive",
+        "stations"
+      ],
+      "additionalProperties": false
+    },
+    "SurveyTemplate": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "jobId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "format": {
+          "enum": [
+            "csv",
+            "xlsx"
+          ]
+        },
+        "inputPositive": {
+          "enum": [
+            "up",
+            "down"
+          ]
+        }
+      },
+      "required": [
+        "projectId",
+        "jobId",
+        "format",
+        "inputPositive"
       ],
       "additionalProperties": false
     },
@@ -11498,6 +12763,64 @@
           "pattern": "^\\S\u002B$"
         },
         "method": {
+          "const": "dataset.delete"
+        },
+        "params": {
+          "$ref": "#/$defs/DatasetChange"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "dataset.delete"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Project"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
           "const": "dataset.locate"
         },
         "params": {
@@ -11591,6 +12914,180 @@
         },
         "result": {
           "$ref": "#/$defs/PixelSeriesList"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "dataset.relink"
+        },
+        "params": {
+          "$ref": "#/$defs/RelinkDataset"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "dataset.relink"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Project"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "dataset.removed"
+        },
+        "params": {
+          "$ref": "#/$defs/ProjectKey"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "dataset.removed"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/DatasetList"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "dataset.restore"
+        },
+        "params": {
+          "$ref": "#/$defs/DatasetChange"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "dataset.restore"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Project"
         }
       }
     },
@@ -12542,6 +14039,64 @@
           "pattern": "^\\S\u002B$"
         },
         "method": {
+          "const": "project.copy"
+        },
+        "params": {
+          "$ref": "#/$defs/CopyProject"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.copy"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Project"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
           "const": "project.create"
         },
         "params": {
@@ -12571,6 +14126,122 @@
         },
         "method": {
           "const": "project.create"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Project"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.delete"
+        },
+        "params": {
+          "$ref": "#/$defs/ProjectChange"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.delete"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/ProjectSummary"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.import"
+        },
+        "params": {
+          "$ref": "#/$defs/ImportProject"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.import"
         },
         "ok": {
           "const": true
@@ -12693,6 +14364,296 @@
         },
         "result": {
           "$ref": "#/$defs/ProjectDetail"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.recover"
+        },
+        "params": {
+          "$ref": "#/$defs/RecoverProject"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.recover"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/RecoveryResult"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.recovery"
+        },
+        "params": {
+          "$ref": "#/$defs/ProjectKey"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.recovery"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/RecoveryCandidate"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.removed"
+        },
+        "params": {
+          "$ref": "#/$defs/Empty"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.removed"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/RemovedItems"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.rename"
+        },
+        "params": {
+          "$ref": "#/$defs/RenameProject"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.rename"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Project"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.restore"
+        },
+        "params": {
+          "$ref": "#/$defs/ProjectChange"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "project.restore"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/Project"
         }
       }
     },
@@ -13795,6 +15756,122 @@
         },
         "result": {
           "$ref": "#/$defs/SurveyInspection"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "survey.save"
+        },
+        "params": {
+          "$ref": "#/$defs/SurveySave"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "survey.save"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/JobRecord"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "survey.template"
+        },
+        "params": {
+          "$ref": "#/$defs/SurveyTemplate"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "survey.template"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/JobRecord"
         }
       }
     },

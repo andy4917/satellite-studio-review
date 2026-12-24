@@ -1,5 +1,5 @@
 // scripts/contract.mjs 로 생성한다. 직접 고치지 않는다.
-export const CONTRACT_SHA256 = 'd0af1aa0884c048b6ee42977ca36e6cae347f6fc569b70003a28a26768782a05'
+export const CONTRACT_SHA256 = 'b81b28bf4a9109b0569330400da996f0537f1b7d731cb32858e4be55b8ff4289'
 
 export type CompareRequest = {
   projectId: string
@@ -21,6 +21,11 @@ export type CompareRequest = {
     start?: string | null
     end?: string | null
     minimumPairs?: number
+    alignment?: "observed" | "field" | "monthly" | "yearly" | "satellite"
+    maximumGapDays?: number | null
+    exclude?: Array<string> | null
+    stations?: Array<string> | null
+    detailedCsv?: boolean
   }
 }
 
@@ -541,6 +546,12 @@ export type GeoBounds = {
   crossesAntimeridian?: boolean
 }
 
+export type DatasetChange = {
+  projectId: string
+  expectedRevision: number
+  datasetId: string
+}
+
 export type LocatePoint = {
   projectId: string
   datasetId: string
@@ -582,6 +593,61 @@ export type PixelSeriesList = Array<{
   network: "unknown" | "connected" | "missing" | "disconnected" | "notApplicable"
   dates: Array<string>
   millimetres: Array<number | null>
+}>
+
+export type RelinkDataset = {
+  projectId: string
+  expectedRevision: number
+  datasetId: string
+  path: string
+  maskPath?: string | null
+  coherencePath?: string | null
+}
+
+export type ProjectKey = {
+  projectId: string
+}
+
+export type DatasetList = Array<{
+  id: string
+  addedUtc: string
+  input: {
+    path: string
+    window?: {
+      row: number
+      column: number
+      height: number
+      width: number
+    } | null
+    maskPath?: string | null
+    coherencePath?: string | null
+    coherenceThreshold?: number | null
+    dataset?: string
+  }
+  grid: {
+    height: number
+    width: number
+    epsg: number
+    xFirst: number
+    yFirst: number
+    xStep: number
+    yStep: number
+  }
+  dates: Array<string>
+  component: string
+  positiveDirection: string
+  sourceUnit: string
+  reference: {
+    date: string | null
+    row: number | null
+    column: number | null
+    orbitDirection: string | null
+  } | null
+  sources: Array<{
+    path: string
+    size: number | null
+    sha256: string | null
+  }>
 }>
 
 export type Pixel = {
@@ -842,10 +908,6 @@ export type JobKey = {
   jobId: string
 }
 
-export type ProjectKey = {
-  projectId: string
-}
-
 export type JobIndex = {
   jobs: Array<{
     schema: number
@@ -925,9 +987,48 @@ export type Results = {
   }>
 }
 
+export type CopyProject = {
+  projectId: string
+  expectedRevision: number
+  newProjectId: string
+  name: string
+}
+
 export type CreateProject = {
   projectId: string
   name: string
+}
+
+export type ProjectChange = {
+  projectId: string
+  expectedRevision: number
+}
+
+export type ProjectSummary = {
+  id: string
+  name: string
+  createdUtc: string
+  revision: number
+  datasetCount: number
+}
+
+export type ImportProject = {
+  projectId: string
+  name: string
+  datasetId: string
+  input: {
+    path: string
+    window?: {
+      row: number
+      column: number
+      height: number
+      width: number
+    } | null
+    maskPath?: string | null
+    coherencePath?: string | null
+    coherenceThreshold?: number | null
+    dataset?: string
+  }
 }
 
 export type ProjectIndex = {
@@ -1027,6 +1128,95 @@ export type ProjectDetail = {
       exitCode?: number | null
     }
   }>
+}
+
+export type RecoverProject = {
+  projectId: string
+  version: string
+}
+
+export type RecoveryResult = {
+  project: {
+    schema: number
+    id: string
+    name: string
+    createdUtc: string
+    revision: number
+    datasets: Array<{
+      id: string
+      addedUtc: string
+      input: {
+        path: string
+        window?: {
+          row: number
+          column: number
+          height: number
+          width: number
+        } | null
+        maskPath?: string | null
+        coherencePath?: string | null
+        coherenceThreshold?: number | null
+        dataset?: string
+      }
+      grid: {
+        height: number
+        width: number
+        epsg: number
+        xFirst: number
+        yFirst: number
+        xStep: number
+        yStep: number
+      }
+      dates: Array<string>
+      component: string
+      positiveDirection: string
+      sourceUnit: string
+      reference: {
+        date: string | null
+        row: number | null
+        column: number | null
+        orbitDirection: string | null
+      } | null
+      sources: Array<{
+        path: string
+        size: number | null
+        sha256: string | null
+      }>
+    }>
+  }
+  preservedFile: string | null
+}
+
+export type RecoveryCandidate = {
+  snapshot: {
+    id: string
+    name: string
+    createdUtc: string
+    revision: number
+    datasetCount: number
+  }
+  version: string
+}
+
+export type RemovedItems = {
+  projects: Array<{
+    project: {
+      id: string
+      name: string
+      createdUtc: string
+      revision: number
+      datasetCount: number
+    }
+    removedUtc: string | null
+    cancelledImport: boolean
+  }>
+  unreadable: Array<string>
+}
+
+export type RenameProject = {
+  projectId: string
+  expectedRevision: number
+  name: string
 }
 
 export type InspectRaster = {
@@ -1299,6 +1489,11 @@ export type FieldReport = {
     start?: string | null
     end?: string | null
     minimumPairs?: number
+    alignment?: "observed" | "field" | "monthly" | "yearly" | "satellite"
+    maximumGapDays?: number | null
+    exclude?: Array<string> | null
+    stations?: Array<string> | null
+    detailedCsv?: boolean
   }
   stations: Array<{
     id: string
@@ -1314,12 +1509,26 @@ export type FieldReport = {
       measuredDownMm: number
       satelliteDownMm: number
       residualMm: number
+      groundInterval?: {
+        start: string
+        end: string
+      } | null
+      satelliteInterval?: {
+        start: string
+        end: string
+      } | null
     }>
     measuredMmPerYear: number
     satelliteMmPerYear: number
     biasMm: number
     meanAbsoluteErrorMm: number
     rmseMm: number
+    pearson?: number | null
+    skipped?: Array<{
+      date: string
+      reason: string
+    }> | null
+    measuredMinusSatelliteBiasMm?: number
   }>
   source: {
     path: string
@@ -1773,6 +1982,11 @@ export type StudyComparison = {
   assumeZeroHorizontal?: boolean
   sameSpatialReference?: boolean
   minimumPairs?: number
+  alignment?: "observed" | "field" | "monthly" | "yearly" | "satellite"
+  maximumGapDays?: number | null
+  stations?: Array<string> | null
+  detailedCsv?: boolean
+  treatUnlabelledAsObserved?: boolean
 }
 
 export type StudyExport = {
@@ -2097,6 +2311,11 @@ export type SurveyComparison = {
     start?: string | null
     end?: string | null
     minimumPairs?: number
+    alignment?: "observed" | "field" | "monthly" | "yearly" | "satellite"
+    maximumGapDays?: number | null
+    exclude?: Array<string> | null
+    stations?: Array<string> | null
+    detailedCsv?: boolean
   }
   coordinatesSha256?: string | null
   treatUnlabelledAsObserved?: boolean
@@ -2141,6 +2360,39 @@ export type SurveyInspection = {
     crs: string
   }>
   coordinatesSha256: string | null
+}
+
+export type SurveySave = {
+  projectId: string
+  jobId: string
+  format: "csv" | "xlsx"
+  inputPositive: "up" | "down"
+  stations: Array<{
+    id: string
+    name: string
+    site: string
+    longitude: number | null
+    latitude: number | null
+    row: number | null
+    column: number | null
+    installed: string | null
+    note: string
+    observations: Array<{
+      date: string
+      valueMm: number
+      isActual: boolean | null
+      note: string
+    }>
+  }>
+  originalPath?: string | null
+  originalSha256?: string | null
+}
+
+export type SurveyTemplate = {
+  projectId: string
+  jobId: string
+  format: "csv" | "xlsx"
+  inputPositive: "up" | "down"
 }
 
 export type Capabilities = {
@@ -2192,8 +2444,12 @@ export interface Methods {
   'catalog.stack': { params: StackInput; result: CatalogResult }
   'dataset.attach': { params: AttachDataset; result: Project }
   'dataset.bounds': { params: DatasetKey; result: GeoBounds }
+  'dataset.delete': { params: DatasetChange; result: Project }
   'dataset.locate': { params: LocatePoint; result: Location }
   'dataset.profiles': { params: ProfileRequest; result: PixelSeriesList }
+  'dataset.relink': { params: RelinkDataset; result: Project }
+  'dataset.removed': { params: ProjectKey; result: DatasetList }
+  'dataset.restore': { params: DatasetChange; result: Project }
   'dataset.sample': { params: Pixel; result: PixelSeries }
   'dataset.verify': { params: DatasetKey; result: Dataset }
   'engine.dem.inspect': { params: FileInput; result: DemInspection }
@@ -2210,9 +2466,17 @@ export interface Methods {
   'job.results': { params: JobKey; result: Results }
   'job.status': { params: JobKey; result: JobRecord }
   'job.wait': { params: JobKey; result: JobRecord }
+  'project.copy': { params: CopyProject; result: Project }
   'project.create': { params: CreateProject; result: Project }
+  'project.delete': { params: ProjectChange; result: ProjectSummary }
+  'project.import': { params: ImportProject; result: Project }
   'project.list': { params: Empty; result: ProjectIndex }
   'project.open': { params: ProjectKey; result: ProjectDetail }
+  'project.recover': { params: RecoverProject; result: RecoveryResult }
+  'project.recovery': { params: ProjectKey; result: RecoveryCandidate }
+  'project.removed': { params: Empty; result: RemovedItems }
+  'project.rename': { params: RenameProject; result: Project }
+  'project.restore': { params: ProjectChange; result: Project }
   'raster.inspect': { params: InspectRaster; result: RasterInfo }
   'raster.velocity': { params: VelocityInput; result: VelocityReport }
   'raster.velocityWindows': { params: VelocityWindowsRequest; result: VelocityTileList }
@@ -2232,6 +2496,8 @@ export interface Methods {
   'study.verify': { params: FileInput; result: ArtifactList }
   'survey.compare': { params: SurveyComparison; result: JobRecord }
   'survey.inspect': { params: SurveyFile; result: SurveyInspection }
+  'survey.save': { params: SurveySave; result: JobRecord }
+  'survey.template': { params: SurveyTemplate; result: JobRecord }
   'system.describe': { params: Empty; result: Capabilities }
   'system.limits': { params: Empty; result: ResourceLimits }
 }
@@ -2250,8 +2516,12 @@ export const METHODS = [
   "catalog.stack",
   "dataset.attach",
   "dataset.bounds",
+  "dataset.delete",
   "dataset.locate",
   "dataset.profiles",
+  "dataset.relink",
+  "dataset.removed",
+  "dataset.restore",
   "dataset.sample",
   "dataset.verify",
   "engine.dem.inspect",
@@ -2268,9 +2538,17 @@ export const METHODS = [
   "job.results",
   "job.status",
   "job.wait",
+  "project.copy",
   "project.create",
+  "project.delete",
+  "project.import",
   "project.list",
   "project.open",
+  "project.recover",
+  "project.recovery",
+  "project.removed",
+  "project.rename",
+  "project.restore",
   "raster.inspect",
   "raster.velocity",
   "raster.velocityWindows",
@@ -2290,6 +2568,8 @@ export const METHODS = [
   "study.verify",
   "survey.compare",
   "survey.inspect",
+  "survey.save",
+  "survey.template",
   "system.describe",
   "system.limits"
 ] as const
