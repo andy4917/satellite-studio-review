@@ -25,7 +25,7 @@ internal static class Hdf
             error is NotSupportedException or EndOfStreamException or FormatException or
                 KeyNotFoundException or OverflowException or InvalidCastException)
         {
-            throw new InvalidDataException($"Cannot decode HDF5 data in {path}: {error.Message}", error);
+            throw new RasterInputException("raster_hdf5_decode", "HDF5 파일을 해석할 수 없습니다. 파일 형식과 손상 여부를 확인하세요.", error);
         }
     }
 

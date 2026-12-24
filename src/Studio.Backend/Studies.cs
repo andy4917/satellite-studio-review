@@ -111,6 +111,35 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
             StringComparison.OrdinalIgnoreCase))?.Sha256
         ?? throw new InvalidDataException("Missing displacement source fingerprint.");
 
+    // Schema 2 tool reports keep role-to-fingerprint links without disclosing local paths.
+    private static Dataset ReportInput(Dataset dataset)
+    {
+        var sources = dataset.Sources;
+        var aliases = sources.Select((source, index) =>
+            source with { Path = FormattableString.Invariant($"source:{index + 1}") }).ToArray();
+        string Alias(string path)
+        {
+            int index = Array.FindIndex(sources, s => string.Equals(s.Path, path, StringComparison.OrdinalIgnoreCase));
+            return index >= 0 ? aliases[index].Path : throw new InvalidDataException("Missing input fingerprint.");
+        }
+
+        var input = dataset.Input;
+        var reference = dataset.Reference;
+        return dataset with
+        {
+            Input = input with
+            {
+                Path = Alias(input.Path),
+                MaskPath = input.MaskPath is null ? null : Alias(input.MaskPath),
+                CoherencePath = input.CoherencePath is null ? null : Alias(input.CoherencePath),
+                Dataset = "sha256:" + Hash(Encoding.UTF8.GetBytes(input.Dataset.TrimStart('/')))
+            },
+            Reference = reference?.OrbitDirection is null ? reference :
+                reference with { OrbitDirection = ParseOrbit(reference.OrbitDirection).ToString() },
+            Sources = aliases
+        };
+    }
+
     private static string[] Warnings(Dataset dataset, MapSummary summary, MoranResult? moran)
     {
         List<string> notes = ["Relative displacement. No independent field calibration."];
@@ -126,11 +155,13 @@ public sealed partial class Studies(Workspace store, Jobs jobs)
 
     private static Task<IReadOnlyList<string>> Publish(JobContext context, AnalysisReport report,
         (string Name, MapLayer Layer, NetworkStatus[] Network)[] maps,
-        (string Name, RasterSeries Series)[]? series = null)
+        (string Name, RasterSeries Series)[]? series = null, bool localReview = false)
     {
         context.Progress(new("export", "Writing native cells and provenance.", 75));
         string metadata = Path.Combine(context.Directory, "summary.json");
-        StudioJson.Save(metadata, report, replace: false);
+        var saved = localReview ? report :
+            report with { Schema = 2, Inputs = Array.ConvertAll(report.Inputs, ReportInput) };
+        StudioJson.Save(metadata, saved, replace: false);
         List<string> outputs = [metadata];
         foreach (var (name, layer, network) in maps)
         {

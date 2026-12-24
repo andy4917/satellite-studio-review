@@ -80,7 +80,7 @@ public sealed partial class Studies
                     Mask("initial", item.InitiallyCovered), Mask("covered", item.Covered), Path.GetFileName(csv)));
             }
             var labelDigest = parent.Outputs.Single(a => a.Name == "regions.tif").Sha256;
-            var result = new PlateReport(1, dataset, command.RegionJobId, labelDigest, command.Options,
+            var result = new PlateReport(2, ReportInput(dataset), command.RegionJobId, labelDigest, command.Options,
                 plan.Unit, plan.PositiveDirection, plan.Representatives, layouts.ToArray());
             var json = Path.Combine(context.Directory, "plates.json");
             StudioJson.Save(json, result, replace: false);

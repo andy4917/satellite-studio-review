@@ -123,9 +123,25 @@ public sealed record RasterSeries(
 }
 
 public sealed class SourceChangedException(string path)
-    : IOException($"Raster input changed. Reopen the data before analysis: {path}")
+    : IOException("원본 자료가 바뀌었습니다. 분석 전에 자료를 다시 여세요.")
 {
     public string Path { get; } = path;
+}
+
+public sealed class RasterInputException : IOException
+{
+    public string Code { get; }
+
+    internal RasterInputException(string code, string message, Exception? inner = null)
+        : base(message, inner) => Code = code;
+
+    internal static RasterInputException GridMismatch(string role) => role switch
+    {
+        "mask" => new("raster_mask_grid", "마스크의 격자가 원본 자료와 다릅니다."),
+        "temporalCoherence" => new("raster_coherence_grid", "일관성 자료의 격자가 원본 자료와 다릅니다."),
+        "velocityStd" => new("raster_deviation_grid", "표준편차 자료의 격자가 속도 지도와 다릅니다."),
+        _ => new("raster_network_grid", "관측망 자료의 격자가 원본 자료와 다릅니다.")
+    };
 }
 
 internal static class Components

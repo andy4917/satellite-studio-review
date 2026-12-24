@@ -104,7 +104,7 @@ public static class VelocityReader
                 var size = Hdf.Dimensions(extra, 2);
                 var info = new RasterMetadata(owner, extra);
                 if (!RasterMetadata.SameGrid(expected, info.Geometry(size[0], size[1])))
-                    throw new InvalidDataException($"{name} 격자가 속도 지도와 다릅니다. 행·열, 원점, 간격, 좌표계 및 단위를 확인하세요.");
+                    throw RasterInputException.GridMismatch(name);
                 if (name == "velocityStd" && (RateScale(info.DeclaredUnit()) != scale || info.Component() != component))
                     throw new InvalidDataException("Velocity and velocityStd must use the same unit and component.");
                 budget.CheckChunk(extra);

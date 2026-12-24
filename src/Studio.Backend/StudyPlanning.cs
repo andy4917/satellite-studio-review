@@ -45,7 +45,7 @@ public sealed partial class Studies
                 Warnings(input, map.Summary, null));
             var file = Path.Combine(context.Directory, "study.json");
             StudioJson.Save(file, plan, replace: false);
-            var outputs = await Publish(context, report, [("map", map, observed.Network)]);
+            var outputs = await Publish(context, report, [("map", map, observed.Network)], localReview: true);
             return [file, .. outputs];
         });
     }

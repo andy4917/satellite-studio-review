@@ -42,7 +42,7 @@ public sealed partial class Studies
                     "SKATER label (block * 1000 + group, 0 = excluded)", context.Token);
                 files.Add(labels);
             }
-            var report = new RegionReport(1, dataset, command.Options, sweep.KMin, sweep.KMax,
+            var report = new RegionReport(2, ReportInput(dataset), command.Options, sweep.KMin, sweep.KMax,
                 sweep.ValidCells, sweep.SseUnit, sweep.GridFingerprint, sweep.Intervals, scores, selected);
             string reportPath = Path.Combine(context.Directory, "regions.json");
             StudioJson.Save(reportPath, report, replace: false);

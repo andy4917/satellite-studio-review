@@ -117,6 +117,7 @@ public sealed record Failure(string Code, string Message, bool Retryable, int? E
     {
         DomainException d => new(d.Code, d.Message, d.Retryable),
         SourceChangedException => new("source_changed", error.Message, false),
+        RasterInputException raster => new(raster.Code, raster.Message, false),
         UnauthorizedAccessException => new("permission_denied", "Access denied. Check the selected file or workspace.", false),
         DirectoryNotFoundException or FileNotFoundException => new("not_found", "The selected file or record is missing.", false),
         InvalidDataException => new("invalid_data", error.Message, false),

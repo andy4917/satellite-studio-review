@@ -86,7 +86,7 @@ public sealed partial class Studies
     private static RasterSeries LoadSlope(JobContext context, Dataset input)
     {
         try { return Load(context, input); }
-        catch (Exception ex) when (ex is InvalidDataException or FileNotFoundException or DirectoryNotFoundException)
+        catch (Exception ex) when (ex is InvalidDataException or RasterInputException or FileNotFoundException or DirectoryNotFoundException)
         {
             // A replacement may fail to decode before Datasets.Read can compare its fingerprint.
             MintPyReader.VerifySources(input.Sources, context.Token);
@@ -113,6 +113,6 @@ public sealed partial class Studies
             limits.Add("Some selected cells have unverified observation connectivity.");
         if (result.Strips.All(s => s.Epochs.All(e => e.Metrics is null)))
             limits.Add("No strip has two usable endpoints on the same date.");
-        return new(1, inputs, request, result, [.. assumptions], [.. limits]);
+        return new(2, Array.ConvertAll(inputs, ReportInput), request, result, [.. assumptions], [.. limits]);
     }
 }

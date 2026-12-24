@@ -77,7 +77,7 @@ internal sealed class RasterMetadata(IH5Group file, IH5Dataset data)
         bool checkReference = false)
     {
         if (source.Native is not { } native || !SameGrid(native, Geometry(height, width)))
-            throw new InvalidDataException($"{role} does not match the source grid.");
+            throw RasterInputException.GridMismatch(role);
         if (checkReference &&
             ((Integer("REF_Y") is int row && source.Reference?.Row is int y && row != y) ||
              (Integer("REF_X") is int column && source.Reference?.Column is int x && column != x)))
