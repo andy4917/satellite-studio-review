@@ -19,8 +19,10 @@ internal static class JobRetries
             "study.run" or "study.export" or "study.compare" or "survey.template" or "survey.save" or "survey.compare"
                 or "analysis.map" or "analysis.compare" or "analysis.slope" or "slope.export" or "analysis.decompose"
                 or "analysis.decomposeAligned" or "analysis.boundaries" or "analysis.regions" or "analysis.ranks"
-                or "analysis.plates" or "analysis.moran" or "analysis.terrain" or "catalog.areaExport" => true,
-            "engine.hyp3.run" or "engine.sme2.run" or "engine.gunw.run" => request.AllowEngineExecution,
+                or "analysis.plates" or "analysis.moran" or "analysis.terrain" or "catalog.areaExport"
+                or "engine.sme2.export" => true,
+            "engine.hyp3.run" or "engine.sme2.run" or "engine.gunw.run" or "engine.hyp3.validate"
+                or "engine.gunw.validate" => request.AllowEngineExecution,
             _ => false
         };
         if (!allowed || !Operations.Methods.TryGetValue(original.Process, out var operation)

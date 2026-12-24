@@ -1,5 +1,135 @@
 // scripts/contract.mjs 로 생성한다. 직접 고치지 않는다.
-export const CONTRACT_SHA256 = 'c2396d26d25999e86d56ff7320d289eef315e55485d475fc468c22c3e7385aa1'
+export const CONTRACT_SHA256 = 'c493f8c491bea4981d8b3652aa5808157dca44490695ba1f653f6d12c6ca0f41'
+
+export type AgentApproval = {
+  reviewId: string
+  projectId: string
+  expectedRevision: number
+  client: "codex" | "claude" | "otherMcp"
+  fingerprint: string
+  allowRead: boolean
+}
+
+export type AgentGrant = {
+  executableName: string
+  arguments: Array<string>
+  environmentName: string
+  environmentValue: string
+  expiresUtc: string
+  client: "codex" | "claude" | "otherMcp"
+}
+
+export type Empty = Record<string, never>
+
+export type AgentDiscovery = {
+  transport: string
+  readOnly: boolean
+  clients: Array<{
+    client: "codex" | "claude" | "otherMcp"
+    foundOnPath: boolean | null
+  }>
+  tools: Array<string>
+}
+
+export type AgentScope = {
+  projectId: string
+  expectedRevision: number
+  client: "codex" | "claude" | "otherMcp"
+  datasetIds: Array<string>
+  studyJobIds: Array<string>
+  includeLocations?: boolean
+  includeSeries?: boolean
+  minutes?: number
+}
+
+export type AgentReview = {
+  reviewId: string
+  scope: {
+    projectId: string
+    expectedRevision: number
+    client: "codex" | "claude" | "otherMcp"
+    datasetIds: Array<string>
+    studyJobIds: Array<string>
+    includeLocations?: boolean
+    includeSeries?: boolean
+    minutes?: number
+  }
+  data: {
+    datasets: Array<{
+      index: number
+      height: number
+      width: number
+      observations: number
+      start: string
+      end: string
+      component: string
+      positiveDirection: string
+      location: {
+        height: number
+        width: number
+        epsg: number
+        xFirst: number
+        yFirst: number
+        xStep: number
+        yStep: number
+      } | null
+    }>
+    studies: Array<{
+      index: number
+      measure: "epoch" | "change" | "velocity"
+      unit: string
+      component: string
+      positiveDirection: string
+      start: string
+      end: string
+      datesUsed: number
+      validCells: number
+      invalidCells: number
+      minimum: number
+      maximum: number
+      mean: number
+      relativeToPoint: boolean
+      relativeToDate: string | null
+      notes: Array<"lineOfSight" | "referenceUndeclared" | "relativeToPoint" | "referenceGaps" | "noExtraFilter" | "networkUnknown" | "partialCoverage" | "noObservations" | "focusUnavailable" | "fitResidual" | "twoSampleFit">
+      location: {
+        height: number
+        width: number
+        epsg: number
+        xFirst: number
+        yFirst: number
+        xStep: number
+        yStep: number
+      } | null
+    }>
+    series: Array<{
+      studyIndex: number
+      location: {
+        row: number
+        column: number
+        epsg: number
+        x: number
+        y: number
+      } | null
+      observations: Array<{
+        date: string
+        millimetres: number | null
+      }>
+    }>
+  }
+  reviewUntil: string
+  fingerprint: string
+}
+
+export type Boolean = boolean
+
+export type AgentStatus = {
+  authorized: boolean
+  connected: boolean
+  selectedClient: "codex" | "claude" | "otherMcp" | null
+  projectId: string | null
+  expiresUtc: string | null
+  dataReads: number
+}
 
 export type BoundaryRequest = {
   projectId: string
@@ -103,6 +233,79 @@ export type DecomposeRequest = {
   }
 }
 
+export type FusionRequest = {
+  projectId: string
+  jobId: string
+  ascendingId: string
+  descendingId: string
+  ascending: {
+    fixed?: {
+      incidenceDegrees: number
+      azimuthDegrees: number
+    } | null
+    incidence?: {
+      path: string
+      dataset?: string | null
+      sourceVersion?: string | null
+      unit?: string | null
+    } | null
+    azimuth?: {
+      path: string
+      dataset?: string | null
+      sourceVersion?: string | null
+      unit?: string | null
+    } | null
+    headingDegrees?: number | null
+    side?: "left" | "right" | null
+  }
+  descending: {
+    fixed?: {
+      incidenceDegrees: number
+      azimuthDegrees: number
+    } | null
+    incidence?: {
+      path: string
+      dataset?: string | null
+      sourceVersion?: string | null
+      unit?: string | null
+    } | null
+    azimuth?: {
+      path: string
+      dataset?: string | null
+      sourceVersion?: string | null
+      unit?: string | null
+    } | null
+    headingDegrees?: number | null
+    side?: "left" | "right" | null
+  }
+  referenceCells: Array<{
+    row: number
+    column: number
+  }>
+  referenceDate: string
+  assumeZeroNorth: boolean
+  period: {
+    measure: "epoch" | "change" | "velocity"
+    start?: string | null
+    end?: string | null
+    minimumSamples?: number
+    exclude?: Array<string> | null
+  }
+  referenceTrack?: "ascending" | "descending"
+  dates?: "common" | "ascending" | "descending" | "union" | "selected"
+  selectedDates?: Array<string> | null
+  maximumGapDays?: number | null
+  bilinear?: boolean
+  window?: {
+    row: number
+    column: number
+    height: number
+    width: number
+  } | null
+  margin?: number
+  maximumCondition?: number
+}
+
 export type MapRequest = {
   projectId: string
   jobId: string
@@ -166,6 +369,77 @@ export type MoranRequest = {
     sourceSha256: string
     coordinatesSha256?: string | null
     treatUnlabelledAsObserved?: boolean
+  } | null
+}
+
+export type StudyGrid = {
+  projectId: string
+  datasetId: string
+  period: {
+    measure: "epoch" | "change" | "velocity"
+    start?: string | null
+    end?: string | null
+    minimumSamples?: number
+    exclude?: Array<string> | null
+  }
+  relativeTo?: {
+    point?: {
+      row: number
+      column: number
+    } | null
+    date?: string | null
+  } | null
+  query?: {
+    area?: {
+      row: number
+      column: number
+      height: number
+      width: number
+    } | null
+    rows?: number
+    columns?: number
+    order?: "native" | "ascending" | "descending" | "absolute"
+    limit?: number
+    after?: {
+      queryId: string
+      value: number
+      row: number
+      column: number
+    } | null
+  } | null
+}
+
+export type GridPage = {
+  queryId: string
+  area: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  rows: number
+  columns: number
+  unit: string | null
+  valid: number
+  missing: number
+  bins: Array<{
+    count?: number
+    mean?: number | null
+    minimum?: number | null
+    maximum?: number | null
+  }>
+  cells: Array<{
+    row?: number
+    column?: number
+    value?: number
+    samples?: number | null
+    fitRmseMm?: number | null
+  }>
+  next: {
+    queryId: string
+    value: number
+    row: number
+    column: number
   } | null
 }
 
@@ -461,6 +735,74 @@ export type SlopeRequest = {
   planId?: string | null
 }
 
+export type TerrainRequest = {
+  projectId: string
+  jobId: string
+  settings: {
+    source: {
+      path: string
+      dataset?: string | null
+      product?: "local" | "asterGdemV3"
+      unit?: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
+      verticalDatum?: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+      sourceVersion?: string | null
+    }
+    window?: {
+      row: number
+      column: number
+      height: number
+      width: number
+    } | null
+    motion?: {
+      projectId: string
+      datasetId: string
+      period: {
+        measure: "epoch" | "change" | "velocity"
+        start?: string | null
+        end?: string | null
+        minimumSamples?: number
+        exclude?: Array<string> | null
+      }
+      relativeTo?: {
+        point?: {
+          row: number
+          column: number
+        } | null
+        date?: string | null
+      } | null
+      eastDatasetId?: string | null
+    } | null
+    velocity?: {
+      input: {
+        path: string
+        row?: number | null
+        column?: number | null
+        maskPath?: string | null
+        coherencePath?: string | null
+        coherenceThreshold?: number | null
+      }
+      sources: Array<{
+        path: string
+        size: number | null
+        sha256: string | null
+      }>
+      confirmedEpsg?: number | null
+    } | null
+    band?: {
+      path: string
+      sourceVersion: string
+      quantity?: "auto" | "millimetres" | "centimetres" | "metres" | "millimetresPerYear" | "centimetresPerYear" | "metresPerYear"
+    } | null
+    sampling?: "bilinear" | "nearest"
+    budget?: number
+    display?: {
+      heightScale?: number
+      displacementScale?: number
+      movement?: "auto" | "colorOnly" | "components" | "signedLift"
+    } | null
+  }
+}
+
 export type SpatialWindow = {
   projectId: string
   jobId: string
@@ -491,8 +833,6 @@ export type CatalogAreaExport = {
   }
   products: Array<string>
 }
-
-export type Empty = Record<string, never>
 
 export type CatalogAreaList = Array<{
   areaId: string
@@ -1066,6 +1406,11 @@ export type FileInput = {
   path: string
 }
 
+export type AuxiliaryFile = {
+  path: string
+  sha256: string
+}
+
 export type DemInspection = {
   path: string
   sha256: string
@@ -1113,6 +1458,9 @@ export type GunwRun = {
   troposphere?: boolean
   tides?: boolean
   demError?: boolean
+  memoryGb?: number
+  lastStep?: "loadData" | "velocity" | "hdfEos5"
+  continueFrom?: string | null
 }
 
 export type HyP3Inspection = {
@@ -1124,6 +1472,32 @@ export type HyP3Inspection = {
   height: number
   fingerprint: string
   issues: Array<string>
+  details: {
+    gridStatus: string
+    commonArea: {
+      epsg: number
+      left: number
+      bottom: number
+      right: number
+      top: number
+      geographic: {
+        west: number
+        south: number
+        east: number
+        north: number
+      }
+    } | null
+    networkComponents: number
+    componentPairs: number
+    hasIncidence: boolean
+    hasAzimuth: boolean
+    pairs: Array<{
+      product: string
+      first: string | null
+      second: string | null
+      baseline: number | null
+    }>
+  }
 }
 
 export type HyP3Run = {
@@ -1136,6 +1510,108 @@ export type HyP3Run = {
     column: number
   } | null
   referenceDate?: string | null
+  area?: {
+    west: number
+    south: number
+    east: number
+    north: number
+  } | null
+  memoryGb?: number
+  lastStep?: "loadData" | "velocity" | "hdfEos5"
+  settings?: {
+    pairCoherence?: number | null
+    keepTree?: boolean
+    mask?: "none" | "coherence" | "connectComponent"
+    maskThreshold?: number
+    minimumTemporalCoherence?: number
+    weight?: "variance" | "fisher" | "coherence" | "uniform"
+    minimumRedundancy?: number
+    unwrapping?: "none" | "bridging" | "closure" | "bridgingClosure"
+    minimumComponentArea?: number
+    closureSamples?: number
+    bridgeRadius?: number
+    troposphere?: "none" | "heightCorrelation" | "localEra5"
+    heightOrder?: number
+    heightLooks?: number
+    heightCorrelation?: number
+    deramp?: "none" | "linear" | "quadratic"
+    demError?: boolean
+    demOrder?: number
+    referenceCoherence?: number
+    tides?: boolean
+    ionosphereStack?: {
+      path: string
+      sha256: string
+    } | null
+    weather?: Array<{
+      path: string
+      sha256: string
+    }> | null
+  } | null
+  continueFrom?: string | null
+}
+
+export type EngineInstall = {
+  installationId: string
+  allowDownload: boolean
+}
+
+export type InstallationState = {
+  installationId: string | null
+  stage: string
+  startedUtc: string | null
+  finishedUtc: string | null
+  receivedBytes: number
+  totalBytes: number
+  package: string | null
+  pythonPath: string | null
+  logPath: string | null
+  probe: {
+    pythonVersion: string
+    mintPyVersion: string
+    gdalVersion: string
+    projVersion: string
+    coordinateTransform: boolean
+    geoTiffReadWrite: boolean
+  } | null
+  error: string | null
+}
+
+export type InstallationQuery = {
+  lastVerified?: boolean
+}
+
+export type NisarFolderInspection = {
+  files: Array<string>
+  inspection: {
+    kind: string
+    fileCount: number
+    dates: Array<string>
+    width: number
+    height: number
+    timeSeriesReady: boolean
+    fingerprint: string
+    details: {
+      track: string
+      frame: string
+      orbit: string
+      coverage: {
+        epsg: number
+        left: number
+        bottom: number
+        right: number
+        top: number
+        geographic: {
+          west: number
+          south: number
+          east: number
+          north: number
+        }
+      }
+      hasRecommendedFlags: boolean
+      corrections: Array<string>
+    }
+  }
 }
 
 export type InspectNisar = {
@@ -1150,12 +1626,42 @@ export type NisarInspection = {
   height: number
   timeSeriesReady: boolean
   fingerprint: string
+  details: {
+    track: string
+    frame: string
+    orbit: string
+    coverage: {
+      epsg: number
+      left: number
+      bottom: number
+      right: number
+      top: number
+      geographic: {
+        west: number
+        south: number
+        east: number
+        north: number
+      }
+    }
+    hasRecommendedFlags: boolean
+    corrections: Array<string>
+  }
 }
 
 export type EngineInfo = {
   pythonVersion: string
   mintPyVersion: string
   gdalVersion: string
+  projVersion: string
+  coordinateTransform: boolean
+  geoTiffReadWrite: boolean
+}
+
+export type Sme2Export = {
+  projectId: string
+  jobId: string
+  sourceJobId: string
+  date: string
 }
 
 export type Sme2Run = {
@@ -1170,6 +1676,76 @@ export type Sme2Run = {
     north: number
   } | null
   qualityOnly?: boolean
+}
+
+export type JobKey = {
+  projectId: string
+  jobId: string
+}
+
+export type SoilSeries = {
+  cube: {
+    grid: {
+      height: number
+      width: number
+      epsg: number
+      xFirst: number
+      yFirst: number
+      xStep: number
+      yStep: number
+    }
+    unit: string
+    qualityPolicy: string
+    hasQuality: boolean
+    dates: Array<string>
+  }
+  observations: Array<{
+    date: string
+    samples: number
+    mean: number | null
+    std: number | null
+    minimum: number | null
+    maximum: number | null
+    qualityCounts: Array<number> | null
+  }>
+}
+
+export type Sme2Window = {
+  projectId: string
+  jobId: string
+  date: string
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+}
+
+export type SoilTile = {
+  grid: {
+    height: number
+    width: number
+    epsg: number
+    xFirst: number
+    yFirst: number
+    xStep: number
+    yStep: number
+  }
+  date: string
+  unit: string
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  values: Array<number | null>
+  quality: Array<"notRecorded" | "missing" | "outside" | "retrieval" | "surface" | "unknown" | "recommended">
+  unfiltered: Array<number | null> | null
+  retrievalFlags: Array<number | null> | null
+  surfaceFlags: Array<number | null> | null
+  uncertainty: Array<number | null> | null
 }
 
 export type GeoRasterInfo = {
@@ -1261,8 +1837,6 @@ export type EarthdataLogin = {
   token: string
   method?: "bearer" | "asfSession"
 }
-
-export type Boolean = boolean
 
 export type Hyp3Download = {
   projectId: string
@@ -1398,11 +1972,6 @@ export type Hyp3Receipt = {
   remoteJobIds: Array<string>
 }
 
-export type JobKey = {
-  projectId: string
-  jobId: string
-}
-
 export type JobIndex = {
   jobs: Array<{
     schema: number
@@ -1480,6 +2049,13 @@ export type Results = {
     }
     path: string
   }>
+}
+
+export type RetryJob = {
+  projectId: string
+  sourceJobId: string
+  jobId: string
+  allowEngineExecution?: boolean
 }
 
 export type NeighbourRequest = {
@@ -1651,6 +2227,42 @@ export type ProjectDetail = {
       exitCode?: number | null
     }
   }>
+}
+
+export type RecentQuery = {
+  limit?: number
+}
+
+export type RecentIndex = {
+  projects: Array<{
+    project: {
+      id: string
+      name: string
+      createdUtc: string
+      revision: number
+      datasetCount: number
+    }
+    activityUtc: string
+    unreadableJobs: number
+  }>
+  jobs: Array<{
+    projectId: string
+    projectName: string
+    jobId: string
+    process: string
+    activityUtc: string
+    status: "accepted" | "running" | "successful" | "failed" | "dismissed"
+    datasetId: string | null
+    period: {
+      measure: "epoch" | "change" | "velocity"
+      start?: string | null
+      end?: string | null
+      minimumSamples?: number
+      exclude?: Array<string> | null
+    } | null
+    orbit: "ascending" | "descending" | "unknown" | null
+  }>
+  unreadableProjects: Array<string>
 }
 
 export type RecoverProject = {
@@ -1857,6 +2469,33 @@ export type RasterInfo = {
   positiveDirection?: string | null
 }
 
+export type BandGrid = {
+  band: {
+    path: string
+    dataset?: string | null
+    sourceVersion?: string | null
+    unit?: string | null
+  }
+  query?: {
+    area?: {
+      row: number
+      column: number
+      height: number
+      width: number
+    } | null
+    rows?: number
+    columns?: number
+    order?: "native" | "ascending" | "descending" | "absolute"
+    limit?: number
+    after?: {
+      queryId: string
+      value: number
+      row: number
+      column: number
+    } | null
+  } | null
+}
+
 export type VelocityInput = {
   path: string
   row?: number | null
@@ -1915,6 +2554,40 @@ export type VelocityReport = {
   }>
 }
 
+export type RateGrid = {
+  input: {
+    path: string
+    row?: number | null
+    column?: number | null
+    maskPath?: string | null
+    coherencePath?: string | null
+    coherenceThreshold?: number | null
+  }
+  sources: Array<{
+    path: string
+    size: number | null
+    sha256: string | null
+  }>
+  query?: {
+    area?: {
+      row: number
+      column: number
+      height: number
+      width: number
+    } | null
+    rows?: number
+    columns?: number
+    order?: "native" | "ascending" | "descending" | "absolute"
+    limit?: number
+    after?: {
+      queryId: string
+      value: number
+      row: number
+      column: number
+    } | null
+  } | null
+}
+
 export type VelocityWindowsRequest = {
   input: {
     path: string
@@ -1950,12 +2623,128 @@ export type VelocityTileList = Array<{
   temporalCoherence: Array<number | null> | null
 }>
 
+export type WatchInput = {
+  dataset?: {
+    projectId: string
+    datasetId: string
+  } | null
+  band?: {
+    path: string
+    dataset?: string | null
+    sourceVersion?: string | null
+    unit?: string | null
+  } | null
+  velocity?: {
+    path: string
+    row?: number | null
+    column?: number | null
+    maskPath?: string | null
+    coherencePath?: string | null
+    coherenceThreshold?: number | null
+  } | null
+  sources?: Array<{
+    path: string
+    size: number | null
+    sha256: string | null
+  }> | null
+  waitMilliseconds?: number
+}
+
+export type WatchResult = {
+  state: "current" | "changed" | "unavailable"
+  notified: boolean
+}
+
 export type CancelRequest = {
   requestId: string
 }
 
 export type Cancellation = {
   requested: boolean
+}
+
+export type FusionReport = {
+  schema: number
+  grid: {
+    height: number
+    width: number
+    epsg: number
+    xFirst: number
+    yFirst: number
+    xStep: number
+    yStep: number
+  }
+  referenceTrack: "ascending" | "descending"
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  referenceCells: Array<{
+    row: number
+    column: number
+  }>
+  referenceDate: string
+  requestedReferenceCells: number
+  maximumCondition: number
+  worstAcceptedCondition: number
+  wellConditionedCells: number
+  missingGeometry: number
+  illConditioned: number
+  bilinear: boolean
+  maximumGapDays: number
+  margin: number
+  ascending: {
+    fixed?: {
+      incidenceDegrees: number
+      azimuthDegrees: number
+    } | null
+    incidence?: {
+      path: string
+      dataset?: string | null
+      sourceVersion?: string | null
+      unit?: string | null
+    } | null
+    azimuth?: {
+      path: string
+      dataset?: string | null
+      sourceVersion?: string | null
+      unit?: string | null
+    } | null
+    headingDegrees?: number | null
+    side?: "left" | "right" | null
+  }
+  descending: {
+    fixed?: {
+      incidenceDegrees: number
+      azimuthDegrees: number
+    } | null
+    incidence?: {
+      path: string
+      dataset?: string | null
+      sourceVersion?: string | null
+      unit?: string | null
+    } | null
+    azimuth?: {
+      path: string
+      dataset?: string | null
+      sourceVersion?: string | null
+      unit?: string | null
+    } | null
+    headingDegrees?: number | null
+    side?: "left" | "right" | null
+  }
+  epochs: Array<{
+    date: string
+    ascendingFrom: string
+    ascendingTo: string
+    descendingFrom: string
+    descendingTo: string
+    ascendingReferenceM: number
+    descendingReferenceM: number
+    solvedCells: number
+  }>
 }
 
 export type AnalysisReport = {
@@ -2285,6 +3074,7 @@ export type EngineReport = {
     } | null
     positiveDirection?: string | null
   } | null
+  completedStep?: "loadData" | "velocity" | "hdfEos5" | null
 }
 
 export type MoranReport = {
@@ -2923,6 +3713,178 @@ export type SlopeReport = {
   limitations: Array<string>
 }
 
+export type TerrainReport = {
+  schema: number
+  source: {
+    grid: {
+      height: number
+      width: number
+      epsg: number
+      xFirst: number
+      yFirst: number
+      xStep: number
+      yStep: number
+    }
+    sourceVersion: string
+    format: string
+    product: "local" | "asterGdemV3"
+    unit: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
+    metresPerUnit: number | null
+    verticalDatum: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+    datasetSha256: string | null
+  }
+  overlay: {
+    component: string
+    positiveDirection: string
+    unit: string
+    start: string | null
+    end: string | null
+    period: {
+      measure: "epoch" | "change" | "velocity"
+      start?: string | null
+      end?: string | null
+      minimumSamples?: number
+      exclude?: Array<string> | null
+    } | null
+    relativeTo: {
+      point?: {
+        row: number
+        column: number
+      } | null
+      date?: string | null
+    } | null
+    input: {
+      id: string
+      addedUtc: string
+      input: {
+        path: string
+        window?: {
+          row: number
+          column: number
+          height: number
+          width: number
+        } | null
+        maskPath?: string | null
+        coherencePath?: string | null
+        coherenceThreshold?: number | null
+        dataset?: string
+      }
+      grid: {
+        height: number
+        width: number
+        epsg: number
+        xFirst: number
+        yFirst: number
+        xStep: number
+        yStep: number
+      }
+      dates: Array<string>
+      component: string
+      positiveDirection: string
+      sourceUnit: string
+      reference: {
+        date: string | null
+        row: number | null
+        column: number | null
+        orbitDirection: string | null
+      } | null
+      sources: Array<{
+        path: string
+        size: number | null
+        sha256: string | null
+      }>
+    } | null
+    eastInput: {
+      id: string
+      addedUtc: string
+      input: {
+        path: string
+        window?: {
+          row: number
+          column: number
+          height: number
+          width: number
+        } | null
+        maskPath?: string | null
+        coherencePath?: string | null
+        coherenceThreshold?: number | null
+        dataset?: string
+      }
+      grid: {
+        height: number
+        width: number
+        epsg: number
+        xFirst: number
+        yFirst: number
+        xStep: number
+        yStep: number
+      }
+      dates: Array<string>
+      component: string
+      positiveDirection: string
+      sourceUnit: string
+      reference: {
+        date: string | null
+        row: number | null
+        column: number | null
+        orbitDirection: string | null
+      } | null
+      sources: Array<{
+        path: string
+        size: number | null
+        sha256: string | null
+      }>
+    } | null
+    sourceVersions: Array<string>
+    coherenceThreshold?: number | null
+    confirmedEpsg?: number | null
+  } | null
+  grid: {
+    height: number
+    width: number
+    epsg: number
+    xFirst: number
+    yFirst: number
+    xStep: number
+    yStep: number
+  }
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  sampling: "bilinear" | "nearest"
+  stride: number
+  sampleRows: number
+  sampleColumns: number
+  frame: {
+    epsg: number
+    originXMetres: number
+    originYMetres: number
+    metresPerUnit: number
+    localProjection: boolean
+  }
+  display: {
+    heightScale?: number
+    displacementScale?: number
+    movement?: "auto" | "colorOnly" | "components" | "signedLift"
+  }
+  stats: {
+    vertices: number
+    triangles: number
+    isolated: number
+    missingElevations: number
+    missingObservations: number
+    interruptedPatches: number
+    minimumHeight: number
+    maximumHeight: number
+    minimumValue: number | null
+    maximumValue: number | null
+  }
+  parts: number
+}
+
 export type ExportProfile = {
   projectId: string
   jobId: string
@@ -3462,6 +4424,421 @@ export type ResourceLimits = {
   regionMaxK: number
 }
 
+export type AsterQuery = {
+  west: number
+  south: number
+  east: number
+  north: number
+  pageSize?: number
+  after?: {
+    area: string
+    seen: number
+    token: string
+  } | null
+}
+
+export type AsterResult = {
+  collectionId: string
+  doi: string
+  verticalDatum: string
+  epsg: number
+  total: number
+  tiles: Array<{
+    name: string
+    conceptId: string
+    demUrl: string
+    numUrl: string
+    bounds: Array<{
+      west: number
+      south: number
+      east: number
+      north: number
+      crossesAntimeridian?: boolean
+    }>
+    granuleMegabytes: number | null
+  }>
+  next: {
+    area: string
+    seen: number
+    token: string
+  } | null
+}
+
+export type AsterDownload = {
+  projectId: string
+  jobId: string
+  accountId: string
+  conceptId: string
+  name: string
+  sourceCount?: boolean
+}
+
+export type TerrainInput = {
+  path: string
+  dataset?: string | null
+  product?: "local" | "asterGdemV3"
+  unit?: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
+  verticalDatum?: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+  sourceVersion?: string | null
+}
+
+export type TerrainInfo = {
+  grid: {
+    height: number
+    width: number
+    epsg: number
+    xFirst: number
+    yFirst: number
+    xStep: number
+    yStep: number
+  }
+  sourceVersion: string
+  format: string
+  product: "local" | "asterGdemV3"
+  unit: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
+  metresPerUnit: number | null
+  verticalDatum: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+  datasetSha256: string | null
+}
+
+export type TerrainLookup = {
+  projectId: string
+  jobId: string
+  index?: number
+}
+
+export type TerrainPart = {
+  index: number
+  firstVertex: number
+  firstTriangle: number
+  firstIsolated: number
+  rows: Array<number>
+  columns: Array<number>
+  xyzMetres: Array<number>
+  elevationMetres: Array<number>
+  values: Array<number> | null
+  eastValues: Array<number> | null
+  triangles: Array<number>
+  isolated: Array<number>
+}
+
+export type TerrainSettings = {
+  source: {
+    path: string
+    dataset?: string | null
+    product?: "local" | "asterGdemV3"
+    unit?: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
+    verticalDatum?: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+    sourceVersion?: string | null
+  }
+  window?: {
+    row: number
+    column: number
+    height: number
+    width: number
+  } | null
+  motion?: {
+    projectId: string
+    datasetId: string
+    period: {
+      measure: "epoch" | "change" | "velocity"
+      start?: string | null
+      end?: string | null
+      minimumSamples?: number
+      exclude?: Array<string> | null
+    }
+    relativeTo?: {
+      point?: {
+        row: number
+        column: number
+      } | null
+      date?: string | null
+    } | null
+    eastDatasetId?: string | null
+  } | null
+  velocity?: {
+    input: {
+      path: string
+      row?: number | null
+      column?: number | null
+      maskPath?: string | null
+      coherencePath?: string | null
+      coherenceThreshold?: number | null
+    }
+    sources: Array<{
+      path: string
+      size: number | null
+      sha256: string | null
+    }>
+    confirmedEpsg?: number | null
+  } | null
+  band?: {
+    path: string
+    sourceVersion: string
+    quantity?: "auto" | "millimetres" | "centimetres" | "metres" | "millimetresPerYear" | "centimetresPerYear" | "metresPerYear"
+  } | null
+  sampling?: "bilinear" | "nearest"
+  budget?: number
+  display?: {
+    heightScale?: number
+    displacementScale?: number
+    movement?: "auto" | "colorOnly" | "components" | "signedLift"
+  } | null
+}
+
+export type TerrainMesh = {
+  report: {
+    schema: number
+    source: {
+      grid: {
+        height: number
+        width: number
+        epsg: number
+        xFirst: number
+        yFirst: number
+        xStep: number
+        yStep: number
+      }
+      sourceVersion: string
+      format: string
+      product: "local" | "asterGdemV3"
+      unit: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
+      metresPerUnit: number | null
+      verticalDatum: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+      datasetSha256: string | null
+    }
+    overlay: {
+      component: string
+      positiveDirection: string
+      unit: string
+      start: string | null
+      end: string | null
+      period: {
+        measure: "epoch" | "change" | "velocity"
+        start?: string | null
+        end?: string | null
+        minimumSamples?: number
+        exclude?: Array<string> | null
+      } | null
+      relativeTo: {
+        point?: {
+          row: number
+          column: number
+        } | null
+        date?: string | null
+      } | null
+      input: {
+        id: string
+        addedUtc: string
+        input: {
+          path: string
+          window?: {
+            row: number
+            column: number
+            height: number
+            width: number
+          } | null
+          maskPath?: string | null
+          coherencePath?: string | null
+          coherenceThreshold?: number | null
+          dataset?: string
+        }
+        grid: {
+          height: number
+          width: number
+          epsg: number
+          xFirst: number
+          yFirst: number
+          xStep: number
+          yStep: number
+        }
+        dates: Array<string>
+        component: string
+        positiveDirection: string
+        sourceUnit: string
+        reference: {
+          date: string | null
+          row: number | null
+          column: number | null
+          orbitDirection: string | null
+        } | null
+        sources: Array<{
+          path: string
+          size: number | null
+          sha256: string | null
+        }>
+      } | null
+      eastInput: {
+        id: string
+        addedUtc: string
+        input: {
+          path: string
+          window?: {
+            row: number
+            column: number
+            height: number
+            width: number
+          } | null
+          maskPath?: string | null
+          coherencePath?: string | null
+          coherenceThreshold?: number | null
+          dataset?: string
+        }
+        grid: {
+          height: number
+          width: number
+          epsg: number
+          xFirst: number
+          yFirst: number
+          xStep: number
+          yStep: number
+        }
+        dates: Array<string>
+        component: string
+        positiveDirection: string
+        sourceUnit: string
+        reference: {
+          date: string | null
+          row: number | null
+          column: number | null
+          orbitDirection: string | null
+        } | null
+        sources: Array<{
+          path: string
+          size: number | null
+          sha256: string | null
+        }>
+      } | null
+      sourceVersions: Array<string>
+      coherenceThreshold?: number | null
+      confirmedEpsg?: number | null
+    } | null
+    grid: {
+      height: number
+      width: number
+      epsg: number
+      xFirst: number
+      yFirst: number
+      xStep: number
+      yStep: number
+    }
+    window: {
+      row: number
+      column: number
+      height: number
+      width: number
+    }
+    sampling: "bilinear" | "nearest"
+    stride: number
+    sampleRows: number
+    sampleColumns: number
+    frame: {
+      epsg: number
+      originXMetres: number
+      originYMetres: number
+      metresPerUnit: number
+      localProjection: boolean
+    }
+    display: {
+      heightScale?: number
+      displacementScale?: number
+      movement?: "auto" | "colorOnly" | "components" | "signedLift"
+    }
+    stats: {
+      vertices: number
+      triangles: number
+      isolated: number
+      missingElevations: number
+      missingObservations: number
+      interruptedPatches: number
+      minimumHeight: number
+      maximumHeight: number
+      minimumValue: number | null
+      maximumValue: number | null
+    }
+    parts: number
+  }
+  data: {
+    index: number
+    firstVertex: number
+    firstTriangle: number
+    firstIsolated: number
+    rows: Array<number>
+    columns: Array<number>
+    xyzMetres: Array<number>
+    elevationMetres: Array<number>
+    values: Array<number> | null
+    eastValues: Array<number> | null
+    triangles: Array<number>
+    isolated: Array<number>
+  }
+}
+
+export type TerrainWindow = {
+  source: {
+    path: string
+    dataset?: string | null
+    product?: "local" | "asterGdemV3"
+    unit?: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
+    verticalDatum?: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+    sourceVersion?: string | null
+  }
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  target?: {
+    height: number
+    width: number
+    epsg: number
+    xFirst: number
+    yFirst: number
+    xStep: number
+    yStep: number
+  } | null
+  sampling?: "bilinear" | "nearest"
+}
+
+export type TerrainTile = {
+  source: {
+    grid: {
+      height: number
+      width: number
+      epsg: number
+      xFirst: number
+      yFirst: number
+      xStep: number
+      yStep: number
+    }
+    sourceVersion: string
+    format: string
+    product: "local" | "asterGdemV3"
+    unit: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
+    metresPerUnit: number | null
+    verticalDatum: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+    datasetSha256: string | null
+  }
+  target: {
+    height: number
+    width: number
+    epsg: number
+    xFirst: number
+    yFirst: number
+    xStep: number
+    yStep: number
+  }
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  sampling: "bilinear" | "nearest"
+  elevationMetres: Array<number | null>
+}
+
 export type Failure = {
   code: string
   message: string
@@ -3470,17 +4847,25 @@ export type Failure = {
 }
 
 export interface Methods {
+  'agent.authorize': { params: AgentApproval; result: AgentGrant }
+  'agent.discover': { params: Empty; result: AgentDiscovery }
+  'agent.review': { params: AgentScope; result: AgentReview }
+  'agent.revoke': { params: Empty; result: Boolean }
+  'agent.status': { params: Empty; result: AgentStatus }
   'analysis.boundaries': { params: BoundaryRequest; result: JobRecord }
   'analysis.compare': { params: CompareRequest; result: JobRecord }
   'analysis.decompose': { params: DecomposeRequest; result: JobRecord }
+  'analysis.decomposeAligned': { params: FusionRequest; result: JobRecord }
   'analysis.map': { params: MapRequest; result: JobRecord }
   'analysis.moran': { params: MoranRequest; result: JobRecord }
+  'analysis.overview': { params: StudyGrid; result: GridPage }
   'analysis.plates': { params: PlateRequest; result: JobRecord }
   'analysis.preview': { params: WindowRequest; result: MapPreview }
   'analysis.previewBatch': { params: PreviewBatchRequest; result: MapPreviewList }
   'analysis.ranks': { params: RankRequest; result: JobRecord }
   'analysis.regions': { params: RegionRequest; result: JobRecord }
   'analysis.slope': { params: SlopeRequest; result: JobRecord }
+  'analysis.terrain': { params: TerrainRequest; result: JobRecord }
   'boundary.window': { params: SpatialWindow; result: BoundaryTile }
   'catalog.areaExport': { params: CatalogAreaExport; result: JobRecord }
   'catalog.areaList': { params: Empty; result: CatalogAreaList }
@@ -3502,13 +4887,22 @@ export interface Methods {
   'dataset.restore': { params: DatasetChange; result: Project }
   'dataset.sample': { params: Pixel; result: PixelSeries }
   'dataset.verify': { params: DatasetKey; result: Dataset }
+  'engine.auxiliary.inspect': { params: FileInput; result: AuxiliaryFile }
   'engine.dem.inspect': { params: FileInput; result: DemInspection }
   'engine.gunw.run': { params: GunwRun; result: JobRecord }
+  'engine.gunw.validate': { params: GunwRun; result: JobRecord }
   'engine.hyp3.inspect': { params: FileInput; result: HyP3Inspection }
   'engine.hyp3.run': { params: HyP3Run; result: JobRecord }
+  'engine.hyp3.validate': { params: HyP3Run; result: JobRecord }
+  'engine.install': { params: EngineInstall; result: InstallationState }
+  'engine.installStatus': { params: InstallationQuery; result: InstallationState }
+  'engine.nisar.folder': { params: FileInput; result: NisarFolderInspection }
   'engine.nisar.inspect': { params: InspectNisar; result: NisarInspection }
   'engine.probe': { params: Empty; result: EngineInfo }
+  'engine.sme2.export': { params: Sme2Export; result: JobRecord }
   'engine.sme2.run': { params: Sme2Run; result: JobRecord }
+  'engine.sme2.series': { params: JobKey; result: SoilSeries }
+  'engine.sme2.window': { params: Sme2Window; result: SoilTile }
   'geotiff.inspect': { params: FileInput; result: GeoRasterInfo }
   'geotiff.window': { params: RasterRead; result: GeoRasterTile }
   'hyp3.account': { params: Empty; result: Hyp3Account }
@@ -3523,6 +4917,7 @@ export interface Methods {
   'job.dismiss': { params: JobKey; result: JobRecord }
   'job.list': { params: ProjectKey; result: JobIndex }
   'job.results': { params: JobKey; result: Results }
+  'job.retry': { params: RetryJob; result: JobRecord }
   'job.status': { params: JobKey; result: JobRecord }
   'job.wait': { params: JobKey; result: JobRecord }
   'moran.neighbours': { params: NeighbourRequest; result: NeighbourTile }
@@ -3532,6 +4927,7 @@ export interface Methods {
   'project.import': { params: ImportProject; result: Project }
   'project.list': { params: Empty; result: ProjectIndex }
   'project.open': { params: ProjectKey; result: ProjectDetail }
+  'project.recent': { params: RecentQuery; result: RecentIndex }
   'project.recover': { params: RecoverProject; result: RecoveryResult }
   'project.recovery': { params: ProjectKey; result: RecoveryCandidate }
   'project.removed': { params: Empty; result: RemovedItems }
@@ -3541,9 +4937,13 @@ export interface Methods {
   'raster.band': { params: ScalarBand; result: ScalarInfo }
   'raster.bandWindow': { params: BandSelection; result: ScalarTile }
   'raster.inspect': { params: InspectRaster; result: RasterInfo }
+  'raster.overview': { params: BandGrid; result: GridPage }
   'raster.velocity': { params: VelocityInput; result: VelocityReport }
+  'raster.velocityOverview': { params: RateGrid; result: GridPage }
   'raster.velocityWindows': { params: VelocityWindowsRequest; result: VelocityTileList }
+  'raster.watch': { params: WatchInput; result: WatchResult }
   'request.cancel': { params: CancelRequest; result: Cancellation }
+  'result.alignment': { params: JobKey; result: FusionReport }
   'result.analysis': { params: JobKey; result: AnalysisReport }
   'result.area': { params: JobKey; result: CatalogAreaReport }
   'result.boundaries': { params: JobKey; result: BoundaryReport }
@@ -3554,6 +4954,7 @@ export interface Methods {
   'result.ranks': { params: JobKey; result: RankReport }
   'result.regions': { params: JobKey; result: RegionReport }
   'result.slope': { params: JobKey; result: SlopeReport }
+  'result.terrain': { params: JobKey; result: TerrainReport }
   'slope.export': { params: ExportProfile; result: JobRecord }
   'slope.frame': { params: ProfileQuery; result: ProfileObservation }
   'study.basis': { params: JobKey; result: ComparisonBasis }
@@ -3569,20 +4970,34 @@ export interface Methods {
   'survey.template': { params: SurveyTemplate; result: JobRecord }
   'system.describe': { params: Empty; result: Capabilities }
   'system.limits': { params: Empty; result: ResourceLimits }
+  'terrain.asterSearch': { params: AsterQuery; result: AsterResult }
+  'terrain.download': { params: AsterDownload; result: JobRecord }
+  'terrain.inspect': { params: TerrainInput; result: TerrainInfo }
+  'terrain.part': { params: TerrainLookup; result: TerrainPart }
+  'terrain.preview': { params: TerrainSettings; result: TerrainMesh }
+  'terrain.window': { params: TerrainWindow; result: TerrainTile }
 }
 
 export const METHODS = [
+  "agent.authorize",
+  "agent.discover",
+  "agent.review",
+  "agent.revoke",
+  "agent.status",
   "analysis.boundaries",
   "analysis.compare",
   "analysis.decompose",
+  "analysis.decomposeAligned",
   "analysis.map",
   "analysis.moran",
+  "analysis.overview",
   "analysis.plates",
   "analysis.preview",
   "analysis.previewBatch",
   "analysis.ranks",
   "analysis.regions",
   "analysis.slope",
+  "analysis.terrain",
   "boundary.window",
   "catalog.areaExport",
   "catalog.areaList",
@@ -3604,13 +5019,22 @@ export const METHODS = [
   "dataset.restore",
   "dataset.sample",
   "dataset.verify",
+  "engine.auxiliary.inspect",
   "engine.dem.inspect",
   "engine.gunw.run",
+  "engine.gunw.validate",
   "engine.hyp3.inspect",
   "engine.hyp3.run",
+  "engine.hyp3.validate",
+  "engine.install",
+  "engine.installStatus",
+  "engine.nisar.folder",
   "engine.nisar.inspect",
   "engine.probe",
+  "engine.sme2.export",
   "engine.sme2.run",
+  "engine.sme2.series",
+  "engine.sme2.window",
   "geotiff.inspect",
   "geotiff.window",
   "hyp3.account",
@@ -3625,6 +5049,7 @@ export const METHODS = [
   "job.dismiss",
   "job.list",
   "job.results",
+  "job.retry",
   "job.status",
   "job.wait",
   "moran.neighbours",
@@ -3634,6 +5059,7 @@ export const METHODS = [
   "project.import",
   "project.list",
   "project.open",
+  "project.recent",
   "project.recover",
   "project.recovery",
   "project.removed",
@@ -3643,9 +5069,13 @@ export const METHODS = [
   "raster.band",
   "raster.bandWindow",
   "raster.inspect",
+  "raster.overview",
   "raster.velocity",
+  "raster.velocityOverview",
   "raster.velocityWindows",
+  "raster.watch",
   "request.cancel",
+  "result.alignment",
   "result.analysis",
   "result.area",
   "result.boundaries",
@@ -3656,6 +5086,7 @@ export const METHODS = [
   "result.ranks",
   "result.regions",
   "result.slope",
+  "result.terrain",
   "slope.export",
   "slope.frame",
   "study.basis",
@@ -3670,5 +5101,11 @@ export const METHODS = [
   "survey.save",
   "survey.template",
   "system.describe",
-  "system.limits"
+  "system.limits",
+  "terrain.asterSearch",
+  "terrain.download",
+  "terrain.inspect",
+  "terrain.part",
+  "terrain.preview",
+  "terrain.window"
 ] as const
