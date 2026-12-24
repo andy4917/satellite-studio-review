@@ -77,9 +77,11 @@ public sealed partial class Studies
         var folder = Path.GetDirectoryName(input.Path)!;
         string? Digest(string? path) => path is null ? null :
             dataset.Sources.SingleOrDefault(f => f.Path.Equals(path, StringComparison.OrdinalIgnoreCase))?.Sha256;
+        bool network = input.ReadNetwork && dataset.Component == "los";
         return new(SourceDigest(dataset), Hash(Encoding.UTF8.GetBytes(input.Dataset.TrimStart('/'))),
             Digest(input.MaskPath), Digest(input.CoherencePath), input.CoherenceThreshold,
-            Digest(Path.Combine(folder, "numInvIfgram.h5")), Digest(Path.Combine(folder, "inputs", "ifgramStack.h5")));
+            network ? Digest(Path.Combine(folder, "numInvIfgram.h5")) : null,
+            network ? Digest(Path.Combine(folder, "inputs", "ifgramStack.h5")) : null);
     }
 
     private static void RequirePlanId(string id)

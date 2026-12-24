@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import { spawn, execFileSync } from 'node:child_process'
+import { randomUUID, createHash } from 'node:crypto'
+import { once } from 'node:events'
+import { copyFileSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
+
+if (process.argv.length !== 3) throw new Error('node assurance/workflows.mjs <SatSonar.Engine.exe>')
+const exe = realpathSync(process.argv[2])
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const sample = join(root, 'examples', 'network', 'timeseries.h5')
+const digest = (file) => createHash('sha256').update(readFileSync(file)).digest('hex')
+const temp = realpathSync(tmpdir())
+const dir = mkdtempSync(join(temp, 'SatSonarWorkflow-'))
+const json = (file) => JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+const contract = json(join(root, 'contracts', 'studio-v1.schema.json'))
+assert.deepEqual(JSON.parse(execFileSync(exe, ['--schema'], { encoding: 'utf8', windowsHide: true, maxBuffer: 32 << 20 })), contract)
+const methods = contract.oneOf.filter(r => r.properties.params).map(r => r.properties.method.const).sort()
+
+async function session(name, test) {
+  const child = spawn(exe, ['--offline', '--workspace', join(dir, name)], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] })
+  const closed = once(child, 'close')
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+  async function ask(method, params = {}, error) {
+    const id = randomUUID()
+    child.stdin.write(JSON.stringify({ id, version: 1, method, params }) + '\n')
+    const { done, value } = await lines.next()
+    assert.equal(done, false, method)
+    const response = JSON.parse(value)
+    assert.equal(response.id, id)
+    assert.equal(response.ok, !error, method + ' ' + (response.error?.code ?? ''))
+    if (error) assert.equal(response.error.code, error)
+    return response.result
+  }
+  try { await test(ask) }
+  finally {
+    child.stdin.end()
+    assert.deepEqual(await closed, [0, null])
+  }
+}
+
+async function verify() {
+  const first = { projectId: randomUUID(), datasetId: randomUUID() }
+  const key = { projectId: first.projectId }
+  const focus = { row: 1, column: 2 }
+  const before = { measure: 'velocity' }, after = { measure: 'change' }
+  let zip, saved, original
+  await session('source', async q => {
+    assert.deepEqual((await q('system.describe')).methods, methods)
+    assert.ok((await q('help.search', { query: 'Ｓ k A t e R' })).some(t => t.method === 'analysis.regions'))
+    const demo = await q('help.example')
+    assert.equal(demo.velocity.value, -517.4375)
+    assert.equal(demo.change.value, -50)
+    assert.equal((await q('project.list')).projects.length, 0)
+    await q('settings.language', { language: 'ja' })
+    await q('project.import', { ...first, name: 'Sample', input: { path: sample } })
+    const page = await q('analysis.coverageChange', { ...first, before, after, focus })
+    assert.deepEqual([page.both, page.gained, page.lost, page.neither], [4, 1, 0, 3])
+    assert.deepEqual(page.cells.map(c => [c.row, c.column, c.before, c.after]), [[1, 1, 'insufficientObservations', 'observed']])
+    const draft = { ...first, period: after, focus }
+    const details = await q('analysis.reading', { ...first, period: after, point: focus })
+    assert.deepEqual(details.observations.map(d => [d.millimetres, d.used]), [[0, true], [20, false], [0, false], [-50, true]])
+    assert.equal(details.network, 'unknown')
+    const plan = await q('study.plan', draft)
+    saved = { ...key, jobId: randomUUID() }
+    await q('study.run', { jobId: saved.jobId, draft, planId: plan.planId })
+    assert.equal((await q('job.wait', saved)).status, 'successful')
+    original = (await q('job.results', saved)).job.outputs
+    await q('job.retry', { ...key, sourceJobId: saved.jobId, jobId: randomUUID() }, 'retry_unavailable')
+    await q('project.delete', { ...key, expectedRevision: 2 }, 'revision_conflict')
+    await q('project.delete', { ...key, expectedRevision: 1 })
+    assert.equal((await q('project.list')).projects.length, 0)
+    assert.equal((await q('project.removed')).projects[0].project.id, key.projectId)
+  })
+  await session('source', async q => {
+    assert.equal((await q('settings.language')).language, 'ja')
+    const project = await q('project.restore', { ...key, expectedRevision: 2 })
+    assert.deepEqual((await q('job.results', saved)).job.outputs, original)
+    zip = await q('project.package', { ...key, expectedRevision: project.revision, includeSources: true })
+    assert.equal(digest(zip.path), zip.sha256)
+  })
+  await session('restored', async q => {
+    await q('project.unpack', { path: zip.path, sha256: zip.sha256 })
+    assert.deepEqual((await q('job.results', saved)).job.outputs, original)
+    assert.equal((await q('study.review', saved)).source, 'current')
+  })
+
+  const path = join(dir, 'source.h5')
+  let maskPath = join(dir, 'numInvIfgram.h5')
+  copyFileSync(sample, path)
+  copyFileSync(join(dirname(sample), 'maskTempCoh.h5'), maskPath)
+  const manifest = join(dir, 'project.json')
+  writeFileSync(manifest, JSON.stringify({
+    schema_version: 1, id: randomUUID(), name: 'V11', module: 'insar', insar_settings: {},
+    datasets: [{ id: randomUUID(), location: { scope: 'project', path: 'source.h5' } }], results: [], runs: []
+  }))
+  const version = digest(manifest)
+  await session('legacy-read', async q => {
+    const inspected = await q('project.inspectV11', { path: manifest })
+    assert.equal(inspected.entries[0].series.readNetwork, false)
+    assert.equal(inspected.entries[0].series.network.unknown, 8)
+    const opt = { projectId: randomUUID(), datasetId: randomUUID() }
+    const data = await q('project.import', { ...opt, name: 'Mask only', input: { path, maskPath, readNetwork: false } })
+    const draft = { ...opt, period: after }
+    const plan = await q('study.plan', draft)
+    assert.equal(plan.evidence.maskSha256, digest(maskPath))
+    assert.equal(plan.evidence.observationCountsSha256, null)
+    assert.equal(plan.evidence.stackSha256, null)
+    const moved = join(dir, 'mask.h5')
+    renameSync(maskPath, moved)
+    await q('dataset.relink', { ...opt, expectedRevision: data.revision, path, maskPath: moved })
+    assert.equal((await q('study.plan', draft)).planId, plan.planId)
+  })
+  assert.equal(digest(manifest), version)
+  console.log('PASS schema, terminology, example, support, saved map, removal, restore, transfer and source-role separation')
+}
+
+try {
+  await verify()
+  if (dirname(realpathSync(dir)) !== temp) throw new Error('Unsafe temporary location')
+  rmSync(dir, { recursive: true })
+} catch (error) {
+  console.error('Preserved failing example in', dir)
+  throw error
+}

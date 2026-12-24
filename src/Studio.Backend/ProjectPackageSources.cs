@@ -37,14 +37,13 @@ public sealed partial class Workspace
             if (input.MaskPath is { } mask) AddRole(mask, "mask.h5");
             if (input.CoherencePath is { } coherence) AddRole(coherence, "temporalCoherence.h5");
             int required = roles.Count;
-            if (data.Component == "los")
+            if (data.Component == "los" && input.ReadNetwork)
             {
                 string folder = Path.GetDirectoryName(input.Path) ?? throw Invalid();
-                // Data ingested without network checks have no implicit companion paths.
                 string count = Path.Combine(folder, "numInvIfgram.h5");
                 string stack = Path.Combine(folder, "inputs", "ifgramStack.h5");
-                if (data.Sources.Length > required || roles.ContainsKey(count)) roles[count] = "numInvIfgram.h5";
-                if (data.Sources.Length > required || roles.ContainsKey(stack)) roles[stack] = "inputs/ifgramStack.h5";
+                roles[count] = "numInvIfgram.h5";
+                roles[stack] = "inputs/ifgramStack.h5";
             }
             if (!roles.Keys.SequenceEqual(data.Sources.Select(s => s.Path), StringComparer.OrdinalIgnoreCase))
                 throw Invalid();
