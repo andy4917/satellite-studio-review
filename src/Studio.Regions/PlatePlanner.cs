@@ -43,13 +43,9 @@ public static class PlatePlanner
 
         var interval = new RegionInterval(options.Start, options.End);
         var values = GC.AllocateUninitializedArray<double>(count);
-        int next = 0;
-        scan((strip, offset) =>
+        RegionRows.Read(selection.Labels, scan, (strip, offset) =>
         {
             int n = strip.Network.Length;
-            if (offset != next || n < 1 || n > count - offset)
-                throw new InvalidDataException("Unexpected placement input block.");
-            next += n;
             var target = values.AsSpan(offset, n);
             CalendarFeatures.Evaluate(strip, interval, options.Quantity, options.ReferenceDate ?? options.Start,
                 options.MaxGapDays, options.MinimumSamples, cancellationToken, target);
@@ -60,7 +56,6 @@ public static class PlatePlanner
                 target[i] = -target[i];
             }
         });
-        if (next != count) throw new InvalidDataException("Incomplete placement input.");
         var groups = Groups(selection, options, values, ref budget, cancellationToken);
         budget = budget.Take(groups.Length, 192L * radii.Length, "per-group coverage summaries");
         bool[]? initial = null, covered = null;

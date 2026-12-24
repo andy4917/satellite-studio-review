@@ -38,7 +38,9 @@ internal static class SpatialChecks
             "Spatial.sampled Spatial.SampleBudget [Spatial.search, Spatial.cells] #[propext, Quot.sound]",
             "Spatial.noHole Spatial.SurfaceSupport [Spatial.face] #[propext]",
             "Spatial.rateSafe Spatial.DisplaySafety [Spatial.resolve] #[propext]",
-            "Spatial.scales Spatial.IndependentScale [Spatial.adjust] #[Quot.sound, propext]"
+            "Spatial.scales Spatial.IndependentScale [Spatial.adjust] #[Quot.sound, propext]",
+            "Spatial.rowCoverage Spatial.RowCoverage [Spatial.extent] #[propext, Classical.choice, Quot.sound]",
+            "Spatial.noDroppedCell Spatial.NoDroppedCell [Spatial.skip] #[propext, Quot.sound, Classical.choice]"
         ];
         if (!audit.Replace("\r", "").TrimEnd().Split('\n').SequenceEqual(required))
             throw new InvalidDataException("Unexpected spatial kernel audit. " + audit);
@@ -216,7 +218,36 @@ internal static class SpatialChecks
                                 if (dz == 0 && display.Movement == TerrainMovement.Components)
                                     Check(TerrainSurface.Adjust(display, "east", z, dx * 1000, 0) == result, "east offset");
                             }
-        if (count != 12680 || rows.ReadLine() is not null)
+        Check(count == 12680, "boundary, statistics and terrain coverage");
+        long random = 19121;
+        for (int k = 0; k < 4608; k++)
+        {
+            random = random * 48271 % 2147483647;
+            int cells = k < 512 ? 9 : 64;
+            long bits = k < 512 ? k : random * 2147483647 + k;
+            int width = cells == 9 ? 3 : 1 << (k % 7);
+            int start = (int)((bits / 4) % (cells + 2));
+            int end = (int)((bits / 128) % (cells + 2));
+            int[] sample = Next(7);
+            Check(sample[0] == k && sample[1] == width && sample[4] == start && sample[5] == end, "scan inputs");
+            var sectors = new int[cells];
+            var groups = new long[cells];
+            for (int i = 0; i < cells; i++)
+                if ((bits & (1L << i)) != 0)
+                {
+                    sectors[i] = i + 1;
+                    groups[i] = (i + 1L) << 32;
+                }
+            var bounds = new RasterWindow(sample[2], 0, sample[3] - sample[2], width);
+            var whole = new RasterWindow(0, 0, cells / width, width);
+            Check((RegionRows.Cover(sectors, width) ?? whole) == bounds &&
+                  (RegionRows.Cover(groups, width) ?? whole) == bounds, "selected rows");
+            Check(RegionRows.Excluded(sectors, start, end) == (sample[6] == 1) &&
+                  RegionRows.Excluded(groups, start, end) == (sample[6] == 1), "no cell skipped");
+        }
+        Check(!RegionRows.Excluded(new int[1], -1, 0) &&
+              !RegionRows.Excluded(new long[1], 1, int.MaxValue), "invalid offsets");
+        if (count != 17288 || rows.ReadLine() is not null)
             throw new InvalidDataException("Unexpected spatial model coverage.");
         Console.WriteLine($"PASS · spatial model · {required.Length} kernel checks · {count} cases");
     }

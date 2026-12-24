@@ -53,7 +53,7 @@ public sealed partial class Studies
             }
 
             var sectors = await SpatialSectors(command.ProjectId, input, boundaryId, inline, selected, token);
-            var source = SpatialSeries(input, command.Conditions, token);
+            var source = SelectedSeries(input, command.Conditions, sectors, token);
             context.Progress(new("ranking", "Computing tied ranks within each block and interval.", 25));
             List<string> files = [];
             void Save(string name, double[] values, string unit)

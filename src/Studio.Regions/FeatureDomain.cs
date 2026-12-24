@@ -2,11 +2,51 @@ using Studio.Raster;
 
 namespace Studio.Regions;
 
-/// <summary>Read from a single source lease. Each strip is borrowed only for the duration of its callback.</summary>
+/// <summary>Borrow each strip during its callback. Offsets are row-major indices in the attached grid.</summary>
 public delegate void RegionScan(Action<RasterSeries, int> visit);
 
+/// <summary>Restrict reads to whole rows while preserving the original cell indices.</summary>
+public static class RegionRows
+{
+    public static RasterWindow? Cover<T>(T[] mask, int width) where T : struct, IEquatable<T>
+    {
+        if (width <= 0 || mask.Length % width != 0) throw new ArgumentException("Invalid selection width.");
+        int first = mask.AsSpan().IndexOfAnyExcept(default(T));
+        if (first < 0) return null;
+        int top = first / width;
+        int bottom = mask.AsSpan().LastIndexOfAnyExcept(default(T)) / width;
+        return top == 0 && bottom + 1 == mask.Length / width ? null : new(top, 0, bottom - top + 1, width);
+    }
+
+    public static bool Excluded<T>(T[] mask, int start, int end) where T : struct, IEquatable<T> =>
+        start >= 0 && end >= start && end <= mask.Length &&
+        mask.AsSpan(start, end - start).IndexOfAnyExcept(default(T)) < 0;
+
+    internal static void Read<T>(T[] mask, RegionScan scan, Action<RasterSeries, int> visit)
+        where T : struct, IEquatable<T>
+    {
+        int next = 0;
+        void RequireExcluded(int end)
+        {
+            if (!Excluded(mask, next, end))
+                throw new InvalidDataException("Spatial scan omitted a selected cell or repeated a strip.");
+        }
+
+        scan((strip, offset) =>
+        {
+            RequireExcluded(offset);
+            int size = strip.Network.Length;
+            if (size < 1 || size > mask.Length - offset)
+                throw new InvalidDataException("Unexpected spatial input block.");
+            next = offset + size;
+            visit(strip, offset);
+        });
+        RequireExcluded(mask.Length);
+    }
+}
+
 /// <summary>Keep features only for selected cells on sparsely populated grids.</summary>
-internal sealed record FeatureDomain(int Cells, int Count, int[]? Index)
+internal sealed record FeatureDomain(int[] Sectors, int Count, int[]? Index)
 {
     internal delegate void Evaluate(RasterSeries strip, int i, Span<double> output);
 
@@ -19,12 +59,12 @@ internal sealed record FeatureDomain(int Cells, int Count, int[]? Index)
             if (sectors[i] > 0) active++;
         }
         if (active == 0) throw new InvalidDataException("Select at least one valid block.");
-        if (active * 2L >= n) return new(n, n, null);
+        if (active * 2L >= n) return new(sectors, n, null);
         budget = budget.Take(n, sizeof(int), "sparse feature offsets");
         var index = new int[n];
         int next = 0;
         for (int i = 0; i < n; i++) index[i] = sectors[i] > 0 ? next++ : -1;
-        return new(n, active, index);
+        return new(sectors, active, index);
     }
 
     internal double[][] Allocate(int planes, string description, ref RegionBudget budget)
@@ -38,15 +78,11 @@ internal sealed record FeatureDomain(int Cells, int Count, int[]? Index)
     internal void Read(RegionScan scan, double[][] network, Evaluate evaluate, CancellationToken token,
         double[][]? cuts = null, Evaluate? secondary = null)
     {
-        int next = 0;
         double[]? scratch = null;
-        scan((strip, offset) =>
+        RegionRows.Read(Sectors, scan, (strip, offset) =>
         {
             token.ThrowIfCancellationRequested();
             int size = strip.Network.Length;
-            if (offset != next || size <= 0 || size > Cells - offset)
-                throw new InvalidDataException("Unexpected spatial input block.");
-            next += size;
             if (Index != null)
             {
                 if (Index.AsSpan(offset, size).IndexOfAnyExcept(-1) == -1) return;
@@ -70,6 +106,5 @@ internal sealed record FeatureDomain(int Cells, int Count, int[]? Index)
             Fill(network, evaluate);
             if (cuts != null) Fill(cuts, secondary!);
         });
-        if (next != Cells) throw new InvalidDataException("Incomplete spatial input scan.");
     }
 }

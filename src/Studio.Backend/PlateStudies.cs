@@ -115,7 +115,7 @@ public sealed partial class Studies
             }
             else
             {
-                var source = SpatialSeries(dataset, report.Conditions, token);
+                var source = SelectedSeries(dataset, report.Conditions, chosen.Labels, token);
                 sites = PlatePlanner.Stream(dataset.Grid, SourceWindow(dataset), dataset.Component, source.Dates,
                     SpatialFingerprint(dataset), chosen, crs, options, source.Scan, PublishLayout, token);
             }

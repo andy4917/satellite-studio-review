@@ -192,6 +192,34 @@ def IndependentScale :=
 
 theorem scales : IndependentScale := by simp [IndependentScale,adjust]
 
+def extent (width lo hi : Nat) := (lo / width, hi / width + 1)
+
+def RowCoverage := ∀ w h lo hi i : Nat, 0 < w → lo ≤ i → i ≤ hi → hi < h * w →
+  let bounds := extent w lo hi
+  bounds.1 * w ≤ i ∧ i < bounds.2 * w ∧ bounds.2 ≤ h ∧
+    bounds.1 * w + (i - bounds.1 * w) = i
+
+theorem rowCoverage : RowCoverage := by
+  intro w h lo hi i hw _ _ hh
+  dsimp [extent]
+  have a := Nat.div_mul_le_self lo w
+  have b : hi / w < h := (Nat.div_lt_iff_lt_mul hw).mpr hh
+  have c : hi < (hi / w + 1) * w :=
+    (Nat.div_lt_iff_lt_mul hw).mp (Nat.lt_succ_self _)
+  omega
+
+def skip (n start stop : Nat) (active : List Nat) : Bool :=
+  decide (start ≤ stop ∧ stop ≤ n) && active.all fun i => decide (i < start ∨ stop ≤ i)
+
+def NoDroppedCell := ∀ n a b active, skip n a b active = true ↔
+  a ≤ b ∧ b ≤ n ∧ ∀ i ∈ active, ¬(a ≤ i ∧ i < b)
+
+theorem noDroppedCell : NoDroppedCell := by
+  intro n a b active
+  simp only [skip, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, and_assoc]
+  have h : ∀ i : Nat, (i < a ∨ b ≤ i) ↔ ¬(a ≤ i ∧ i < b) := by intro i; omega
+  simp only [h]
+
 end Spatial
 
 open Lean Spatial in
@@ -207,7 +235,9 @@ elab "assertSpatial" : term => do
     (``sampled, ``SampleBudget, [``Spatial.search, ``cells]),
     (``noHole, ``SurfaceSupport, [``face]),
     (``rateSafe, ``DisplaySafety, [``resolve]),
-    (``scales, ``IndependentScale, [``adjust])]
+    (``scales, ``IndependentScale, [``adjust]),
+    (``rowCoverage, ``RowCoverage, [``extent]),
+    (``noDroppedCell, ``NoDroppedCell, [``skip])]
   let mut findings := #[]
   for (proof, law, core) in required do
     let some (.thmInfo info) := env.checked.get.find? proof | throwError "missing {proof}"
@@ -303,3 +333,15 @@ def main : IO Unit := do
     for inner in [:5] do for outer in [1:7] do
       out [if square then 1 else 0, x, y, inner, outer, if band square x y inner outer then 1 else 0]
   terrainChecks
+  let mut rng := 19121
+  for k in [:4608] do
+    rng := rng * 48271 % 2147483647
+    let n := if k < 512 then 9 else 64
+    let bits := if k < 512 then k else rng * 2147483647 + k
+    let active := (List.range n).filter bits.testBit
+    let w := if n == 9 then 3 else 2 ^ (k % 7)
+    let (top,stop) := if active.isEmpty then (0,n/w) else
+      extent w active.head! active.getLast!
+    let a := (bits / 4) % (n+2)
+    let b := (bits / 128) % (n+2)
+    out [k,w,top,stop,a,b,if skip n a b active then 1 else 0]

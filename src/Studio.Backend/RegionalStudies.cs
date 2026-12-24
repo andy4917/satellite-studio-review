@@ -37,7 +37,7 @@ public sealed partial class Studies
             SpatialCells(dataset.Grid, sizeof(int), command.Options.MaxBytes);
             var sectors = await SpatialSectors(command.ProjectId, dataset, command.BoundaryJobId, command.Sectors,
                 command.Blocks, token);
-            var source = SpatialSeries(dataset, command.Conditions, token);
+            var source = SelectedSeries(dataset, command.Conditions, sectors, token);
             context.Progress(new("partition", "Evaluating within-sector spanning tree cuts.", 35));
             var profile = Skater.Profile(dataset.Grid, source.Dates, SpatialFingerprint(dataset), sectors,
                 command.Options, command.K, command.KByBlock, source.Scan, token);

@@ -202,6 +202,19 @@ public sealed partial class Studies
         return StudioJson.Read<T>(file);
     }
 
+    private static (DateOnly[] Dates, RegionScan Scan) SelectedSeries<T>(
+        Dataset input, SpatialConditions? conditions, T[] mask, CancellationToken token) where T : struct, IEquatable<T>
+    {
+        token.ThrowIfCancellationRequested();
+        int width = input.Grid.Width;
+        if (mask.LongLength != (long)width * input.Grid.Height) throw GridChanged();
+        var rows = RegionRows.Cover(mask, width);
+        var source = SpatialSeries(input, conditions, token, rows);
+        if (rows is null || rows.Row == 0) return source;
+        int origin = checked(rows.Row * width);
+        return (source.Dates, visit => source.Scan((strip, offset) => visit(strip, checked(origin + offset))));
+    }
+
     private static (DateOnly[] Dates, RegionScan Scan) SpatialSeries(
         Dataset input, SpatialConditions? conditions, CancellationToken token, RasterWindow? area = null)
     {
