@@ -15,7 +15,14 @@ const data = folder(), app = await launch({ data }), h = hands(app), { page, fla
 const cdp = app.session ??= await page.context().newCDPSession(page)
 const now = () => page.evaluate(() => { const e = document.activeElement; return !e || e === document.body ? '' : (e.getAttribute('aria-label') || e.labels?.[0]?.innerText || e.innerText || e.tagName).replace(/\s+/g, ' ').trim() })
 /** Tab만 눌러 이름이 맞는 곳까지 간다. 한 바퀴를 돌아도 없으면 실패다. */
-const reach = async (name, key = 'Tab') => { for (let i = 0; i < 90; i++) { if (typeof name === 'string' ? await now() === name : name.test(await now())) return; await press(key) } throw new Error(`${name}까지 키보드로 갈 수 없습니다. 지금은 ${await now() || '초점 없음'}`) }
+const reach = async (name, key = 'Tab') => {
+  for (let i = 0; i < 90; i++) {
+    const target = await now()
+    if (typeof name === 'string' ? target === name : name.test(target)) return
+    await nextTabStop(key, 'REACH_FOCUS')
+  }
+  throw new Error(`${name}까지 키보드로 갈 수 없습니다. 지금은 ${await now() || '초점 없음'}`)
+}
 const go = async (name, key) => { await reach(name, key); await press('Enter') }
 const CONTROLS = new Set(['button', 'textbox', 'combobox', 'slider', 'radio', 'checkbox', 'link', 'application', 'option', 'menuitem', 'spinbutton', 'searchbox', 'dialog', 'radiogroup', 'table', 'image', 'progressbar', 'navigation', 'Date'])
 /** 화면 읽기 프로그램이 받는 나무에서 이름이 없는 조작을 찾는다. */
@@ -27,7 +34,7 @@ const firstTab = () => page.evaluate(() => {
   document.body.removeAttribute('tabindex')
   window.__stops = new Set()
 })
-async function nextTableStop() {
+async function nextTabStop(key = 'Tab', traceKind = 'TABLE_FOCUS') {
   await page.evaluate(() => {
     const step = window.__tabStep = { before: document.activeElement, start: performance.now(), events: [] }
     const mark = event => {
@@ -45,7 +52,7 @@ async function nextTableStop() {
   })
   let completed = false
   try {
-    await press('Tab')
+    await press(key)
     await page.waitForFunction(() => {
       const current = document.activeElement, step = window.__tabStep
       return document.hasFocus() && current?.isConnected && current !== document.body &&
@@ -60,13 +67,13 @@ async function nextTableStop() {
       const name = e => e && (e.getAttribute('aria-label') || e.tagName)
       return { from: name(step.before), to: name(to), events: step.events, foreground: document.hasFocus() }
     })
-    if (!completed || trace.events.length > 1) console.log('TABLE_FOCUS', Date.now(), JSON.stringify(trace))
+    if (!completed || trace.events.length > 1) console.log(traceKind, Date.now(), JSON.stringify({ ...trace, key }))
   }
 }
 async function tableCycle(maxTabs) {
   await firstTab()
   for (let i = 0; i < maxTabs; i++) {
-    await nextTableStop()
+    await nextTabStop()
     const cycle = await page.evaluate(() => {
       const e = document.activeElement, seen = window.__stops
       if (!e || e === document.body) return null
@@ -90,7 +97,7 @@ const rings = async (table = false) => {
   await firstTab()
   let count = 0, complete = false
   for (let i = 0; i < maxTabs; i++) {
-    if (table) await nextTableStop()
+    if (table) await nextTabStop()
     else await press('Tab')
     const at = await page.evaluate(() => {
       const e = document.activeElement, seen = window.__stops
