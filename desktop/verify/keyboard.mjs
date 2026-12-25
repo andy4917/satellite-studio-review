@@ -27,22 +27,64 @@ const firstTab = () => page.evaluate(() => {
   document.body.removeAttribute('tabindex')
   window.__stops = new Set()
 })
+async function nextTableStop() {
+  await page.evaluate(() => {
+    const step = window.__tabStep = { before: document.activeElement, start: performance.now(), events: [] }
+    const mark = event => {
+      step.events.push([event.type, Math.round(performance.now() - step.start)])
+      if (event.type === 'focusin') step.entered = event.target
+    }
+    window.addEventListener('blur', mark)
+    window.addEventListener('focus', mark)
+    document.addEventListener('focusin', mark)
+    step.stop = () => {
+      window.removeEventListener('blur', mark)
+      window.removeEventListener('focus', mark)
+      document.removeEventListener('focusin', mark)
+    }
+  })
+  let completed = false
+  try {
+    await press('Tab')
+    await page.waitForFunction(() => {
+      const current = document.activeElement, step = window.__tabStep
+      return document.hasFocus() && current?.isConnected && current !== document.body &&
+        current !== step.before && current === step.entered
+    }, null, { timeout: 5000 })
+    completed = true
+  } finally {
+    const trace = await page.evaluate(() => {
+      const step = window.__tabStep, to = document.activeElement
+      step.stop()
+      delete window.__tabStep
+      const name = e => e && (e.getAttribute('aria-label') || e.tagName)
+      return { from: name(step.before), to: name(to), events: step.events, foreground: document.hasFocus() }
+    })
+    if (!completed || trace.events.length > 1) console.log('TABLE_FOCUS', Date.now(), JSON.stringify(trace))
+  }
+}
 async function tableCycle(maxTabs) {
   await firstTab()
-  const n = await page.locator('.cells tbody th button').count()
+  const n = await page.evaluate(() => {
+    window.__rows = [...document.querySelectorAll('.cells tbody th button')]
+    return window.__rows.length
+  })
   if (!n) throw Error('NO_TABLE_ROWS')
   for (let i = 0; i < maxTabs; i++) {
-    await press('Tab')
+    await nextTableStop()
     const cycle = await page.evaluate(() => {
       const e = document.activeElement, seen = window.__stops
       if (!e || e === document.body) return null
       if (!seen.has(e)) { seen.add(e); return null }
       const rows = [...document.querySelectorAll('.cells tbody th button')]
-      return { first: e === seen.values().next().value, visited: seen.size, rows: rows.filter(r => seen.has(r)).length, total: rows.length }
+      const reached = [...seen].filter(item => window.__rows.includes(item))
+      const ordered = rows.every((item, i) => item === window.__rows[i] && item === reached[i])
+      return { first: e === seen.values().next().value, repeatAt: [...seen].indexOf(e), visited: seen.size,
+        rows: reached.length, total: rows.length, ordered }
     })
     if (cycle) {
       console.log('TABLE_CYCLE', JSON.stringify(cycle))
-      if (!cycle.first || cycle.rows !== n || cycle.total !== n) throw Error('PARTIAL_TABLE_CYCLE')
+      if (!cycle.first || !cycle.ordered || cycle.rows !== n || cycle.total !== n) throw Error('PARTIAL_TABLE_CYCLE')
       return
     }
   }
@@ -50,12 +92,13 @@ async function tableCycle(maxTabs) {
 }
 const rings = async (table = false) => {
   const maxTabs = table ? await page.evaluate(() => document.querySelectorAll('*').length + 2) : 90
-  if (table) await tableCycle(maxTabs)
-  await firstTab()
   const bad = []
+  if (table) await tableCycle(maxTabs).catch(error => bad.push(String(error)))
+  await firstTab()
   let count = 0, complete = false
   for (let i = 0; i < maxTabs; i++) {
-    await press('Tab')
+    if (table) await nextTableStop()
+    else await press('Tab')
     const at = await page.evaluate(() => {
       const e = document.activeElement, seen = window.__stops
       if (!e || e === document.body) return null
@@ -109,7 +152,21 @@ const faint = () => page.evaluate(() => {
   }
   return { count, found: [...found] }
 })
-const seen = [], look = async (screen) => { const names = await nameless(); check(`${screen}: 모든 조작에 읽을 이름이 있음`, names.count > 4 && names.bad.length === 0, `${names.count}개 ${names.bad.join(', ')}`); const ring = await rings(screen === '표'); check(`${screen}: Tab으로 닿는 곳마다 초점이 보임`, ring.count >= (screen === '검색' ? 1 : 8) && ring.bad.length === 0, `${ring.count}곳 ${ring.bad.join(' / ')}`); for (const theme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: theme }); await sleep(260); const { count, found } = await faint(); seen.push({ theme, count, found: found.map((text) => `${screen}: ${text}`) }) } await page.emulateMedia({ colorScheme: 'light' }); await sleep(200) }
+const seen = []
+async function look(screen) {
+  const names = await nameless()
+  check(`${screen}: 모든 조작에 읽을 이름이 있음`, names.count > 4 && names.bad.length === 0, `${names.count}개 ${names.bad.join(', ')}`)
+  const ring = await rings(screen === '표').catch(error => ({ count: 0, bad: [String(error)] }))
+  check(`${screen}: Tab으로 닿는 곳마다 초점이 보임`, ring.count >= (screen === '검색' ? 1 : 8) && ring.bad.length === 0, `${ring.count}곳 ${ring.bad.join(' / ')}`)
+  for (const theme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme: theme })
+    await sleep(260)
+    const { count, found } = await faint()
+    seen.push({ theme, count, found: found.map((text) => `${screen}: ${text}`) })
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
+  await sleep(200)
+}
 try {
   await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 }); await sleep(500)
   await step('첫 화면', async () => { await look('첫 화면'); await page.evaluate(() => document.activeElement?.blur()); await go('가상 자료로 해 보기'); await settled(); check('첫 화면에서 Tab으로 예제를 엶', await page.locator('.map-canvas').isVisible()); check('지도가 열리면 초점이 지도에 있음', (await now()).includes('2행 4열'), await now()) })
