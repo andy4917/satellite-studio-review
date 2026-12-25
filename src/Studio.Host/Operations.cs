@@ -70,8 +70,7 @@ internal static class Operations
         Async<CancelRequest, Cancellation>("request.cancel", async (s, p, _) =>
         {
             if (!s.Pending.TryGetValue(p.RequestId, out var active)) return new(false);
-            try { await active.CancelAsync().ConfigureAwait(false); return new(true); }
-            catch (ObjectDisposedException) { return new(false); }
+            return new(await active.CancelAsync().ConfigureAwait(false));
         });
         Sync<CreateProject, Project>("project.create", (s, p, _) => s.Workspace.Create(p.ProjectId, p.Name, p.PreserveEmptyOnCancel));
         Sync<ImportProject, Project>("project.import", (s, p, t) => s.Datasets.Import(p, t), reads: true);

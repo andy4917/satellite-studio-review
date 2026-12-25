@@ -26,7 +26,7 @@ internal sealed class Session : IAsyncDisposable
     public bool EngineConfigured { get; }
     public int EngineTimeoutSeconds { get; }
     public bool Offline { get; }
-    public ConcurrentDictionary<string, CancellationTokenSource> Pending { get; } = new(StringComparer.Ordinal);
+    public ConcurrentDictionary<string, PendingRequest> Pending { get; } = new(StringComparer.Ordinal);
     public SemaphoreSlim Reader { get; } = new(1, 1);
 
     public Session(string directory, string? engine, bool offline, int? timeoutSeconds = null, bool draftProjects = false)

@@ -1,8 +1,10 @@
 using System.Buffers;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using SatSonar.Desktop;
+using Studio.Host;
 
 internal static class WireChecks
 {
@@ -13,7 +15,10 @@ internal static class WireChecks
         [
             "Wire.classification proves Wire.Direct using [Wire.ascii] with axioms #[propext, Quot.sound, Classical.choice]",
             "Wire.intact proves Wire.PreservesMessage using [Wire.ascii, Wire.frame, Wire.directWrite] with axioms #[propext, Quot.sound, Classical.choice]",
-            "Wire.space proves Wire.CheckedLength using [Wire.capacity] with axioms #[propext]"
+            "Wire.space proves Wire.CheckedLength using [Wire.capacity] with axioms #[propext]",
+            "Wire.once proves Wire.NoReplay using [Wire.dispatch] with axioms #[]",
+            "Wire.beforeStart proves Wire.EarlyCancel using [Wire.dispatch, Wire.fresh] with axioms #[]",
+            "Wire.reuse proves Wire.SafeReuse using [Wire.registration] with axioms #[propext]"
         ];
         if (!log.ReplaceLineEndings("\n").TrimEnd().Split('\n').SequenceEqual(required))
             throw new InvalidDataException($"Unexpected framing proof audit. {log}");
@@ -62,7 +67,9 @@ internal static class WireChecks
             }
             Test("L6\t", body.ToString());
         }
-        if (count != 1180 || rows.ReadLine() != null) throw new InvalidDataException("Incomplete wire trace.");
+        if (count != 1180) throw new InvalidDataException("Incomplete wire trace.");
+        int dispatches = await CheckDispatch(rows);
+        if (dispatches != 1252 || rows.ReadLine() != null) throw new InvalidDataException("dispatch_trace_length");
 
         string[] lines = ["", "한글\t\U0001F6F0", "{\"x\":1}", new('7', 65537), "", "end"];
         var raw = Encoding.UTF8.GetBytes(string.Join("\r\n", lines[..3]) + "\n" + string.Join("\n", lines[3..]));
@@ -78,7 +85,94 @@ internal static class WireChecks
         }
         if (total != 24) throw new InvalidDataException("Unexpected split reply count.");
         await Framing();
-        Console.WriteLine($"PASS · {required.Length} wire proofs · {count} decisions, 24 split messages and boundary checks");
+        Console.WriteLine($"PASS · {required.Length} wire proofs · {count} framing decisions, {dispatches} request transitions, 24 split messages and boundary checks");
+    }
+
+    private static async Task<int> CheckDispatch(StringReader rows)
+    {
+        int count = 0;
+        async Task Check(params int[] actions)
+        {
+            int claims = 0, effect = 0;
+            bool closed = false;
+            var source = new CancellationTokenSource();
+            PendingRequest Create() => new("trace", source, current =>
+            {
+                claims++;
+                effect = current.Token.IsCancellationRequested ? 2 : 1;
+                return Task.CompletedTask;
+            });
+            var request = Create();
+            var pending = new ConcurrentDictionary<string, PendingRequest>();
+            using var first = new PendingRequest("shared", new(), _ => Task.CompletedTask);
+            using var second = new PendingRequest("shared", new(), _ => Task.CompletedTask);
+            try
+            {
+                foreach (int input in actions)
+                {
+                    effect = 0;
+                    bool accepted = false;
+                    switch (input)
+                    {
+                        case 0: await request.DispatchAsync(); break;
+                        case 1: accepted = await request.CancelAsync(); break;
+                        case 2:
+                            if (claims != 0) { request.Dispose(); closed = true; }
+                            break;
+                        case 3:
+                            request.Dispose();
+                            source = new CancellationTokenSource();
+                            claims = 0;
+                            closed = false;
+                            request = Create();
+                            break;
+                    }
+                    var actor = input % 2 == 0 ? first : second;
+                    bool changed = input < 2 ? pending.TryAdd(actor.Id, actor) : actor.Retire(pending);
+                    int holder = !pending.TryGetValue(actor.Id, out var entry) ? 0 : entry == first ? 1 : 2;
+                    var actual = $"P {input} {claims} {(source.IsCancellationRequested ? 1 : 0)} {(closed ? 1 : 0)} {effect} {(accepted ? 1 : 0)} {holder} {(changed ? 1 : 0)}";
+                    if (rows.ReadLine() != actual) throw new InvalidDataException($"dispatch_trace_mismatch {count}: {actual}");
+                    count++;
+                }
+            }
+            finally { request.Dispose(); }
+        }
+        for (int a = 0; a < 4; a++)
+        {
+            await Check(a);
+            for (int b = 0; b < 4; b++)
+            {
+                await Check(a, b);
+                for (int c = 0; c < 4; c++) await Check(a, b, c);
+            }
+        }
+        long seed = 4917;
+        for (int run = 0; run < 2; run++)
+        {
+            int[] actions = new int[512];
+            for (int i = 0; i < actions.Length; i++)
+            {
+                seed = seed * 48271 % 2147483647;
+                actions[i] = (int)(seed % 4);
+            }
+            await Check(actions);
+        }
+        for (int attempt = 0; attempt < 64; attempt++)
+        {
+            int calls = 0;
+            using var request = new PendingRequest("race", new(), _ => { Interlocked.Increment(ref calls); return Task.CompletedTask; });
+            var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var tasks = Enumerable.Range(0, 16).Select(async i =>
+            {
+                await start.Task;
+                if (i % 2 == 0) await request.DispatchAsync();
+                else await request.CancelAsync();
+            }).ToArray();
+            start.SetResult();
+            await Task.WhenAll(tasks);
+            if (calls != 1 || !request.Token.IsCancellationRequested) throw new InvalidDataException("dispatch_race");
+        }
+        return count;
     }
 
     private static async Task Framing()

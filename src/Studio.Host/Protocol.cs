@@ -57,18 +57,19 @@ internal sealed class Protocol(Session session, Stream output)
                 continue;
             }
             var source = CancellationTokenSource.CreateLinkedTokenSource(shutdown);
-            if (!session.Pending.TryAdd(request.Id, source))
+            var pending = new PendingRequest(request.Id, source, current => Execute(request, definition, current, batch));
+            if (!session.Pending.TryAdd(request.Id, pending))
             {
-                source.Dispose();
+                pending.Dispose();
                 Error(request, new("duplicate_request", "Request ID still active.", false));
                 continue;
             }
             if (batch || control)
-                await Execute(request, definition, source, batch).ConfigureAwait(false);
+                await pending.DispatchAsync().ConfigureAwait(false);
             else
             {
                 active.RemoveAll(t => t.IsCompletedSuccessfully);
-                active.Add(Task.Run(() => Execute(request, definition, source, batch: false)));
+                active.Add(Task.Run(pending.DispatchAsync));
             }
         }
 
@@ -93,23 +94,23 @@ internal sealed class Protocol(Session session, Stream output)
         catch (OperationCanceledException) when (shutdown.IsCancellationRequested) { return false; }
     }
 
-    private async Task Execute(Request request, Operation operation, CancellationTokenSource source, bool batch)
+    private async Task Execute(Request request, Operation operation, PendingRequest pending, bool batch)
     {
         bool acquired = false;
         try
         {
             if (operation.ReadsRaster)
             {
-                await session.Reader.WaitAsync(source.Token).ConfigureAwait(false);
+                await session.Reader.WaitAsync(pending.Token).ConfigureAwait(false);
                 acquired = true;
             }
-            source.Token.ThrowIfCancellationRequested();
-            object result = await operation.Handle(session, request.Params, source.Token).ConfigureAwait(false);
+            pending.Token.ThrowIfCancellationRequested();
+            object result = await operation.Handle(session, request.Params, pending.Token).ConfigureAwait(false);
             if (batch && result is JobRecord job && (job.Process == request.Method || request.Method == "job.retry"))
                 _submitted.Add((job.ProjectId, job.Id));
             if (result is JobRecord { Status: JobStatus.Failed or JobStatus.Dismissed })
                 Interlocked.Increment(ref _errors);
-            Write(new { version = Operations.Version, request.Id, request.Method, ok = true, result });
+            Write(new { version = Operations.Version, request.Id, request.Method, ok = true, result }, pending);
         }
         catch (Exception ex)
         {
@@ -123,36 +124,38 @@ internal sealed class Protocol(Session session, Stream output)
                 catch (JsonException) { }
                 catch (Exception cleanup)
                 {
-                    Error(request, Failure.From(cleanup));
+                    Error(request, Failure.From(cleanup), pending);
                     return;
                 }
             }
             var failure = Failure.From(ex);
             if (failure.Code == "internal_error")
                 Console.Error.WriteLine($"[{request.Id}] {request.Method}: {ex.GetType().Name}");
-            Error(request, failure);
+            Error(request, failure, pending);
         }
         finally
         {
             if (acquired) session.Reader.Release();
-            session.Pending.TryRemove(request.Id, out _);
-            source.Dispose();
+            pending.Retire(session.Pending);
+            pending.Dispose();
         }
     }
 
-    private void Error(Request? request, Failure error)
+    private void Error(Request? request, Failure error, PendingRequest? pending = null)
     {
         Interlocked.Increment(ref _errors);
-        Write(new { version = Operations.Version, id = request?.Id, method = request?.Method, ok = false, error });
+        Write(new { version = Operations.Version, id = request?.Id, method = request?.Method, ok = false, error }, pending);
     }
 
-    private void Write<T>(T message)
+    private void Write<T>(T message, PendingRequest? pending)
     {
         using var json = new ReplyBuffer();
         using (var writer = new Utf8JsonWriter(json))
             JsonSerializer.Serialize(writer, message, StudioJson.Options);
         lock (_outputLock)
         {
+            // A client can reuse the ID as soon as it sees the reply.
+            pending?.Retire(session.Pending);
             json.CopyTo(output);
             output.Write(Newline);
             output.Flush();
