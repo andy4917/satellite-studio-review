@@ -22,7 +22,13 @@ try {
     now = real(app.pid, size(1343, 795)); await sleep(500); const wide = await inner(), before = await map(); check('실제 창 1343×795: 화면이 그 크기로 바뀜', Math.abs(now.w - 1343) <= 1 && Math.abs(now.h - 795) <= 1 && wide.w > small.w + 500 && wide.k === now.k, `창 ${now.w}×${now.h}, 화면 ${wide.w}×${wide.h}, 배율 ${wide.k}`); found = await audit(page); check('실제 창 1343×795: 잘리거나 겹치거나 창 밖으로 나간 것 없음', found.length === 0, found.slice(0, 5).join(' / ')); real(app.pid, picture('실제-창'))
     const max = real(app.pid, MAXIMIZE); await sleep(500); const after = await map(); check('최대화하면 지도가 넓어짐', max.w > now.w && after.width > before.width && after.height > before.height, `${before.width}×${before.height} → ${after.width}×${after.height}`); found = await audit(page); check('최대화: 잘리거나 겹치거나 창 밖으로 나간 것 없음', found.length === 0, found.slice(0, 5).join(' / '))
     const back = real(app.pid, RESTORE); check('되돌리면 앞의 크기', back.w === now.w && back.h === now.h && back.x === now.x && back.y === now.y, `${back.w}×${back.h}`)
-    real(app.pid, MINIMIZE); await sleep(400); real(app.pid, RESTORE); await h.settled(); check('최소화했다 되돌려도 지도와 값이 그대로', await h.flat(h.summary.locator('.reading')) === value, await h.flat(h.summary.locator('.reading')))
+    const minimized = real(app.pid, MINIMIZE)
+    await sleep(400)
+    const restored = real(app.pid, RESTORE)
+    await h.settled()
+    const reading = await h.flat(h.summary.locator('.reading'))
+    check('최소화했다 되돌려도 지도와 값이 그대로', minimized.minimized && restored.minimized === false &&
+      restored.w === back.w && restored.h === back.h && reading === value, JSON.stringify({ minimized: minimized.minimized, restored: !restored.minimized, reading }))
     errors.push(...app.errors); await app.close(); app = await launch({ data }); h = hands(app); await h.ready(); const again = real(app.pid); check('다시 켜면 앞의 자리와 크기', again.x === now.x && again.y === now.y && again.w === now.w && again.h === now.h, JSON.stringify(again))
   })
   await h.step('최대화와 전체 화면', async () => {

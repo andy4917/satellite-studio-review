@@ -125,6 +125,30 @@ internal sealed partial class MainForm : Form
         core.PermissionRequested += (_, e) =>
             e.State = e.PermissionKind == CoreWebView2PermissionKind.ClipboardRead ? CoreWebView2PermissionState.Deny : e.State;
         core.WebMessageReceived += Receive;
+        bool reduced = false;
+        void UpdateMemory(object? sender, EventArgs args)
+        {
+            bool minimize = WindowState == FormWindowState.Minimized;
+            if (minimize == reduced || _exiting || _view.IsDisposed) return;
+            try
+            {
+                core.MemoryUsageTargetLevel = minimize
+                    ? CoreWebView2MemoryUsageTargetLevel.Low : CoreWebView2MemoryUsageTargetLevel.Normal;
+                reduced = minimize;
+            }
+            catch (NotImplementedException)
+            {
+                Resize -= UpdateMemory;
+                Activated -= UpdateMemory;
+            }
+            catch (COMException error)
+            {
+                Trace.TraceWarning("webview_memory_target_failed 0x{0:X8}", error.HResult);
+            }
+        }
+        Resize += UpdateMemory;
+        Activated += UpdateMemory;
+        UpdateMemory(this, EventArgs.Empty);
         core.ProcessFailed += (_, e) =>
         {
             if (e.ProcessFailedKind is CoreWebView2ProcessFailedKind.RenderProcessExited) core.Reload();
