@@ -21,15 +21,81 @@ const CONTROLS = new Set(['button', 'textbox', 'combobox', 'slider', 'radio', 'c
 /** 화면 읽기 프로그램이 받는 나무에서 이름이 없는 조작을 찾는다. */
 const nameless = async () => { const { nodes } = await cdp.send('Accessibility.getFullAXTree'), all = nodes.filter((node) => !node.ignored && CONTROLS.has(node.role?.value)); return { count: all.length, bad: all.filter((node) => !node.name?.value?.trim()).map((node) => node.role.value) } }
 /** Tab으로 한 바퀴를 돌며, 초점이 있을 때와 없을 때의 그림이 다른지 본다. */
-const rings = async () => {
-  // 늘 문서의 맨 앞에서 시작한다. 초점만 지우면 Tab은 마지막 자리 다음부터 이어 간다.
-  await page.evaluate(() => { document.body.tabIndex = -1; document.body.focus(); document.body.removeAttribute('tabindex'); window.__stops = new Set() }); const bad = []; let count = 0
-  for (let i = 0; i < 90; i++) {
-    await press('Tab'); const at = await page.evaluate(() => { const e = document.activeElement; if (!e || e === document.body) return null; if (window.__stops.has(e)) return 'again'; window.__stops.add(e); const r = e.getBoundingClientRect(), x = Math.max(0, r.left - 5), y = Math.max(0, r.top - 5); return { clip: { x, y, width: Math.min(innerWidth, r.right + 5) - x, height: Math.min(innerHeight, r.bottom + 5) - y }, name: (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ').slice(0, 24), /* 화면을 찍을 때는 깜박이는 글자 커서가 빠진다. 글 칸은 그 커서가 초점 표시다. */ caret: e.matches('input[role=combobox]') && getComputedStyle(e).caretColor !== 'rgba(0, 0, 0, 0)' } })
-    if (!at) continue; if (at === 'again') break; count++
-    if (at.clip.width < 6 || at.clip.height < 6) { bad.push(`${at.name}: 화면 밖`); continue }
-    await sleep(190); const on = await page.screenshot({ clip: at.clip }); await page.evaluate(() => { window.__was = document.activeElement; window.__was.blur() }); await sleep(190); const off = await page.screenshot({ clip: at.clip }); await page.evaluate(() => window.__was.focus({ focusVisible: true })); if (on.equals(off) && !at.caret) bad.push(at.name)
+const firstTab = () => page.evaluate(() => {
+  document.body.tabIndex = -1
+  document.body.focus()
+  document.body.removeAttribute('tabindex')
+  window.__stops = new Set()
+})
+async function tableCycle(maxTabs) {
+  await firstTab()
+  const n = await page.locator('.cells tbody th button').count()
+  if (!n) throw Error('NO_TABLE_ROWS')
+  for (let i = 0; i < maxTabs; i++) {
+    await press('Tab')
+    const cycle = await page.evaluate(() => {
+      const e = document.activeElement, seen = window.__stops
+      if (!e || e === document.body) return null
+      if (!seen.has(e)) { seen.add(e); return null }
+      const rows = [...document.querySelectorAll('.cells tbody th button')]
+      return { first: e === seen.values().next().value, visited: seen.size, rows: rows.filter(r => seen.has(r)).length, total: rows.length }
+    })
+    if (cycle) {
+      console.log('TABLE_CYCLE', JSON.stringify(cycle))
+      if (!cycle.first || cycle.rows !== n || cycle.total !== n) throw Error('PARTIAL_TABLE_CYCLE')
+      return
+    }
   }
+  throw Error('NO_TABLE_CYCLE')
+}
+const rings = async (table = false) => {
+  const maxTabs = table ? await page.evaluate(() => document.querySelectorAll('*').length + 2) : 90
+  if (table) await tableCycle(maxTabs)
+  await firstTab()
+  const bad = []
+  let count = 0, complete = false
+  for (let i = 0; i < maxTabs; i++) {
+    await press('Tab')
+    const at = await page.evaluate(() => {
+      const e = document.activeElement, seen = window.__stops
+      if (!e || e === document.body) return null
+      if (seen.has(e)) return { repeat: true, first: e === seen.values().next().value }
+      seen.add(e)
+      window.__tabTarget = e
+      const r = e.getBoundingClientRect(), x = Math.max(0, r.left - 5), y = Math.max(0, r.top - 5)
+      return {
+        clip: { x, y, width: Math.min(innerWidth, r.right + 5) - x, height: Math.min(innerHeight, r.bottom + 5) - y },
+        name: (e.getAttribute('aria-label') || e.innerText || e.tagName).replace(/\s+/g, ' ').slice(0, 24),
+        caret: e.matches('input[role=combobox]') && getComputedStyle(e).caretColor !== 'rgba(0, 0, 0, 0)'
+      }
+    })
+    if (!at) continue
+    if (at.repeat) { complete = at.first; break }
+    count++
+    if (at.clip.width < 6 || at.clip.height < 6) { bad.push(at.name + ' OUT_OF_VIEW'); continue }
+    await sleep(190)
+    const on = await page.screenshot({ clip: at.clip })
+    const observed = await page.evaluate(() => {
+      const e = window.__tabTarget, actual = document.activeElement, r = e.getBoundingClientRect()
+      const detail = { active: e === actual, connected: e.isConnected, foreground: document.hasFocus(),
+        focused: e.matches(':focus-visible'), outline: getComputedStyle(e).outline, left: r.left, top: r.top,
+        hit: e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) }
+      window.__was = actual
+      actual.blur()
+      return detail
+    })
+    await sleep(190)
+    const off = await page.screenshot({ clip: at.clip })
+    const restored = await page.evaluate(() => {
+      const e = window.__tabTarget
+      const inactive = document.activeElement !== e
+      window.__was.focus({ focusVisible: true })
+      return { inactive, same: document.activeElement === e }
+    })
+    if ((on.equals(off) && !at.caret) || (table && (!observed.active || !observed.connected || !restored.inactive || !restored.same)))
+      bad.push(at.name + ' ' + JSON.stringify({ observed, restored, clip: at.clip }))
+  }
+  if (table && !complete) bad.push('TABLE_RING_CYCLE_INCOMPLETE')
   return { count, bad }
 }
 /** 비활성 조작을 빼고, 글자와 그 바탕의 대비가 4.5보다 낮은 것을 찾는다. */
@@ -43,7 +109,7 @@ const faint = () => page.evaluate(() => {
   }
   return { count, found: [...found] }
 })
-const seen = [], look = async (screen) => { const names = await nameless(); check(`${screen}: 모든 조작에 읽을 이름이 있음`, names.count > 4 && names.bad.length === 0, `${names.count}개 ${names.bad.join(', ')}`); const ring = await rings(); check(`${screen}: Tab으로 닿는 곳마다 초점이 보임`, ring.count >= (screen === '검색' ? 1 : 8) && ring.bad.length === 0, `${ring.count}곳 ${ring.bad.join(' / ')}`); for (const theme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: theme }); await sleep(260); const { count, found } = await faint(); seen.push({ theme, count, found: found.map((text) => `${screen}: ${text}`) }) } await page.emulateMedia({ colorScheme: 'light' }); await sleep(200) }
+const seen = [], look = async (screen) => { const names = await nameless(); check(`${screen}: 모든 조작에 읽을 이름이 있음`, names.count > 4 && names.bad.length === 0, `${names.count}개 ${names.bad.join(', ')}`); const ring = await rings(screen === '표'); check(`${screen}: Tab으로 닿는 곳마다 초점이 보임`, ring.count >= (screen === '검색' ? 1 : 8) && ring.bad.length === 0, `${ring.count}곳 ${ring.bad.join(' / ')}`); for (const theme of ['light', 'dark']) { await page.emulateMedia({ colorScheme: theme }); await sleep(260); const { count, found } = await faint(); seen.push({ theme, count, found: found.map((text) => `${screen}: ${text}`) }) } await page.emulateMedia({ colorScheme: 'light' }); await sleep(200) }
 try {
   await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 }); await sleep(500)
   await step('첫 화면', async () => { await look('첫 화면'); await page.evaluate(() => document.activeElement?.blur()); await go('가상 자료로 해 보기'); await settled(); check('첫 화면에서 Tab으로 예제를 엶', await page.locator('.map-canvas').isVisible()); check('지도가 열리면 초점이 지도에 있음', (await now()).includes('2행 4열'), await now()) })
