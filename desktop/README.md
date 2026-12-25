@@ -6,7 +6,7 @@ Windows x64용 화면입니다. `ui`는 React와 TypeScript, `host`는 .NET WinF
 
 ## 배포본
 
-루트의 `Build.ps1`만 배포본을 만듭니다. 이 폴더에는 배포 스크립트가 없습니다.
+루트의 `Build.ps1`에서 앱과 엔진을 함께 빌드합니다. 검증된 ZIP을 다른 PC에서 설치할 수 있는 단일 실행 파일로 묶으려면 [런처 제작 안내](../tools/Installer/README.ko.md)를 참고하세요.
 
 ~~~powershell
 pwsh ./Build.ps1 -Destination <새 폴더>

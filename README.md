@@ -6,7 +6,9 @@ SatSonar는 Windows x64에서 위성 레이더로 관측한 지표 변화를 확
 
 ## 처음 사용하기
 
-Windows x64에서 `SatSonar-win-x64.zip`을 새 로컬 폴더에 모두 풀고 `SatSonar.exe`를 실행하세요. 실행 파일과 `engine`, `contracts`, `examples` 폴더를 함께 둡니다. 화면에는 PC의 WebView2 런타임을 사용합니다. 소스에서 시작한다면 [패키지 빌드](#소스에서-빌드하기)를 먼저 진행하세요.
+Windows x64에서 **설치용 런처**(`SatSonar-Launcher-<버전>-x64.exe`)를 실행하고 설치를 선택하세요. 설치 후 시작 메뉴에서 SatSonar를 열 수 있습니다. 같은 런처에서 복구하거나 제거할 수 있습니다.
+
+압축본으로 사용하려면 `SatSonar-win-x64.zip`을 새 로컬 폴더에 모두 풀고 `SatSonar.exe`를 실행하세요. 실행 파일과 `engine`, `contracts`, `examples` 폴더를 함께 둡니다. 화면에는 PC의 WebView2 런타임을 사용합니다. 소스에서 시작한다면 [패키지 빌드](#소스에서-빌드하기)를 먼저 진행하세요.
 
 1. 합성 예제를 열고 0행 3열을 선택합니다. 기간 변화와 연간 속도를 번갈아 보며 **−30 mm**와 **−304.375 mm/년**의 차이를 확인합니다.
 2. 지도를 저장하고 현장 대조에서 예제의 공통 실측일 세 개를 확인합니다. 계측과 위성 관측의 기준 및 양수 방향이 일치해야 합니다.
@@ -138,6 +140,8 @@ MintPy의 2차원 `velocity.h5`가 있다면 `plan`을 거치지 않고 읽습�
 ~~~
 
 엔진 전용 파일은 `SatSonar-engine-win-x64.zip`입니다. 두 방식 모두 기본 출력 위치는 `artifacts\satsonar-날짜-시각`이며 ZIP과 SHA-256 파일을 만듭니다. 출력 폴더 안의 `SatSonar`는 압축을 풀고 검증한 사본입니다. 그 안에서 [설치 확인과 예제 실행](#처음-사용하기)을 진행할 수 있습니다.
+
+다른 PC용 설치 파일은 소스의 `tools/Installer/Package.ps1`로 만듭니다. WiX Toolset 7을 준비한 뒤 `-Archive`에 검증한 ZIP을 지정하세요. 자세한 절차는 소스의 `tools/Installer/README.ko.md`에 있습니다.
 
 빌드할 때 엔진의 JSON Schema를 배포본과 대조하고 압축 해제 전후의 파일 수와 각 파일의 SHA-256을 비교합니다. 해제본에서 `check`까지 성공해야 최종 ZIP을 만듭니다. 일반 분석에는 Python과 Node.js가 필요하지 않습니다.
 

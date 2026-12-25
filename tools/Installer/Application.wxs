@@ -1,0 +1,27 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="SatSonar" Language="1042" Version="$(var.Version)" Manufacturer="SatSonar"
+           UpgradeCode="824ECF4F-B37D-455D-B142-1CF0881BC9A2" Scope="perUser" InstallerVersion="500" Compressed="yes">
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="더 최신 버전의 SatSonar가 설치되어 있습니다." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="medium" />
+    <Icon Id="SatSonarIcon.exe" SourceFile="$(var.Icon)" />
+    <Property Id="MSIRESTARTMANAGERCONTROL" Value="DisableShutdown" />
+    <Property Id="ARPPRODUCTICON" Value="SatSonarIcon.exe" />
+    <SetProperty Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" After="CostFinalize" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="LocalPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="SatSonar" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="Menu" Guid="1DC59D34-FFCF-4DEB-8508-811B427D60BE">
+        <Shortcut Id="StartSatSonar" Name="SatSonar" Target="[#DesktopApp]" WorkingDirectory="INSTALLFOLDER"
+                  Icon="SatSonarIcon.exe" Description="위성 관측 및 현장 계측 분석" />
+        <RegistryValue Root="HKCU" Key="Software\SatSonar\Installer" Name="Menu" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <Feature Id="Application" Title="SatSonar" Level="1">
+      <ComponentRef Id="Menu" />
+      <ComponentGroupRef Id="Payload" />
+    </Feature>
+  </Package>
+</Wix>

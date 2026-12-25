@@ -1,0 +1,25 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:bal="http://wixtoolset.org/schemas/v4/wxs/bal"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <Bundle Name="SatSonar" Manufacturer="SatSonar" Version="$(var.Version)" UpgradeCode="A0285249-1D3F-4AA5-BF69-120965C27F21"
+          IconSourceFile="$(var.Icon)" Compressed="yes">
+    <BootstrapperApplication>
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="" SuppressOptionsUI="yes"
+          LocalizationFile="$(var.Locale)" LogoFile="$(var.Logo)"
+          LaunchTarget="[LocalAppDataFolder]Programs\SatSonar\SatSonar.exe"
+          LaunchWorkingFolder="[LocalAppDataFolder]Programs\SatSonar" />
+    </BootstrapperApplication>
+    <?define WebViewClient = "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" ?>
+    <util:RegistrySearch Id="RuntimeMachine" Root="HKLM" Key="$(var.WebViewClient)" Value="pv"
+                         Variable="RuntimeMachine" Bitness="always32" Result="value" />
+    <util:RegistrySearch Id="RuntimeUser" Root="HKCU" Key="$(var.WebViewClient)" Value="pv"
+                         Variable="RuntimeUser" Bitness="always64" Result="value" />
+    <bal:Condition Message="Windows 10 이상의 64비트 PC에서 실행하세요." Condition="VersionNT64 &gt;= v10.0" />
+    <Chain>
+      <ExePackage Id="WebView2" SourceFile="$(var.WebView)" DisplayName="Microsoft Edge WebView2 Runtime"
+                  InstallArguments="/silent /install" Permanent="yes" Cache="remove" PerMachine="no" Vital="yes"
+                  DetectCondition="(RuntimeMachine AND RuntimeMachine &lt;&gt; &quot;0.0.0.0&quot;) OR (RuntimeUser AND RuntimeUser &lt;&gt; &quot;0.0.0.0&quot;)" />
+      <MsiPackage Id="SatSonar" SourceFile="$(var.Msi)" Vital="yes" Visible="no" />
+    </Chain>
+  </Bundle>
+</Wix>

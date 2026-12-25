@@ -1,0 +1,68 @@
+<WixLocalization Culture="ko-KR" Language="1042" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="Caption" Value="[WixBundleName] 설치" />
+  <String Id="Title" Value="[WixBundleName]" />
+  <String Id="CheckingForUpdatesLabel" Value="새 버전을 확인하고 있습니다." />
+  <String Id="UpdateButton" Value="[WixStdBAUpdateAvailable] 버전으로 업데이트" />
+  <String Id="InstallHeader" Value="SatSonar 설치" />
+  <String Id="InstallMessage" Value="현재 Windows 계정에 설치합니다. WebView2가 없으면 함께 설치합니다. 설치 후 시작 메뉴에서 SatSonar를 열 수 있습니다." />
+  <String Id="InstallMessageOptions" Value="설치할 위치를 바꾸려면 옵션을 선택하세요." />
+  <String Id="InstallVersion" Value="버전 [WixBundleVersion]" />
+  <String Id="ConfirmCancelMessage" Value="진행 중인 작업을 취소하시겠습니까?" />
+  <String Id="ExecuteUpgradeRelatedBundleMessage" Value="이전 버전" />
+  <String Id="HelpHeader" Value="설치 도움말" />
+  <String Id="HelpText" Value="/install  설치&#xA;/repair  복구&#xA;/uninstall  제거&#xA;/quiet  창을 표시하지 않음&#xA;/norestart  자동으로 다시 시작하지 않음&#xA;/log 파일경로  설치 기록 저장" />
+  <String Id="HelpCloseButton" Value="닫기" />
+  <String Id="InstallLicenseLinkText" Value="사용 조건" />
+  <String Id="InstallAcceptCheckbox" Value="사용 조건에 동의합니다." />
+  <String Id="InstallOptionsButton" Value="옵션" />
+  <String Id="InstallInstallButton" Value="설치" />
+  <String Id="InstallCancelButton" Value="취소" />
+  <String Id="OptionsHeader" Value="설치 옵션" />
+  <String Id="OptionsLocationLabel" Value="설치 위치" />
+  <String Id="OptionsPerUserScopeText" Value="현재 계정" />
+  <String Id="OptionsPerMachineScopeText" Value="모든 계정" />
+  <String Id="OptionsBrowseButton" Value="찾아보기" />
+  <String Id="OptionsOkButton" Value="확인" />
+  <String Id="OptionsCancelButton" Value="취소" />
+  <String Id="ProgressHeader" Value="설치 진행 상황" />
+  <String Id="ProgressLabel" Value="진행 중" />
+  <String Id="OverallProgressPackageText" Value="설치를 준비하고 있습니다." />
+  <String Id="ProgressCancelButton" Value="취소" />
+  <String Id="ModifyHeader" Value="SatSonar 복구 또는 제거" />
+  <String Id="ModifyRepairButton" Value="복구" />
+  <String Id="ModifyUninstallButton" Value="제거" />
+  <String Id="ModifyCancelButton" Value="취소" />
+  <String Id="SuccessHeader" Value="작업을 마쳤습니다." />
+  <String Id="SuccessCacheHeader" Value="설치 파일을 저장했습니다." />
+  <String Id="SuccessInstallHeader" Value="설치를 마쳤습니다." />
+  <String Id="SuccessLayoutHeader" Value="설치 파일을 준비했습니다." />
+  <String Id="SuccessModifyHeader" Value="변경 사항을 적용했습니다." />
+  <String Id="SuccessRepairHeader" Value="복구를 마쳤습니다." />
+  <String Id="SuccessUninstallHeader" Value="앱을 제거했습니다." />
+  <String Id="SuccessUnsafeUninstallHeader" Value="앱 등록을 해제했습니다." />
+  <String Id="SuccessLaunchButton" Value="실행" />
+  <String Id="SuccessRestartText" Value="설치를 마치려면 컴퓨터를 다시 시작하세요." />
+  <String Id="SuccessUninstallRestartText" Value="제거를 마치려면 컴퓨터를 다시 시작하세요." />
+  <String Id="SuccessRestartButton" Value="다시 시작" />
+  <String Id="SuccessCloseButton" Value="닫기" />
+  <String Id="FailureHeader" Value="작업을 마치지 못했습니다." />
+  <String Id="FailureCacheHeader" Value="설치 파일을 저장할 수 없습니다." />
+  <String Id="FailureInstallHeader" Value="설치하지 못했습니다." />
+  <String Id="FailureLayoutHeader" Value="설치 파일을 준비하지 못했습니다." />
+  <String Id="FailureModifyHeader" Value="변경 사항을 적용하지 못했습니다." />
+  <String Id="FailureRepairHeader" Value="복구하지 못했습니다." />
+  <String Id="FailureUninstallHeader" Value="제거하지 못했습니다." />
+  <String Id="FailureUnsafeUninstallHeader" Value="앱 등록을 해제하지 못했습니다." />
+  <String Id="FailureHyperlinkLogText" Value="&lt;a href=&quot;#&quot;&gt;설치 기록&lt;/a&gt;에서 원인을 확인한 뒤 다시 시도하세요." />
+  <String Id="FailureRestartText" Value="컴퓨터를 다시 시작한 뒤 다시 시도하세요." />
+  <String Id="FailureRestartButton" Value="다시 시작" />
+  <String Id="FailureCloseButton" Value="닫기" />
+  <String Id="FilesInUseTitle" Value="사용 중인 파일" />
+  <String Id="FilesInUseLabel" Value="아래 앱에서 설치에 필요한 파일을 사용 중입니다. 작업을 저장하고 앱을 닫으세요." />
+  <String Id="FilesInUseNetfxCloseRadioButton" Value="앱 자동 종료" />
+  <String Id="FilesInUseCloseRadioButton" Value="앱을 자동으로 닫고 설치가 끝나면 다시 열기" />
+  <String Id="FilesInUseDontCloseRadioButton" Value="앱을 열어 두기. 컴퓨터를 다시 시작해야 할 수 있습니다." />
+  <String Id="FilesInUseRetryButton" Value="다시 시도" />
+  <String Id="FilesInUseIgnoreButton" Value="건너뛰기" />
+  <String Id="FilesInUseExitButton" Value="종료" />
+</WixLocalization>
