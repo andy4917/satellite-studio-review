@@ -51,6 +51,8 @@ async function verify() {
   await session('source', async q => {
     assert.deepEqual((await q('system.describe')).methods, methods)
     assert.ok((await q('help.search', { query: 'Ｓ k A t e R' })).some(t => t.method === 'analysis.regions'))
+    const plateTasks = (await q('help.search', { query: '침하판' })).map(t => t.method)
+    assert.ok(plateTasks.includes('survey.compare') && plateTasks.includes('analysis.plates'))
     const demo = await q('help.example')
     assert.equal(demo.velocity.value, -517.4375)
     assert.equal(demo.change.value, -50)
