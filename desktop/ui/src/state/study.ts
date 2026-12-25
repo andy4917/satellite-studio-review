@@ -154,8 +154,8 @@ export function edit(patch: Partial<Conditions>, merge = false) {
   next.chosen = next.minimumSamples === chosen.minimumSamples && next.exclude.length === chosen.exclude.length ? undefined : chosen
   if (!sameConditions(before, next)) apply(next, merge ? get().past : [...get().past.slice(-49), before])
 }
-function apply(conditions: Conditions, past = [...get().past, get().conditions!]) {
-  set({ conditions, past, saving: get().saving?.stage === 'failed' ? null : get().saving, comparison: null })
+function apply(conditions: Conditions, past = [...get().past, get().conditions!], point = get().point) {
+  set({ conditions, past, point, saving: get().saving?.stage === 'failed' ? null : get().saving, comparison: null })
   keep()
   refreshReading()
 }
@@ -324,7 +324,15 @@ export function platesOf(jobs: JobRecord[], datasetId: string): JobRecord | null
 }
 export function openJob(job: JobRecord) {
   const conditions = jobConditions(job)
-  if (conditions) { show(null); if (get().datasetId !== conditions.datasetId) chooseDataset(conditions.datasetId, conditions); else apply(conditions); return }
+  if (conditions) {
+    const point = focusOf(job)
+    show(null)
+    if (get().datasetId !== conditions.datasetId) {
+      chooseDataset(conditions.datasetId, conditions, point)
+      keep()
+    } else apply(conditions, undefined, point)
+    return
+  }
   if (job.process.endsWith('.compare')) return void showComparison(job)
   onDatasetOf(job)
   show(job.process === 'analysis.slope' ? 'slope' : job.process === 'analysis.decompose' ? 'decompose' : 'regions')

@@ -14,7 +14,7 @@ plan([
   '표: 두 순서 모두 고른 줄이 보임', '표: 줄의 높이와 칸의 폭이 고름', '표: 지도를 키우는 단추가 표에는 없음', '표: 지도로 돌아와도 배율이 그대로이고 고른 칸이 보임', '표: 창을 줄여도 고른 줄이 보임', '표: 표가 열린 동안 지도가 비치거나 초점을 받지 않음', '표: 기준점을 고르면 지도로 돌아옴', '긴 표: 고른 줄, 처음과 끝이 모두 나옴', '비탈면: 높이를 모르면 위아래를 단정하지 않음', '비탈면: A가 더 낮으면 높이 차이를 알림', '비탈면: 서로 바꾸면 A와 B가 바뀌고 알림이 사라짐',
   '폭: 1000보다 넓은 창에서 지도의 자리가 1000일 때보다 좁아지지 않음', '폭: 메뉴의 이름이 펼쳐지는 곳을 빼면 1픽셀에 2픽셀 넘게 달라지지 않음', '폭: 값과 그래프가 모든 폭에서 보임', '높이: 넓게 보기에서 그래프가 사라지지 않고 조금씩 달라짐', '높이: 그래프가 카드 밖으로 나가지 않음', '높이: 그래프가 아래에 놓이는 지도도 넓게 보기의 641, 640, 639에서 값과 그래프가 모두 보임', '높이: 그래프가 아래에 놓이는 지도도 701, 700, 699에서 값과 그래프가 모두 보임',
   ...WORDS.map(([word]) => `찾기: ${word}`), '찾기: 없는 말에는 없다고 말함', '찾기: 다시 열면 빈칸에서 시작함', '찾기: 기준점을 고르면 기준 창이 열림', '찾기: 넓게 보기에서도 기준 창이 열림', '찾기: 침하판의 두 일이 서로 다른 화면을 엶', '찾기: 첫 화면에서 고르면 마지막에 연 지도에서 그 일을 엶',
-  '쓴 날: 연간 속도', '쓴 날: 기간 변화', '쓴 날: 끝 날이 비면 0일과 까닭', '쓴 날: 화면의 표가 엔진의 답과 같음', '기록: 조건이 다른 두 지도의 이름이 다름', '기록: 뺀 날이 다른 두 지도의 이름이 다름', '기록: 하나뿐인 이름에는 덧붙이지 않음', '기록: 누르면 그 조건으로 열림', '화면 오류 없음'
+  '쓴 날: 연간 속도', '쓴 날: 기간 변화', '쓴 날: 끝 날이 비면 0일과 까닭', '쓴 날: 화면의 표가 엔진의 답과 같음', '기록: 조건이 다른 두 지도의 이름이 다름', '기록: 뺀 날이 다른 두 지도의 이름이 다름', '기록: 하나뿐인 이름에는 덧붙이지 않음', '기록: 누르면 그 조건으로 열림', '기록: 기준점과 다른 저장 지점 및 값 복원', '화면 오류 없음'
 ])
 const { work, folder: files } = inputs(), file = join(files, '작은 시계열.h5'), data = folder(), app = await launch({ data }), h = hands(app), { page, button, radio, nav, summary, flat, step } = h
 const wait = () => sleep(700)
@@ -113,11 +113,15 @@ try {
   })
   await step('기록', async () => {
     await radio('연간 속도').click(); await h.settled(); await h.save(); const reference = async () => { await h.controls.locator('.line', { hasText: '기준점' }).click(); await page.getByRole('button', { name: /^고른 칸 .*기준점으로$/ }).click(); await h.settled() }
-    await h.cell(1, 2); await reference(); await h.save(); const names = async () => { await nav('기록'); await wait(); const rows = await page.locator('.records li button').evaluateAll((all) => all.map((e) => [...e.children].map((part) => part.innerText))); return rows }
+    await h.cell(1, 2); await reference()
+    const saved = await h.cell(...LAST)
+    await h.save(); const names = async () => { await nav('기록'); await wait(); const rows = await page.locator('.records li button').evaluateAll((all) => all.map((e) => [...e.children].map((part) => part.innerText))); return rows }
     const two = (await names()).map((row) => row.slice(0, -1).join(' / ')); check('기록: 조건이 다른 두 지도의 이름이 다름', two.length === 2 && new Set(two).size === 2 && two.some((text) => /1행\s*2열/.test(text)) && two.some((text) => /기준/.test(text) && !/1행\s*2열/.test(text)), two.join(' | '))
     await nav('지도'); await wait(); await page.keyboard.press('Control+z'); await h.settled(); await page.locator('.day').nth(1).click({ force: true }); await h.settled(); await h.save(); const three = (await names()).map((row) => row.slice(0, -1).join(' / ')); check('기록: 뺀 날이 다른 두 지도의 이름이 다름', three.length === 3 && new Set(three).size === 3 && /제외|뺌|뺀/.test(three[0]), three.join(' | ')); await app.shot('일-기록')
-    await nav('지도'); await wait(); await radio('기간 변화').click(); await h.settled(); await h.save(); const all = await names(), alone = all.find(([name]) => name.startsWith('기간 변화')); check('기록: 하나뿐인 이름에는 덧붙이지 않음', alone?.length === 2, alone?.join(' / '))
+    await nav('지도'); await wait(); await radio('기간 변화').click(); await h.settled(); await h.cell(1, 2); await h.save(); const all = await names(), alone = all.find(([name]) => name.startsWith('기간 변화')); check('기록: 하나뿐인 이름에는 덧붙이지 않음', alone?.length === 2, alone?.join(' / '))
     await page.locator('.records button', { hasText: /1행\s*2열/ }).click(); await h.settled(); await wait(); const now = await h.line('기준점'); check('기록: 누르면 그 조건으로 열림', now === '1행 2열' && await radio('연간 속도').getAttribute('aria-checked') === 'true', now)
+    const point = await flat(summary.locator('h2').first()), restored = await flat(summary.locator('.reading'))
+    check('기록: 기준점과 다른 저장 지점 및 값 복원', point.startsWith(`${LAST[0]}행 ${LAST[1]}열`) && saved.length > 0 && saved === restored, JSON.stringify({ point, saved, restored }))
   })
   await step('긴 표', async () => {
     await h.openSeries(join(files, '넓은 시계열.h5')); await h.cell(999, 999); await button('표로 보기').click(); const box = page.locator('.cells .scroll'); await box.waitFor({ timeout: 60_000 }); await wait(); const size = await table(); await radio('위치 순').click(); await wait(); const place = await table()
