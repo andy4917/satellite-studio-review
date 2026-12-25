@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent, type Ref } from 'react'
 import { cx, useReduced, useScheme } from '../ui/env'
 import type { Cell, LayerName, Overlay } from '../state/study'
 import type { Scale } from './colour'
@@ -61,6 +61,7 @@ export function MapCanvas({ ref, source, same, rows, columns, aspect, layer, sca
 
   useEffect(() => {
     const map = renderer.current = new MapRenderer(frame.current!, over.current!)
+    map.setCovered(covered)
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry!.contentRect
       if (width && height) map.resize(width, height, devicePixelRatio)
@@ -77,6 +78,7 @@ export function MapCanvas({ ref, source, same, rows, columns, aspect, layer, sca
     const element = frame.current!
     return () => { observer.disconnect(); element.removeEventListener('wheel', wheel); map.dispose() }
   }, [])
+  useLayoutEffect(() => { renderer.current?.setCovered(covered) }, [covered])
   useEffect(() => { renderer.current!.setTheme(scheme, reduced) }, [scheme, reduced])
   const first = useRef(true)
   useEffect(() => { renderer.current!.setInsets(insets, first.current); first.current = false }, [insets])

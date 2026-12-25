@@ -1,9 +1,9 @@
-import { atlasOf, texelOf, TILE } from './atlas'
+import { atlasOf, sheetSize, slotOrigin, TileSlots, TILE, TILE_CELLS } from './atlas'
 import type { Camera } from './camera'
 import { paletteOf, RELIEF, type Rgb, type Scale } from './colour'
 import type { Land } from './land'
 import { FRAGMENT, MISSING, STOPS, VERTEX } from './shaders'
-import type { Plane, Tile } from './source'
+import { tileAt, type Chunk, type Tile, type TilePlane } from './plane'
 
 export type Set = 0 | 1
 export interface Paper { field: Rgb; ink: Rgb; hatch: [...Rgb, alpha: number] }
@@ -21,6 +21,8 @@ class Surface {
   private program!: WebGLProgram
   private at: Record<string, WebGLUniformLocation> = {}
   private sheets: [WebGLTexture | null, WebGLTexture | null] = [null, null]
+  private pages: [TileSlots | null, TileSlots | null] = [null, null]
+  private details = new Float32Array(0)
   private tiles: WebGLTexture | null = null
   private picture: WebGLTexture | null = null
   private ground: WebGLTexture | null = null
@@ -31,7 +33,7 @@ class Surface {
   private columns = 0
   private atlas = { across: 1, width: 1, height: 1 }
   private painted = false
-  private readonly scratch = new Float32Array(TILE * TILE)
+  private readonly scratch = new Float32Array(TILE_CELLS)
 
   constructor() {
     this.canvas.addEventListener('webglcontextlost', (event) => event.preventDefault())
@@ -46,9 +48,13 @@ class Surface {
     this.sheets.forEach((sheet) => this.gl.deleteTexture(sheet))
     this.gl.deleteTexture(this.picture)
     this.gl.deleteTexture(this.ground)
+    this.gl.deleteTexture(this.tiles)
+    this.gl.deleteBuffer(this.mesh)
     this.sheets = [null, null]
-    this.picture = this.ground = this.land = null
-    this.rows = this.columns = 0
+    this.pages = [null, null]
+    this.picture = this.ground = this.tiles = this.land = this.mesh = null
+    this.rows = this.columns = this.corners = 0
+    this.canvas.width = this.canvas.height = 1
     if (this.fault === 'map_too_large') this.fault = null
   }
   wipe() { const { gl } = this; if (gl) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT) } }
@@ -58,6 +64,7 @@ class Surface {
     gl.linkProgram(program)
     this.at = {}
     this.sheets = [null, null]
+    this.pages = [null, null]
     this.tiles = this.picture = this.ground = this.mesh = null
     this.land = null
     this.rows = this.columns = this.corners = 0
@@ -86,25 +93,54 @@ class Surface {
     const { gl } = this, atlas = painted ? { across: 1, width: columns, height: rows } : atlasOf(rows, columns, gl.getParameter(gl.MAX_TEXTURE_SIZE))
     this.sheets.forEach((sheet) => gl.deleteTexture(sheet))
     this.sheets = [null, null]
+    this.pages = [null, null]
     Object.assign(this, { rows, columns, painted })
     this.fault = atlas ? null : 'map_too_large'
     if (atlas) this.atlas = atlas
   }
-  private sheet(set: Set) {
-    const { gl, atlas: { width, height }, painted } = this, made = this.sheets[set]
+  private sheet(set: Set, capacity = 0) {
+    const { gl, atlas, painted } = this, made = this.sheets[set]
     gl.activeTexture(gl.TEXTURE0)
     if (made) { gl.bindTexture(gl.TEXTURE_2D, made); return }
+    const { width, height } = painted ? atlas : sheetSize(atlas.across, atlas.width, atlas.height, capacity)
     this.sheets[set] = this.texture(gl.NEAREST)
     gl.texStorage2D(gl.TEXTURE_2D, 1, painted ? gl.RGBA8 : gl.R32F, width, height)
   }
-  swap() { this.sheets.reverse() }
-  store(plane: Plane, tile: Tile, set: Set = 0) {
-    const { gl, scratch, columns, atlas: { across } } = this
-    if (this.fault || gl.isContextLost()) return
-    for (let r = 0, at = 0; r < tile.height; r++) for (let c = 0, from = (tile.row + r) * columns + tile.column; c < tile.width; c++) { const value = plane[from + c]!; scratch[at++] = Number.isNaN(value) ? MISSING : value }
-    this.sheet(set)
-    const { x, y } = texelOf(tile.row, tile.column, columns, across)
+  swap() { this.sheets.reverse(); this.pages.reverse() }
+  release(set: Set) {
+    if (this.sheets[set]) this.gl.deleteTexture(this.sheets[set])
+    this.sheets[set] = this.pages[set] = null
+  }
+
+  private upload(slot: number, tile: Tile, block: Chunk) {
+    const { gl, scratch } = this, { x, y } = slotOrigin(slot, this.atlas.across)
+    for (let i = 0; i < block.length; i++) scratch[i] = Number.isNaN(block[i]) ? MISSING : block[i]!
     gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, tile.width, tile.height, gl.RED, gl.FLOAT, scratch)
+  }
+
+  store(plane: TilePlane, tile: Tile) {
+    const { gl } = this
+    if (this.fault || gl.isContextLost()) return
+    const page = this.pages[0] ??= new TileSlots(Math.ceil(this.columns / TILE) * Math.ceil(this.rows / TILE))
+    const block = plane.blocks[tile.index]!
+    if (block.length === 1) {
+      page.fixed[tile.index] = Number.isNaN(block[0]) ? MISSING : block[0]!
+      return
+    }
+    const slot = page.assign(tile.index)
+    if (!page.capacity) page.capacity = page.address.length - plane.blocks.reduce((n, data) => n + Number(data?.length === 1), 0)
+    if (slot >= page.capacity) {
+      gl.deleteTexture(this.sheets[0])
+      this.sheets[0] = null
+      page.capacity = page.address.length
+      this.sheet(0, page.capacity)
+      page.address.forEach((at, i) => {
+        if (at >= 0 && Number.isNaN(page.fixed[i])) this.upload(at, tileAt(i, this.rows, this.columns), plane.blocks[i]!)
+      })
+      return
+    }
+    this.sheet(0, page.capacity)
+    this.upload(slot, tile, block)
   }
   paint(set: Set, colours: Uint8Array) {
     const { gl } = this
@@ -117,7 +153,18 @@ class Surface {
     if (this.fault || gl.isContextLost()) return
     gl.activeTexture(gl.TEXTURE2)
     if (this.tiles) gl.bindTexture(gl.TEXTURE_2D, this.tiles); else this.tiles = this.texture(gl.NEAREST)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, across, down, 0, gl.RG, gl.UNSIGNED_BYTE, state)
+    const count = across * down
+    if (this.details.length !== count * 4) this.details = new Float32Array(count * 4)
+    const out = this.details
+    for (let i = 0; i < count; i++) {
+      const old = state[i * 2 + 1] !== 0, page = this.pages[old ? 1 : 0]
+      const fixed = page?.fixed[i] ?? NaN
+      out[i * 4] = state[i * 2]! / 255
+      out[i * 4 + 1] = old ? 1 : 0
+      out[i * 4 + 2] = page && Number.isNaN(fixed) ? page.address[i]! : -1
+      out[i * 4 + 3] = Number.isNaN(fixed) ? MISSING : fixed
+    }
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, across, down, 0, gl.RGBA, gl.FLOAT, out)
   }
   show(image: TexImageSource, smooth: boolean) {
     const { gl } = this
@@ -152,7 +199,7 @@ class Surface {
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     if (this.painted) this.sheet(0)
-    else if (!this.sheets[0] && !this.sheets[1] && !look.pictured && !land) return
+    else if (!this.pages[0] && !this.pages[1] && !look.pictured && !land) return
     this.sheets.forEach((sheet, slot) => { gl.activeTexture(gl.TEXTURE0 + slot); gl.bindTexture(gl.TEXTURE_2D, sheet) })
     const base = [Math.floor(centre.x), Math.floor(centre.y / aspect)] as const, [left, top] = [Math.max(0, Math.floor(seen.left)), Math.max(0, Math.floor(seen.top / aspect))], [right, bottom] = [Math.min(columns, Math.ceil(seen.right)), Math.min(rows, Math.ceil(seen.bottom / aspect))]
     if (!land && (left >= right || top >= bottom)) return

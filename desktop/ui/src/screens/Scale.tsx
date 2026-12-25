@@ -29,9 +29,7 @@ export function Scale({ source, layer, onLayer, scaling, names, hover, selected 
   const bins = useMemo(() => {
     const plane = source?.planes[layer]
     if (!plane || !known || categories || plane.length < ENOUGH) return null
-    const list = new Array<number>(BINS).fill(0)
-    for (const value of plane) if (!Number.isNaN(value)) list[Math.max(0, Math.min(BINS - 1, Math.floor((both ? (value / far + 1) / 2 : value / far) * BINS)))]!++
-    return list
+    return plane.histogram(BINS, far, both)
   }, [source, layer, read, far])
   const at = (value: number) => Math.max(0, Math.min(1, both ? (value / far + 1) / 2 : value / far)) * 100
   const chosen = selected ? source?.at(layer, selected.row, selected.column) ?? null : null, pointed = hover?.loaded ? hover.value : null
@@ -79,10 +77,8 @@ export function useExtremes(source: GridSource | null): Extreme[] | null {
   const whole = !!source && source.count('value') === source.tiles
   return useMemo(() => {
     if (!whole) return null
-    let low = -1, high = -1
-    const plane = source.planes.value!
-    for (let i = 0; i < plane.length; i++) { const value = plane[i]!; if (value < 0 && (low < 0 || value < plane[low]!)) low = i; if (value > 0 && (high < 0 || value > plane[high]!)) high = i }
-    return ([['less', low], ['more', high]] as const).filter(([, index]) => index >= 0).map(([tone, index]) => ({ tone, value: plane[index]!, cell: { row: Math.floor(index / source.width), column: index % source.width } }))
+    const plane = source.planes.value!, [low, high] = plane.extremes()
+    return ([['less', low], ['more', high]] as const).filter(([, index]) => index >= 0).map(([tone, index]) => ({ tone, value: plane.get(Math.floor(index / source.width), index % source.width), cell: { row: Math.floor(index / source.width), column: index % source.width } }))
   }, [source, whole])
 }
 export function Overview({ source, names, invite, onSelect }: { source: GridSource | null; names: { less: string; more: string }; invite: string; onSelect: (cell: Cell) => void }) {

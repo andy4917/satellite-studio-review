@@ -45,7 +45,6 @@ void main() {
     vKnown = own < MISSING ? 1.0 : 0.0;
     if (own >= MISSING) own = uRise.x;
     vec2 slope = vec2(metres(at + ivec2(1, 0), own) - metres(at - ivec2(1, 0), own), metres(at + ivec2(0, 1), own) - metres(at - ivec2(0, 1), own)) * uRise.y / (2.0 * uLandAt.z);
-    // 가파른 곳도 밝기가 한쪽 끝에 몰리지 않게 기울기를 누른다.
     slope /= 1.0 + length(slope);
     vec3 sun = normalize(vec3(-1.0, -1.0, 1.3));
     vLight = dot(normalize(vec3(-turned(slope), 1.0)), sun) / sun.z;
@@ -86,8 +85,7 @@ vec3 tint(int set, float value) {
   int stop = min(last - 1, int(at));
   return mix(uStops[from + stop], uStops[from + stop + 1], at - float(stop));
 }
-ivec2 texel(ivec2 cell) {
-  int index = cell.y / TILE * ((uSize.x + TILE - 1) / TILE) + cell.x / TILE;
+ivec2 texel(ivec2 cell, int index) {
   return ivec2(index % uAcross, index / uAcross) * TILE + cell % TILE;
 }
 void look(ivec2 cell, bool passed, inout vec4 sum, inout float seen) {
@@ -97,11 +95,15 @@ void look(ivec2 cell, bool passed, inout vec4 sum, inout float seen) {
     if (paint.a > 0.75) sum += vec4(paint.rgb, 1.0);
     return;
   }
-  vec2 tile = texelFetch(uTiles, cell / TILE, 0).rg;
+  vec4 tile = texelFetch(uTiles, cell / TILE, 0);
   bool old = tile.g > 0.0;
   float read = old ? 1.0 : tile.r;
   if (read == 0.0) return;
-  float value = old ? texelFetch(uOld, texel(cell), 0).r : texelFetch(uNow, texel(cell), 0).r;
+  float value = tile.a;
+  if (tile.b >= 0.0) {
+    ivec2 sampleAt = texel(cell, int(tile.b));
+    value = old ? texelFetch(uOld, sampleAt, 0).r : texelFetch(uNow, sampleAt, 0).r;
+  }
   seen += read;
   if (value < MISSING) sum += vec4(tint(old ? 1 : 0, value), 1.0) * (old ? uFade : read);
 }

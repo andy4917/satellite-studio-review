@@ -180,7 +180,7 @@ function useApart(drawn: Drawn | null | undefined, regions: Int32Array | null | 
       if (!source.isLoaded('value', index)) continue
       const tile = source.tile(index)
       for (let row = 0; row < tile.height; row++) for (let at = (tile.row + row) * source.width + tile.column, end = at + tile.width; at < end; at++) {
-        if (Number.isNaN(values[at])) { if (regions[at]) extra++ } else if (!regions[at]) left++
+        if (Number.isNaN(values.get(tile.row + row, at % source.width))) { if (regions[at]) extra++ } else if (!regions[at]) left++
       }
     }
     return last.current = { extra, left, whole: read === source.tiles, conditions: drawn!.conditions }

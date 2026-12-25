@@ -1,6 +1,7 @@
 import { clamp } from '../map/spring'
-import type { Plane } from '../map/source'
+import type { Plane, TilePlane } from '../map/plane'
 
+const RADIX = 1 << 16
 export const ROW = 34
 const SPARE = 10
 /** 스크롤 위치는 한 정밀도 실수로 다뤄져 2^24px을 넘으면 줄이 어긋난다. 이보다 긴 표는 이만큼씩 잘라 이어 보인다. */
@@ -25,7 +26,7 @@ export function bySize(plane: Plane): Uint32Array {
   for (let i = 0; i < n; i++) order[i] = i
   const width = plane.BYTES_PER_ELEMENT / 2
   const words = new Uint16Array(plane.buffer, plane.byteOffset, n * width)
-  const counts = new Uint32Array(65536)
+  const counts = new Uint32Array(RADIX)
   const little = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1
   for (let part = 0; part < width; part++) {
     const offset = little ? part : width - part - 1
@@ -40,7 +41,7 @@ export function bySize(plane: Plane): Uint32Array {
     for (let i = 0; i < n; i++) counts[digit(i)]!++
     if (counts[digit(0)] === n) continue
     let start = 0
-    for (let k = high ? 0x8000 : 0xffff; k >= 0; k--) {
+    for (let k = high ? 0x8000 : RADIX - 1; k >= 0; k--) {
       const size = counts[k]!
       counts[k] = start
       start += size
@@ -53,5 +54,74 @@ export function bySize(plane: Plane): Uint32Array {
     order = scratch
     scratch = previous
   }
+  return order
+}
+
+function descendingOffsets(counts: Uint32Array, stride?: number) {
+  let offset = 0
+  for (let i = counts.length - 1; i >= 0; i--) {
+    const n = counts[i]!
+    if (!n) continue
+    counts[i] = offset
+    offset += stride ?? n
+  }
+}
+
+export const jointBins = (n: number, lower: number, upper: number) => lower * upper <= n ? lower * upper : 0
+
+export function byTileSize(plane: TilePlane): Uint32Array | null {
+  if (!plane.singlePrecision || !plane.complete) return bySize(plane.dense())
+
+  const value = new Float32Array(1), word = new Uint32Array(value.buffer)
+  const key = (v: number) => {
+    value[0] = v
+    const bits = word[0]! & 0x7fffffff
+    return bits > 0x7f800000 ? 0 : bits + RADIX
+  }
+  const low = new Uint32Array(RADIX), high = new Uint32Array(RADIX)
+  let lower = 0, upper = 0
+  plane.visit((v, count) => {
+    const code = key(v), lo = code & (RADIX - 1), hi = code >>> 16
+    if (!low[lo]) lower++
+    if (!high[hi]) upper++
+    low[lo]! += count
+    high[hi]! += count
+  })
+  if (lower === 1 && upper === 1) return null
+  const order = new Uint32Array(plane.length)
+  const bins = jointBins(plane.length, lower, upper)
+  if (bins) {
+    descendingOffsets(low, 1)
+    descendingOffsets(high, lower)
+    const slots = new Uint32Array(bins)
+    const group = (code: number) => high[code >>> 16]! + low[code & (RADIX - 1)]!
+    plane.visit((v, count) => { slots[group(key(v))]! += count })
+    let start = 0
+    for (let i = 0; i < slots.length; i++) {
+      const n = slots[i]!
+      slots[i] = start
+      start += n
+    }
+    plane.rows((data, at, from, size) => {
+      if (data.length === 1) {
+        const slot = group(key(data[0]!)), dest = slots[slot]!
+        for (let i = 0; i < size; i++) order[dest + i] = at + i
+        slots[slot]! += size
+      } else for (let i = 0; i < size; i++) order[slots[group(key(data[from + i]!))]!++] = at + i
+    })
+    return order
+  }
+  descendingOffsets(low)
+  descendingOffsets(high)
+  const indices = new Uint32Array(plane.length), upperDigits = new Uint16Array(plane.length)
+  plane.rows((data, at, from, size) => {
+    for (let i = 0; i < size; i++) {
+      const code = key(data[data.length === 1 ? 0 : from + i]!)
+      const dest = low[code & (RADIX - 1)]!++
+      indices[dest] = at + i
+      upperDigits[dest] = code >>> 16
+    }
+  })
+  for (let i = 0; i < indices.length; i++) order[high[upperDigits[i]!]!++] = indices[i]!
   return order
 }

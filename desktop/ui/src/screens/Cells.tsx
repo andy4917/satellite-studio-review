@@ -6,7 +6,7 @@ import type { GridSource } from '../map/source'
 import { clamp } from '../map/spring'
 import type { Cell, LayerName } from '../state/study'
 import { Segmented } from '../ui/kit'
-import { bySize, drawnRows, holding, MOST, reach, ROW, type View } from './rows'
+import { byTileSize, drawnRows, holding, MOST, reach, ROW, type View } from './rows'
 
 const EXTRAS = ['samples', 'rmse', 'std', 'coherence'] as const
 const longest = (names: string[]) => names.reduce((most, name) => name.length > most.length ? name : most, '')
@@ -27,7 +27,7 @@ export function Cells(props: Props) {
 function Rows({ source, layer, grid, selected, order, onSelect }: Props & { source: GridSource; order: Order }) {
   const id = useId(), box = useRef<HTMLDivElement>(null), [view, setView] = useState<View>({ base: 0, top: 0, room: 0 }), { base } = view
   const total = grid.height * grid.width, rows = Math.min(total, MOST), index = selected && selected.row * grid.width + selected.column
-  const ranked = useMemo(() => order === 'size' ? bySize(source.planes[layer]!) : null, [source, layer, order])
+  const ranked = useMemo(() => order === 'size' ? byTileSize(source.planes[layer]!) : null, [source, layer, order])
   const rank = useMemo(() => index === null ? null : ranked ? ranked.indexOf(index) : index, [ranked, index])
   const put = (base: number, top: number) => {
     const { current } = box, room = current!.clientHeight - ROW
@@ -36,7 +36,7 @@ function Rows({ source, layer, grid, selected, order, onSelect }: Props & { sour
   }
   const show = (row: number, from: View) => { const next = holding(from.base, row, total); put(next, reach(next === from.base ? from.top : -Infinity, box.current!.clientHeight - ROW, row - next, rows)) }
   useLayoutEffect(() => { if (rank === null) put(0, 0) }, [order, layer])
-  useLayoutEffect(() => { if (rank !== null) show(rank, view) }, [rank, ranked])
+  useLayoutEffect(() => { if (rank !== null) show(rank, view) }, [rank, ranked, order])
   const resized = () => { const { base, top, room } = view, at = rank === null ? -1 : (rank - base) * ROW; if (at >= top && at + ROW <= top + room) show(rank!, view); else put(base, box.current!.scrollTop) }, latest = useRef(resized)
   latest.current = resized
   useEffect(() => { const observer = new ResizeObserver(() => latest.current()); observer.observe(box.current!); return () => observer.disconnect() }, [])

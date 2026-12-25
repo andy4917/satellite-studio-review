@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { asError, call, connect, disconnect, EngineError } from '../engine/client'
 import { METHODS, type Capabilities, type ProjectIndex, type ResourceLimits } from '../engine/contract'
 import { host, onHost, type AppInfo } from '../engine/host'
+import { TILE_CELLS } from '../map/atlas'
 import type { Cell, Conditions } from './study'
 import type { TerrainSettings } from './terrain'
 
@@ -78,7 +79,6 @@ export function toast(content: Omit<Toast, 'id'>, seconds = content.tone === 'ba
 }
 export const dismissToast = (id: number) => set({ toasts: get().toasts.filter((item) => item.id !== id) })
 
-const PREVIEW_CELLS = 256 * 256
 const connected = new Set<() => void>()
 export function onConnected(listener: () => void) { connected.add(listener); return () => void connected.delete(listener) }
 
@@ -99,7 +99,7 @@ export async function startEngine(patch: { offline?: boolean } = {}) {
     connect(started.epoch)
     const [capabilities, limits] = await Promise.all([call('system.describe', {}), call('system.limits', {})])
     const missing = METHODS.filter((method) => !capabilities.methods.includes(method))
-    if (capabilities.version !== 1 || missing.length || limits.previewCells < PREVIEW_CELLS || !(limits.regionMaxK > 1))
+    if (capabilities.version !== 1 || missing.length || limits.previewCells < TILE_CELLS || !(limits.regionMaxK > 1))
       return set({ engine: { kind: 'stopped', error: new EngineError('engine_incompatible', `계약 버전 ${capabilities.version}, 없는 기능 ${missing.length}개`) } })
     set({ engine: { kind: 'ready' }, capabilities, limits, workspace: started.workspace, offline: capabilities.offline })
     void loadProjects()

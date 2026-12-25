@@ -19,7 +19,7 @@ export function useScale(source: GridSource | null, layer: LayerName, samples: n
   const limit = fixed[slot] ?? (layer === 'samples' ? samples : layer === 'coherence' ? 1 : now.limit)
   const beyond = useMemo(() => {
     let cells = 0
-    if (source && limit && source.peak(layer) > limit * (1 + 1e-9)) for (const value of source.planes[layer]!) if (Math.abs(value) > limit * (1 + 1e-9)) cells++
+    if (source && limit && source.peak(layer) > limit * (1 + 1e-9)) source.planes[layer]!.visit((value, n) => { if (Math.abs(value) > limit * (1 + 1e-9)) cells += n })
     return cells
   }, [source, layer, read, limit])
   return {
@@ -39,7 +39,7 @@ export function useProblem(source: GridSource | null) {
 }
 export function useMissing(source: GridSource | null): number | null {
   const whole = !!source && source.count('value') === source.tiles
-  return useMemo(() => { if (!whole) return null; let cells = 0; for (const value of source!.planes.value!) if (Number.isNaN(value)) cells++; return cells }, [source, whole])
+  return useMemo(() => { if (!whole) return null; let cells = 0; source!.planes.value!.visit((value, n) => { if (Number.isNaN(value)) cells += n }); return cells }, [source, whole])
 }
 export function useCounts(source: GridSource | null): number[] | null {
   const layer = source?.layers.includes('status') ? 'status' : 'support'
@@ -47,7 +47,7 @@ export function useCounts(source: GridSource | null): number[] | null {
   return useMemo(() => {
     if (!ready) return null
     const counts = new Array<number>((layer === 'status' ? VELOCITY_ORDER : SUPPORT_ORDER).length).fill(0)
-    for (const code of source!.planes[layer]!) if (!Number.isNaN(code)) counts[code]!++
+    source!.planes[layer]!.visit((code, n) => { if (!Number.isNaN(code)) counts[code]! += n })
     return counts
   }, [source, ready])
 }

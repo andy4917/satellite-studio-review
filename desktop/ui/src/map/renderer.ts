@@ -71,12 +71,12 @@ export class MapRenderer {
   private paper!: Paper
   private scheme: Scheme = 'light'
   private ratio = 1
+  private covered = false
   private source: GridSource | null = null
   private unsubscribe = () => {}
   private layer: LayerName = 'value'
   private scales: [Scale, Scale] = [{ layer: 'value', limit: 0, scheme: 'light' }, { layer: 'value', limit: 0, scheme: 'light' }]
 
-  // 작은 지도는 고른 칸에서 퍼지는 파면이 지나간 자리만 새 모습이 된다. 두 값 사이의 색은 어떤 값도 아니므로 만들지 않는다.
   private now: Shown | null = null
   private before: Shown | null = null
   private front: { at: number; row: number; column: number } | null = null
@@ -131,10 +131,25 @@ export class MapRenderer {
     const { camera } = this, first = camera.width === 1, leap = Math.abs(width - camera.width) > 60 || Math.abs(height - camera.height) > 60
     camera.resize(width, height)
     this.ratio = ratio
-    for (const canvas of [this.surface.canvas, this.over]) Object.assign(canvas, { width: Math.round(width * ratio), height: Math.round(height * ratio) })
+    this.sizeBuffers()
     if (first || camera.fitted) camera.fit(first || !leap)
-    // 크기 변경은 캔버스를 비운다. 같은 장면에서 다시 그려 깜빡임을 막는다.
     this.draw(performance.now())
+  }
+
+  setCovered(covered: boolean) {
+    if (this.covered === covered) return
+    this.covered = covered
+    this.sizeBuffers()
+    if (covered) this.surface.wipe()
+    else this.draw(performance.now())
+  }
+  private sizeBuffers() {
+    const width = this.covered ? 1 : Math.round(this.camera.width * this.ratio)
+    const height = this.covered ? 1 : Math.round(this.camera.height * this.ratio)
+    for (const canvas of [this.surface.canvas, this.over]) {
+      if (canvas.width !== width) canvas.width = width
+      if (canvas.height !== height) canvas.height = height
+    }
   }
 
   setGrid(rows: number, columns: number, aspect: number) {
@@ -177,6 +192,7 @@ export class MapRenderer {
       this.scales[1] = this.scales[0]
       this.past = Uint8Array.from(this.born, (at) => at >= 0 ? 1 : 0)
     }
+    this.surface.release(0)
     this.kept = this.past.slice()
     this.born.fill(-1)
     this.fade = this.same ? 1 : PAST
@@ -282,7 +298,7 @@ export class MapRenderer {
     this.invalidate()
   }
   private change(instant: boolean) {
-    const cells = this.rows * this.columns, { source, layer } = this, plane = source?.planes[layer], scale = this.scales[0]
+    const cells = this.rows * this.columns, { source, layer } = this, plane = source?.planes[layer]?.dense(), scale = this.scales[0]
     if (!source || !plane || plane.length !== cells || !scale.limit) return
     const next: Shown = { paint: new Uint8Array(cells * 4), voices: new Array<Voice>(cells).fill({ source, layer }) }
     for (let i = 0; i < cells; i++) {
@@ -339,6 +355,7 @@ export class MapRenderer {
     const state = new Uint8Array(this.born.length * 2)
     this.born.forEach((at, index) => { state[index * 2] = at < 0 ? 0 : Math.ceil(since(at, now, ARRIVE) * 255); state[index * 2 + 1] = this.kept[index]! * 255 })
     this.surface.progress(state, this.across, this.down)
+    if (!this.kept.includes(1)) this.surface.release(1)
     this.stale = busy
     return busy
   }
@@ -346,7 +363,6 @@ export class MapRenderer {
   invalidate() { if (!this.frame) this.frame = requestAnimationFrame((now) => { this.frame = 0; this.draw(now) }) }
   private draw(at: number) {
     if (!this.paper) return
-    // 크기를 바꾸며 바로 그린 다음에 오는 장면은 그보다 이른 시각을 들고 올 수 있다. 되돌아가면 움직이던 것이 뒤로 튄다.
     const now = Math.max(at, this.last), dt = Math.min(0.034, this.last ? (now - this.last) / 1000 : 0.016), { camera } = this
     this.last = now
     let opened: Opening | null = null
@@ -365,8 +381,8 @@ export class MapRenderer {
     this.marks.partial = !this.small && this.born.some((at) => at < 0)
     this.marks.clear(this.ratio)
     let marking = false
-    if (covered < 1) { this.marks.write((row, column, spot, half) => this.written(row, column, spot, half, now), this.veil.value); if (!opened) marking = this.marks.draw(now, dt, !moving) }
-    if (covered > 0) { const { x, y, width, height } = opened ?? this.place(), g = this.over.getContext('2d')!; g.globalAlpha = covered; g.drawImage(this.placeholder!.image, x, y, width, height); g.globalAlpha = 1 }
+    if (!this.covered && covered < 1) { this.marks.write((row, column, spot, half) => this.written(row, column, spot, half, now), this.veil.value); if (!opened) marking = this.marks.draw(now, dt, !moving) }
+    if (!this.covered && covered > 0) { const { x, y, width, height } = opened ?? this.place(), g = this.over.getContext('2d')!; g.globalAlpha = covered; g.drawImage(this.placeholder!.image, x, y, width, height); g.globalAlpha = 1 }
     if (camera.turn.value !== this.turned) this.onTurn(this.turned = camera.turn.value)
     if (this.surface.fault !== this.fault) this.onFault(this.fault = this.surface.fault)
     if (moving || arriving || veiled || painting || marking || this.waiting.size && this.scales[0].limit || this.cover?.gone) this.invalidate()
@@ -392,6 +408,7 @@ export class MapRenderer {
   }
   private paint(now: number, hidden: boolean): boolean {
     if (this.front && now - this.front.at >= FRONT) this.front = this.before = null
+    if (this.covered) return false
     const look = this.look()
     if (look.front) look.front.radius = this.spread(now)
     if (hidden) { this.surface.wipe(); return false }
@@ -437,7 +454,7 @@ export class MapRenderer {
   private flatten(scheme: Scheme, width: number, height: number) {
     const { rows, columns } = this, plane = this.source!.planes[this.layer]!, image = new ImageData(width, height)
     for (let y = 0, p = 0; y < height; y++) for (let x = 0; x < width; x++, p += 4) {
-      const value = plane[Math.floor(y / height * rows) * columns + Math.floor(x / width * columns)]!
+      const value = plane.get(Math.floor(y / height * rows), Math.floor(x / width * columns))
       if (!Number.isNaN(value)) image.data.set([...colour(value, { ...this.scales[0], scheme }), 255], p)
     }
     return image
@@ -451,7 +468,7 @@ export class MapRenderer {
     return out
   }
   private recolour(scheme: Scheme) {
-    const paint = this.now!.paint.slice(), plane = this.source!.planes[this.layer]!
+    const paint = this.now!.paint.slice(), plane = this.source!.planes[this.layer]!.dense()
     for (let i = 0; i < plane.length; i++) if (!Number.isNaN(plane[i]!)) paint.set(colour(plane[i]!, { ...this.scales[0], scheme }).map(Math.round), i * 4)
     return paint
   }
