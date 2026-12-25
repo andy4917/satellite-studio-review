@@ -115,6 +115,20 @@ theorem budget : Budget := by
   unfold scratch
   split <;> omega
 
+def ranking (version cached : Nat) (size : Bool) : Nat × Bool :=
+  if size then (version, cached != version) else (cached, false)
+
+def Current : Prop := ∀ v c,
+  (ranking v c true).1 = v ∧
+  ((ranking v c true).2 = true ↔ c ≠ v) ∧
+  ranking v c false = (c, false) ∧
+  ranking v (ranking v c true).1 true = (v, false) ∧
+  ranking (v + 1) (ranking v c true).1 true = (v + 1, true)
+
+theorem current : Current := by
+  intro v c
+  simp [ranking]
+
 structure Pool where
   nextSlot : Nat
   place : Nat → Option Nat
@@ -189,7 +203,8 @@ elab "auditTiles" : term => do
     (``untouched, ``Untouched, [``put]),
     (``budget, ``Budget, [``scratch]),
     (``stable, ``Stable, [``assign]), (``fresh, ``Fresh, [``assign]),
-    (``contained, ``Contained, [``Tiles.origin, ``space])]
+    (``contained, ``Contained, [``Tiles.origin, ``space]),
+    (``Tiles.current, ``Tiles.Current, [``ranking])]
   for (proof, law, core) in required do
     let some (.thmInfo info) := env.checked.get.find? proof | throwError "missing proof {proof}"
     unless info.type == mkConst law do throwError "expected {proof} to prove {law}"
@@ -213,6 +228,8 @@ def main : IO Unit := do
     let line ← input.getLine
     if line.isEmpty then break
     let mut b : Blocks := fun _ => []
+    let mut version := 1
+    let mut cached := 0
     let mut pool : Pool := ⟨0, fun _ => none⟩
     for event in line.trim.splitOn " " do
       let some args := (event.splitOn ",").mapM String.toNat? | throw (IO.userError "TILES_INPUT")
@@ -234,4 +251,9 @@ def main : IO Unit := do
         let xy := origin s a i
         let dims := space s a n
         IO.println s!"p {xy.1} {xy.2} {min w dims.1} {min h dims.2}"
+      | [6,write,size] =>
+        version := version + write
+        let response := ranking version cached (size == 1)
+        cached := response.1
+        IO.println s!"r {version} {response.1} {response.2.toNat}"
       | _ => throw (IO.userError "TILES_EVENT")

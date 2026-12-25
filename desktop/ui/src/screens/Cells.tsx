@@ -6,7 +6,7 @@ import type { GridSource } from '../map/source'
 import { clamp } from '../map/spring'
 import type { Cell, LayerName } from '../state/study'
 import { Segmented } from '../ui/kit'
-import { byTileSize, drawnRows, holding, MOST, reach, ROW, type View } from './rows'
+import { drawnRows, holding, MOST, reach, ROW, tableOrder, type View } from './rows'
 
 const EXTRAS = ['samples', 'rmse', 'std', 'coherence'] as const
 const longest = (names: string[]) => names.reduce((most, name) => name.length > most.length ? name : most, '')
@@ -27,7 +27,9 @@ export function Cells(props: Props) {
 function Rows({ source, layer, grid, selected, order, onSelect }: Props & { source: GridSource; order: Order }) {
   const id = useId(), box = useRef<HTMLDivElement>(null), [view, setView] = useState<View>({ base: 0, top: 0, room: 0 }), { base } = view
   const total = grid.height * grid.width, rows = Math.min(total, MOST), index = selected && selected.row * grid.width + selected.column
-  const ranked = useMemo(() => order === 'size' ? byTileSize(source.planes[layer]!) : null, [source, layer, order])
+  const plane = source.planes[layer]!
+  const forOrder = useMemo(() => tableOrder(plane), [plane])
+  const ranked = forOrder(order === 'size')
   const rank = useMemo(() => index === null ? null : ranked ? ranked.indexOf(index) : index, [ranked, index])
   const put = (base: number, top: number) => {
     const { current } = box, room = current!.clientHeight - ROW

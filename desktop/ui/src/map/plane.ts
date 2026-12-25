@@ -30,6 +30,7 @@ export class TilePlane {
   private readonly precision: Float32ArrayConstructor | Float64ArrayConstructor
   private sampled: number | undefined
   private populated = 0
+  private revision = 0
   private readonly maxima: number[] = []
   private distribution: Histogram | undefined
   private readonly height: number
@@ -37,6 +38,7 @@ export class TilePlane {
 
   get peak() { return this.maxima.reduce((peak, v) => Math.max(peak, v), -1) }
   get count() { return this.populated }
+  get version() { return this.revision }
   get complete() { return this.count === this.across * Math.ceil(this.height / TILE) }
   get singlePrecision() { return this.precision === Float32Array }
 
@@ -68,6 +70,7 @@ export class TilePlane {
       this.blocks[tile.index] = data
     }
     this.maxima[tile.index] = max
+    this.revision++
     if (this.distribution) this.visitBlock(tile.index, this.blocks[tile.index]!, (value, count) => accumulate(this.distribution!, value, count))
     this.sampled = undefined
   }

@@ -69,6 +69,18 @@ function descendingOffsets(counts: Uint32Array, stride?: number) {
 
 export const jointBins = (n: number, lower: number, upper: number) => lower * upper <= n ? lower * upper : 0
 
+export function tableOrder(plane: TilePlane) {
+  let version = -1, index: Uint32Array | null = null
+  return (byMagnitude: boolean) => {
+    if (!byMagnitude) return null
+    if (version !== plane.version) {
+      index = byTileSize(plane)
+      version = plane.version
+    }
+    return index
+  }
+}
+
 export function byTileSize(plane: TilePlane): Uint32Array | null {
   if (!plane.singlePrecision || !plane.complete) return bySize(plane.dense())
 

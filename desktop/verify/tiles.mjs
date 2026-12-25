@@ -187,15 +187,48 @@ function slots() {
   }
 }
 
+function orderChanges(TilePlane, tileAt, tableOrder) {
+  const tile = tileAt(0, 1, 1)
+  function replay(steps) {
+    const plane = new TilePlane(1, 1)
+    plane.store(tile, [0])
+    const query = tableOrder(plane)
+    let last = null, cached = 0
+    inputs.push(steps.map(action => {
+      const write = action >>> 1, size = action & 1
+      if (write) plane.store(tile, [plane.version])
+      const found = query(!!size)
+      assert.equal(!!found, !!size)
+      const changed = Number(!!size && last !== found)
+      if (changed) { last = found; cached = plane.version }
+      expected.push('r ' + [plane.version, cached, changed].join(' '))
+      return '6,' + write + ',' + size
+    }).join(' '))
+  }
+  function enumerate(prefix) {
+    if (prefix.length) replay(prefix)
+    if (prefix.length < 4) for (let i = 0; i < 4; i++) enumerate([...prefix, i])
+  }
+  enumerate([])
+  for (let i = 0; i < 4; i++) replay(Array.from({ length: 2048 }, () => next() >>> 30))
+  const plane = new TilePlane(1, 2), pair = tileAt(0, 1, 2), query = tableOrder(plane)
+  plane.store(pair, [10.0049999, -10.0050001])
+  assert.deepEqual(query(true), Uint32Array.of(1, 0))
+  assert.equal(query(false), null)
+  plane.store(pair, [10.0050001, -10.0049999])
+  assert.deepEqual(query(true), Uint32Array.of(0, 1))
+}
+
 export async function compareTiles() {
   const { TilePlane, tileAt } = await import('../ui/src/map/plane.ts')
   const { unpack } = await import('../ui/src/map/unpack.ts')
-  const { byTileSize, jointBins } = await import('../ui/src/screens/rows.ts')
+  const { byTileSize, jointBins, tableOrder } = await import('../ui/src/screens/rows.ts')
   geometry(TilePlane, tileAt)
   sequences(TilePlane, tileAt)
   shapes(unpack)
   ranks(TilePlane, tileAt, byTileSize, jointBins)
   slots()
+  orderChanges(TilePlane, tileAt, tableOrder)
   const file = fileURLToPath(new URL('./proof/Tiles.lean', import.meta.url))
   const { stdout, stderr } = await new Promise((resolve, reject) => {
     const run = execFile(process.env.LEAN || 'lean', ['--run', file], { windowsHide: true, maxBuffer: 1 << 24 },
@@ -205,7 +238,7 @@ export async function compareTiles() {
   })
   assert.deepEqual(stderr.trim().split(/\r?\n/).map(line => line.split(' ')[0]),
     ['Tiles.bounded', 'Tiles.unchanged', 'Tiles.counts', 'Tiles.shape', 'Tiles.published', 'Tiles.untouched', 'Tiles.budget',
-      'Tiles.stable', 'Tiles.fresh', 'Tiles.contained'])
+      'Tiles.stable', 'Tiles.fresh', 'Tiles.contained', 'Tiles.current'])
   const results = stdout.replace(/\r/g, '').split('\n')
   assert.equal(results.pop(), '')
   assert.equal(results.length, expected.length)
