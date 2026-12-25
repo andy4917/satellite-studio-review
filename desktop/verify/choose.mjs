@@ -1,4 +1,3 @@
-// 앱이 스스로 고르는 값(나눌 구역 수, 열 영역, 몇 달 앞의 날짜), 지도의 칸을 텍스처와 창에 나누는 규칙, 표가 고른 줄을 따라가는 규칙, 창 크기에 따른 자리를 Lean 모델과 견준다. LEAN에 lean 실행 파일을 적거나 PATH에 둔다. 없으면 실패로 끝난다.
 import { execFile } from 'node:child_process'
 import { registerHooks } from 'node:module'
 import { extname } from 'node:path'
@@ -6,13 +5,15 @@ import { fileURLToPath } from 'node:url'
 import { atlasOf, texelOf, TILE, windowsOf } from '../ui/src/map/atlas.ts'
 import { elbow, middle, monthsBack } from '../ui/src/state/choose.ts'
 import { compareRanks } from './rank.mjs'
+import { compareTiles } from './tiles.mjs'
 import { compareHistory } from './history.mjs'
 import { check, finish, plan } from './checks.mjs'
 
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('.') && !extname(name) ? `${name}.ts` : name, context) })
 const { bySize, drawnRows, holding, reach } = await import('../ui/src/screens/rows.ts'), { distinguish } = await import('../ui/src/screens/names.ts'), { chartOf, deepOf, navOf, sideOf } = await import('../ui/src/ui/room.ts')
 
-plan(['기록의 선택 지점·조건·조회가 모델과 같음', '원본 정밀도와 동률 순서를 보존한 표가 모델과 같음', '증명이 허용한 공리만 씀', '임의의 큰 값에서도 비교한 구역 수 가운데서 고름', '짧은 구역 줄과 작은 격자의 모든 경우가 모델과 같음', '텍스처의 자리와 몇 달 앞의 날짜가 모델과 같음', '임의의 격자에서도 텍스처의 자리가 겹치지 않고 안에 있음', '임의의 격자에서도 창이 모든 칸을 한 번씩 덮고 한도를 넘지 않음', '임의의 큰 격자에서도 자료 안이고 한도를 넘지 않음', '한도가 없으면 전체를 엶', '표의 자리와 창 크기의 규칙을 증명한 공리만 씀', '표의 자리와 창 크기에 따른 자리가 모델과 같음', '큰 값부터의 차례가 하나씩 견준 차례와 같음', '이름과 조건이 다른 기록은 덧붙인 글도 다름'])
+const tiles = '지도 조각 저장과 정렬이 원래 값과 위치를 보존함'
+plan([tiles, '기록의 선택 지점·조건·조회가 모델과 같음', '원본 정밀도와 동률 순서를 보존한 표가 모델과 같음', '증명이 허용한 공리만 씀', '임의의 큰 값에서도 비교한 구역 수 가운데서 고름', '짧은 구역 줄과 작은 격자의 모든 경우가 모델과 같음', '텍스처의 자리와 몇 달 앞의 날짜가 모델과 같음', '임의의 격자에서도 텍스처의 자리가 겹치지 않고 안에 있음', '임의의 격자에서도 창이 모든 칸을 한 번씩 덮고 한도를 넘지 않음', '임의의 큰 격자에서도 자료 안이고 한도를 넘지 않음', '한도가 없으면 전체를 엶', '표의 자리와 창 크기의 규칙을 증명한 공리만 씀', '표의 자리와 창 크기에 따른 자리가 모델과 같음', '큰 값부터의 차례가 하나씩 견준 차례와 같음', '이름과 조건이 다른 기록은 덧붙인 글도 다름'])
 const lean = (name) => new Promise((done) => execFile(process.env.LEAN || 'lean', ['--run', fileURLToPath(new URL(`proof/${name}.lean`, import.meta.url))], { encoding: 'utf8', maxBuffer: 1 << 26 }, (error, stdout = '', stderr = '') => done({ error, stdout, said: `${stdout}\n${stderr}` })))
 const [{ stdout, said, error }, room] = await Promise.all([lean('Choose'), lean('Room')])
 const allowed = ['propext', 'Classical.choice', 'Quot.sound'], proved = (said) => [...said.matchAll(/'\w+\.(\w+)' depends on axioms: \[([^\]]*)\]/g)]
@@ -83,6 +84,8 @@ for (let i = 0; i < 300; i++) {
   if (windows.length && hits.some((times) => times !== 1)) gaps++
 }
 check('임의의 격자에서도 텍스처의 자리가 겹치지 않고 안에 있음', overlaps === 0, `300번 가운데 ${overlaps}번 벗어남`); check('임의의 격자에서도 창이 모든 칸을 한 번씩 덮고 한도를 넘지 않음', gaps === 0, `300번 가운데 ${gaps}번 벗어남`)
+const tileCases = await compareTiles()
+check(tiles, tileCases > 0, String(tileCases))
 const orders = await compareRanks(bySize)
 check('원본 정밀도와 동률 순서를 보존한 표가 모델과 같음', orders === 2238, String(orders))
 const transitions = await compareHistory()

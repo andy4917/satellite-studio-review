@@ -1,10 +1,24 @@
-// 미리보기, 묶음 미리보기, 저장된 결과가 같은 조건에서 같은 값을 주는지 엔진에 직접 확인한다.
 import { randomUUID } from 'node:crypto'
 import { copyFileSync, readdirSync, statSync, utimesSync } from 'node:fs'
-import { join } from 'node:path'
+import { extname, join } from 'node:path'
+import { registerHooks } from 'node:module'
 import { discard, fresh, root, testInput } from './assemble.mjs'
 import { check, finish, plan } from './checks.mjs'
 import { engine } from './engine.mjs'
+
+registerHooks({ resolve: (name, context, next) => next(name.startsWith('.') && !extname(name) ? name + '.ts' : name, context) })
+const { unpack } = await import('../ui/src/map/unpack.ts')
+const { NETWORK_ORDER, SUPPORT_ORDER } = await import('../ui/src/engine/text.ts')
+
+function matches(tile, source) {
+  const eq = (data, values, names) => data && values && values.every((v, i) => {
+    const n = data[data.length === 1 ? 0 : i]
+    return names ? names[n] === v : v === null ? Number.isNaN(n) : Object.is(n, v)
+  })
+  return eq(tile.value, source.values) && eq(tile.samples, source.samples) &&
+    eq(tile.support, source.support, SUPPORT_ORDER) && eq(tile.network, source.network, NETWORK_ORDER) &&
+    (source.fitRmseMm === null ? tile.rmse === undefined : eq(tile.rmse, source.fitRmseMm))
+}
 
 const inputs = testInput('품질/timeseries.h5', '품질/flags.h5', '품질/weights.h5', '실측 대조/등간격.h5', '실측 대조/상행.h5', '실측 대조/방향중복.h5')
 const box = fresh('satsonar 일치 확인 '), e = engine(join(box, '작업 저장소'))
@@ -51,7 +65,7 @@ async function replacedSeries() {
     JSON.stringify([ready.focus.value, next.focus.value]))
 }
 
-plan(['한도', ...files.flatMap(([name]) => [`${name}: isExample`, `${name}: 판정과 값이 어긋나지 않음`, ...CASES.flatMap((title) => [`${name}, ${title}: 묶음과 하나씩이 같음`, `${name}, ${title}: 미리보기와 저장된 지도가 같음`]), `${name}: 범위를 벗어난 창이 섞이면 묶음 전체가 실패`]), '칸 상태 8가지가 모두 나타남', ...staleChecks])
+plan(['한도', ...files.flatMap(([name]) => [`${name}: isExample`, `${name}: 판정과 값이 어긋나지 않음`, ...CASES.flatMap((title) => [`${name}, ${title}: 묶음과 하나씩이 같음`, `${name}, ${title} 조각 전송과 개별 조회 일치`, `${name}, ${title}: 미리보기와 저장된 지도가 같음`]), `${name}: 범위를 벗어난 창이 섞이면 묶음 전체가 실패`, `${name} 잘못된 조각이 있으면 부분 결과를 게시하지 않음`]), '칸 상태 8가지가 모두 나타남', ...staleChecks])
 const same = (a, b) => a.length === b.length && a.every((value, i) => value === null ? b[i] === null : b[i] !== null && Math.abs(value - b[i]) <= 1e-9 * Math.max(1, Math.abs(value)))
 const limits = await call('system.limits')
 check('한도', limits.previewWindows === 8 && limits.previewCells === 65536, JSON.stringify({ windows: limits.previewWindows, cells: limits.previewCells }))
@@ -80,6 +94,10 @@ for (const [name, input, example] of files) {
     const batch = await call('analysis.previewBatch', { ...base, period, relativeTo, windows })
     const single = await Promise.all(windows.map((window) => call('analysis.preview', { ...base, period, relativeTo, window })))
     check(`${name}, ${title}: 묶음과 하나씩이 같음`, JSON.stringify(batch) === JSON.stringify(single), `${windows.length}개 창`)
+    const packed = await call('analysis.previewTiles', { ...base, period, relativeTo, windows })
+    const decoded = unpack(packed, windows, false)
+    check(`${name}, ${title} 조각 전송과 개별 조회 일치`,
+      decoded.every((tile, i) => packed[i].isExample === single[i].isExample && matches(tile, single[i])))
     const draft = { ...base, period, relativeTo }, ready = await call('study.plan', draft)
     if (!ready.canRun) { check(`${name}, ${title}: 미리보기와 저장된 지도가 같음`, false, `계산할 수 없음 ${ready.status}`); continue }
     const jobId = randomUUID(); await call('study.run', { jobId, draft, planId: ready.planId })
@@ -90,6 +108,8 @@ for (const [name, input, example] of files) {
   }
   const bad = await raw('analysis.previewBatch', { ...base, period: { measure: 'velocity' }, windows: [whole, { row: grid.height, column: 0, height: 1, width: 1 }] })
   check(`${name}: 범위를 벗어난 창이 섞이면 묶음 전체가 실패`, !bad.ok, bad.error?.code)
+  const refused = await raw('analysis.previewTiles', { ...base, period: { measure: 'velocity' }, windows: [whole, { ...whole, row: grid.height }] })
+  check(`${name} 잘못된 조각이 있으면 부분 결과를 게시하지 않음`, !refused.ok && !('result' in refused) && refused.error.code === bad.error.code)
 }
 check('칸 상태 8가지가 모두 나타남', seen.size === 8, [...seen].join(', '))
 await replacedSeries()
