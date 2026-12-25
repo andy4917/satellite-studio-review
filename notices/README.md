@@ -1,11 +1,16 @@
 # 구성 요소 출처
 
-로컬 Windows 백엔드의 관리형 라이브러리는 `packages.lock.json`의 버전을 사용한다. ExcelDataReader 3.9.0, NetTopologySuite 2.6.0, MaxRev.Gdal.Core와 MaxRev.Gdal.WindowsRuntime.Minimal 3.13.4.708, PureHDF 2.2.0이 포함된다. 패키지 저장소 메타데이터의 리비전에 있는 고지를 동봉했다.
+로컬 Windows 백엔드의 관리형 라이브러리는 `packages.lock.json`의 버전을 사용한다. ExcelDataReader 3.9.0, NetTopologySuite 2.6.0, MaxRev.Gdal.Core와 MaxRev.Gdal.WindowsRuntime.Minimal 3.13.4.708, PureHDF 2.2.0이 포함된다. 패키지 저장소에 명시된 고지를 동봉했다.
 
 - [ExcelDataReader 원문](https://github.com/ExcelDataReader/ExcelDataReader/blob/f3343f5524518923bdeb4801e5003c0417fd35f3/LICENSE)과 [포함한 사본](ExcelDataReader.md)
 - [NetTopologySuite 원문](https://github.com/NetTopologySuite/NetTopologySuite/blob/97d26b92586448b52d5a4f0c060217f94f882c75/License.md)과 [포함한 사본](NetTopologySuite.md)
 - [gdal.netcore 원문](https://github.com/MaxRev-Dev/gdal.netcore/blob/c2e2f8239991a0b9c9a4dc2bf1f839881a74f1bc/LICENSE)과 [포함한 사본](gdal.netcore.md)
 - [PureHDF 원문](https://github.com/Apollo3zehn/PureHDF/blob/c2cea464ad2a6649258ab14c8d798cb6239b9e1e/LICENSE.md)과 [포함한 사본](PureHDF.md)
+
+로컬 색인에는 Windows의 `winsqlite3.dll`을 사용한다. SQLite 엔진이나 별도 서비스는 설치하지 않는다.
+
+- [Microsoft.Data.Sqlite.Core 10.0.16](https://www.nuget.org/packages/Microsoft.Data.Sqlite.Core/10.0.16) · [MIT 원문](https://github.com/dotnet/dotnet/blob/70751fcf866e05a69b085a8d9e233b5da81aef80/src/efcore/LICENSE.txt). 배포본의 `notices/DotNet-LICENSE.TXT`와 고지가 같다.
+- [SQLitePCLRaw.bundle_winsqlite3 2.1.11](https://www.nuget.org/packages/SQLitePCLRaw.bundle_winsqlite3/2.1.11), [SQLitePCLRaw.provider.winsqlite3 2.1.11](https://www.nuget.org/packages/SQLitePCLRaw.provider.winsqlite3/2.1.11), [SQLitePCLRaw.core 2.1.14](https://www.nuget.org/packages/SQLitePCLRaw.core/2.1.14) · Eric Sink · [Apache License 2.0](SQLitePCLRaw.txt).
 
 독립 실행 폴더에는 .NET 런타임 패키지의 LICENSE, THIRD-PARTY-NOTICES를 각각 `notices/DotNet-LICENSE.TXT`, `notices/DotNet-THIRD-PARTY-NOTICES.TXT`로 둔다. GDAL/OGR 고지는 `engine/LICENSE.TXT`다.
 

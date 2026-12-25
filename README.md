@@ -159,6 +159,10 @@ if ($LASTEXITCODE) { throw '엔진 점검 실패' }
 - 별도 엔진과 수학 모델이 필요한 개발자 확인 절차는 [검증 방법](docs/ENGINEERING.md#검증-방법)에 있습니다.
 - [원본과의 비교 기준, 모듈 구성 및 검증 범위](docs/ENGINEERING.md)와 [구성 요소 고지](notices/README.md)를 확인하세요.
 
+## 로컬 목록과 작업 이력
+
+큰 작업공간은 프로젝트 목록과 최근 활동을 조회할 때 Windows 내장 SQLite로 색인을 관리합니다. HDF5와 GeoTIFF 원본, 프로젝트 및 작업 JSON은 그대로 사용합니다. 앱을 닫은 뒤 `projects index`로 색인을 미리 갱신할 수 있습니다. [실행 예와 복구 방법](docs/LOCAL_CATALOG.md)을 참고하세요.
+
 ## 화면과 다른 도구의 연결
 
 `--schema`는 [JSON Schema 2020-12](contracts/studio-v1.schema.json)를 출력합니다. `--workspace <폴더> --offline`으로 실행하면 로컬 프로세스의 표준 입출력에서 한 줄에 한 요청씩 처리합니다. `--batch`는 순서대로 처리한 뒤 제출한 작업까지 확인합니다. 지원하는 메서드는 `system.describe`로 조회합니다. 실패 응답에는 `error.code`와 `error.retryable`이 있습니다. 신뢰하는 로컬 호출자를 전제로 하므로 공개 네트워크로 직접 전달하지 마세요.

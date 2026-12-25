@@ -22,6 +22,7 @@ try
     await WireChecks.Run();
     await TerrainChecks.Run();
     await PlaneChecks.Run();
+    await CatalogChecks.Run();
     LeanRunner.Cancellation.ThrowIfCancellationRequested();
     return 0;
 }

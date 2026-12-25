@@ -94,12 +94,12 @@ try {
     # Only explicitly selected guides, notices and anonymous samples can leave the source folder.
     foreach ($relative in @(
         'README.md','docs/WORKFLOWS.md','docs/ENGINEERING.md','docs/REAL_DATA.md',
-        'docs/Guide.ko.md','docs/Guide.en.md','docs/Guide.ja.md','docs/REGION_EVIDENCE.md','docs/OPERATIONS.md',
+        'docs/Guide.ko.md','docs/Guide.en.md','docs/Guide.ja.md','docs/REGION_EVIDENCE.md','docs/OPERATIONS.md','docs/LOCAL_CATALOG.md',
         'contracts/studio-v1.schema.json','examples/README.md','examples/field.csv',
         'examples/network/timeseries.h5','examples/network/maskTempCoh.h5','examples/network/temporalCoherence.h5',
         'examples/network/numInvIfgram.h5','examples/network/inputs/ifgramStack.h5',
         'notices/README.md','notices/MintPy-LICENSE.txt','notices/ExcelDataReader.md',
-        'notices/gdal.netcore.md','notices/NetTopologySuite.md','notices/PureHDF.md'
+        'notices/gdal.netcore.md','notices/NetTopologySuite.md','notices/PureHDF.md','notices/SQLitePCLRaw.txt'
     )) {
         $item = Get-Item -LiteralPath $relative -Force
         if ($item.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) { throw "연결된 파일 제외 필요 $relative" }

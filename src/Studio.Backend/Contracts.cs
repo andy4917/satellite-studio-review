@@ -9,6 +9,8 @@ namespace Studio.Backend;
 
 public static class StudioJson
 {
+    internal const int MaxMetadataBytes = 32 * 1024 * 1024;
+
     public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.General)
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -60,7 +62,7 @@ public static class StudioJson
 
     internal static T Read<T>(FileStream file)
     {
-        if (file.Length > 32 * 1024 * 1024) throw new InvalidDataException("Metadata exceeds 32 MiB.");
+        if (file.Length > MaxMetadataBytes) throw new InvalidDataException("Metadata exceeds 32 MiB.");
         try
         {
             return JsonSerializer.Deserialize<T>(file, ReadOptions) ?? throw new InvalidDataException("Empty metadata.");
@@ -79,7 +81,7 @@ public static class StudioJson
             using (var file = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 JsonSerializer.Serialize(file, value, Options);
-                if (file.Length > 32 * 1024 * 1024) throw new InvalidDataException("Metadata exceeds 32 MiB.");
+                if (file.Length > MaxMetadataBytes) throw new InvalidDataException("Metadata exceeds 32 MiB.");
                 file.Flush(flushToDisk: true);
             }
             Commit(() => File.Move(temp, path, overwrite: replace), token);

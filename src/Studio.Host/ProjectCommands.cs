@@ -43,10 +43,15 @@ internal static class ProjectCommands
         switch (args)
         {
             case ["projects"] or ["projects", "list"]:
-                var index = store.List();
+                var index = store.List(token);
                 foreach (var item in index.Projects) ListItem(item);
                 if (index.Projects.Length == 0) output.WriteLine("표시할 프로젝트가 없습니다.");
                 return Unreadable(index.Unreadable);
+            case ["projects", "index"]:
+                var report = session.Jobs.RefreshIndex(token);
+                output.WriteLine($"SQLite · 프로젝트 {report.Projects}개 · 작업 {report.Jobs}개");
+                output.WriteLine($"재사용 {report.Reused}개 · 갱신 {report.Refreshed}개 · 읽지 못함 {report.Unreadable}개");
+                return report.Unreadable == 0 ? 0 : 1;
             case ["projects", "recent"]:
                 var recent = session.Jobs.Recent(new(), token);
                 foreach (var work in recent.Jobs)
@@ -58,7 +63,7 @@ internal static class ProjectCommands
                 }
                 return Unreadable(recent.UnreadableProjects);
             case ["projects", "removed"]:
-                var hidden = store.Removed();
+                var hidden = store.Removed(token);
                 foreach (var item in hidden.Projects) ListItem(item.Project);
                 if (hidden.Projects.Length == 0) output.WriteLine("복원할 프로젝트가 없습니다.");
                 return Unreadable(hidden.Unreadable);

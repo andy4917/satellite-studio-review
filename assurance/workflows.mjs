@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
 import { randomUUID, createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -40,6 +40,59 @@ async function session(name, test, options = []) {
     child.stdin.end()
     assert.deepEqual(await closed, [0, null])
   }
+}
+
+async function catalog(source) {
+  const compact = id => id.replaceAll('-', '')
+  const root = join(dir, 'catalog')
+  const project = join(root, 'projects', compact(source.projectId))
+  const original = join(dir, 'source', 'projects', compact(source.projectId))
+  const card = join(project, 'project.json')
+  mkdirSync(project, { recursive: true })
+  const item = json(join(original, 'jobs', compact(source.jobId), 'job.json'))
+  const entry = { ...json(join(original, 'project.json')), name: 'A' }
+  writeFileSync(card, JSON.stringify(entry))
+  const paths = []
+  for (let i = 0; i < 256; i++) {
+    const id = randomUUID()
+    const folder = join(project, 'jobs', compact(id))
+    mkdirSync(folder, { recursive: true })
+    const file = join(folder, 'job.json')
+    writeFileSync(file, JSON.stringify({
+      ...item, id, parameters: { ...item.parameters, jobId: id }, status: 'failed', outputs: [],
+      finishedUtc: new Date(Date.UTC(2025, 0, i + 1)).toISOString(),
+      error: { code: 'interrupted', message: 'test', retryable: true }
+    }))
+    paths.push(file)
+  }
+  const index = join(root, '.studio-catalog-v1.sqlite')
+  const refresh = () => execFileSync(exe, ['projects', 'index', '--workspace', root], { windowsHide: true })
+  refresh()
+  assert.ok(statSync(index).size > 0)
+  const lookup = async q => (await q('project.recent', { limit: 1 })).jobs[0]
+  await session('catalog', async q => assert.equal((await lookup(q)).jobId, json(paths.at(-1)).id))
+  const newest = paths[0], saved = statSync(newest)
+  writeFileSync(newest, JSON.stringify({ ...json(newest), finishedUtc: '2031-01-01T00:00:00.000Z' }))
+  utimesSync(newest, saved.atime, saved.mtime)
+  assert.equal(statSync(newest).size, saved.size)
+  writeFileSync(card, JSON.stringify({ ...entry, name: 'B' }))
+  await session('catalog', async q => {
+    const result = await lookup(q)
+    assert.equal(result.jobId, json(newest).id)
+    assert.equal(result.projectName, 'B')
+    const file = paths[3]
+    const valid = readFileSync(file)
+    writeFileSync(file, '?')
+    assert.equal((await q('project.recent')).projects[0].unreadableJobs, 1)
+    writeFileSync(file, valid)
+    assert.equal((await q('project.recent')).projects[0].unreadableJobs, 0)
+  })
+  console.log('CHECK catalog_unavailable with foreign index content')
+  writeFileSync(index, 'foreign')
+  const hash = digest(index)
+  await session('catalog', async q => assert.equal((await lookup(q)).jobId, json(newest).id))
+  assert.equal(digest(index), hash)
+  console.log('PASS catalog warmup, replacement, unreadable records and independent fallback')
 }
 
 async function verify() {
@@ -100,6 +153,8 @@ async function verify() {
     assert.deepEqual((await q('job.results', saved)).job.outputs, original)
     assert.equal((await q('study.review', saved)).source, 'current')
   })
+
+  await catalog(saved)
 
   const reference = { point: { row: 0, column: 3 }, date: '2024-01-13' }
   const maps = []

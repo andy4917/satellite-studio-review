@@ -210,29 +210,11 @@ public sealed partial class Workspace
         }
     }
 
-    public RemovedItems Removed()
+    public RemovedItems Removed(CancellationToken token = default)
     {
-        List<RemovedProject> removed = [];
-        List<Guid> unreadable = [];
-        lock (_writer)
-        {
-            foreach (string dir in Directory.EnumerateDirectories(_projects))
-            {
-                if (!Guid.TryParseExact(Path.GetFileName(dir), "N", out var id) || id == Guid.Empty) continue;
-                try
-                {
-                    var state = ReadState(id);
-                    if (state.RemovedUtc is not null || state.CancelledImport)
-                        removed.Add(new(state.Summary(), state.RemovedUtc, state.CancelledImport));
-                }
-                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
-                    or DomainException { Code: "id_conflict" })
-                {
-                    unreadable.Add(id);
-                }
-            }
-        }
-        return new(removed.OrderByDescending(p => p.RemovedUtc ?? p.Project.CreatedUtc).ToArray(), [.. unreadable]);
+        var (rows, unreadable) = Cards(true, token);
+        return new(rows.Select(e => new RemovedProject(e.Project, e.RemovedUtc, e.CancelledImport))
+            .OrderByDescending(p => p.RemovedUtc ?? p.Project.CreatedUtc).ToArray(), unreadable);
     }
 
     public ProjectSummary Delete(ProjectChange change)

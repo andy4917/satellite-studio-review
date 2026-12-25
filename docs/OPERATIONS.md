@@ -17,6 +17,18 @@ $engine = '.\engine\SatSonar.Engine.exe'
 
 명령의 마지막 인수에 `ko`, `en`, `ja`를 넣어 [한국어](Guide.ko.md), [영어](Guide.en.md), [일본어](Guide.ja.md) 안내를 볼 수 있습니다. `settings.language`는 작업공간의 안내 언어를 설정합니다. 데스크톱 화면 전체의 언어는 바뀌지 않습니다.
 
+## 목록과 작업 기록이 많은 경우
+
+목록을 조회할 때 필요한 색인을 자동으로 만듭니다. 앱을 닫고 다음 명령을 실행하면 기존 작업공간의 색인을 미리 갱신하고 재사용·갱신·판독 실패 건수를 확인할 수 있습니다. 새 작업공간으로 기존 파일을 옮길 필요는 없습니다.
+
+```powershell
+$engine = '.\engine\SatSonar.Engine.exe'
+& $engine projects index
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+```
+
+다른 작업공간에는 명령 끝에 `--workspace "<작업공간>"`을 붙입니다. [저장 범위와 문제 해결](LOCAL_CATALOG.md)을 확인하세요.
+
 ## 취소, 목록 정리와 복원
 
 데스크톱 앱을 닫고 실행하세요. 기본 작업공간은 `%LOCALAPPDATA%\SatSonar\workspace`입니다. 다른 작업공간은 명령 맨 끝에 `--workspace <폴더>`를 붙입니다. 목록에는 식별자, 현재 버전, 이름, 자료 수가 나옵니다. 같은 이름이라도 식별자를 확인하세요.

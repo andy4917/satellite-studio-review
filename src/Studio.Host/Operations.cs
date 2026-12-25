@@ -88,7 +88,7 @@ internal static class Operations
         Sync<ProjectChange, ProjectSummary>("project.delete", (s, p, _) =>
             s.Jobs.WhileIdle(p.ProjectId, () => s.Workspace.Delete(p)));
         Sync<ProjectChange, Project>("project.restore", (s, p, _) => s.Workspace.Restore(p));
-        Sync<Empty, RemovedItems>("project.removed", (s, _, _) => s.Workspace.Removed());
+        Sync<Empty, RemovedItems>("project.removed", (s, _, t) => s.Workspace.Removed(t));
         Sync<ProjectKey, RecoveryCandidate>("project.recovery", (s, p, _) => s.Workspace.Recovery(p.ProjectId));
         Sync<RecoverProject, RecoveryResult>("project.recover", (s, p, t) =>
             s.Jobs.WhileIdle(p.ProjectId, () => s.Workspace.Recover(p, t)));
@@ -97,7 +97,7 @@ internal static class Operations
         Sync<DatasetChange, Project>("dataset.restore", (s, p, _) => s.Workspace.RestoreDataset(p));
         Sync<ProjectKey, Dataset[]>("dataset.removed", (s, p, _) => s.Workspace.RemovedDatasets(p.ProjectId));
         Sync<RelinkDataset, Project>("dataset.relink", (s, p, t) => s.Datasets.Relink(p, t), reads: true);
-        Sync<Empty, ProjectIndex>("project.list", (s, _, _) => s.Workspace.List());
+        Sync<Empty, ProjectIndex>("project.list", (s, _, t) => s.Workspace.List(t));
         Sync<RecentQuery, RecentIndex>("project.recent", (s, p, t) => s.Jobs.Recent(p, t));
         Sync<ProjectKey, ProjectDetail>("project.open", (s, p, _) =>
         {

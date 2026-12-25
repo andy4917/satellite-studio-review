@@ -11,6 +11,7 @@ __pycache__/
 .env.*
 # Never publish local study workspaces, field data copies or operator receipts.
 **/.studio.lock
+**/.studio-catalog-v*.sqlite*
 **/projects/*/jobs/
 **/projects/*/project.json
 **/case.json

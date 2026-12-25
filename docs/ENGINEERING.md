@@ -60,6 +60,10 @@
 
 버전은 주 파일과 `.msk`, `.aux.xml`의 상태를 묶은 로컬 비교값이다. 읽기 핸들을 유지한 채 Windows의 [볼륨 및 파일 식별자](https://learn.microsoft.com/en-us/windows/win32/api/winbase/ns-winbase-file_id_info)와 [파일별 변경 기록 번호](https://learn.microsoft.com/en-us/windows/win32/api/winioctl/ni-winioctl-fsctl_read_file_usn_data)를 사용한다. 해당 번호를 사용할 수 없는 파일은 내용을 읽어 SHA-256을 구한다. 버전은 보관용 파일 지문이나 서명이 아니다. 외부 공유에는 원본 파일이나 결과의 전체 내용 지문을 별도로 대조한다.
 
+### 목록 색인
+
+작업공간의 [SQLite 목록 색인](LOCAL_CATALOG.md)은 필요할 때 다시 만들 수 있다. 사용자 선택 지점과 기준점은 저장한 작업의 매개변수에서 읽는다. 원본 식별과 변경 번호 검사, 작업 상태 복구는 기존 파일 경로를 사용한다. `project.list`, `project.removed`, `project.recent`의 응답 형식은 같다. 사용 중인 작업공간에 별도 도구로 쓰면 안 된다.
+
 ### 자원 사용
 
 등록한 격자의 미리보기는 창마다 최대 65,536칸이다. `analysis.previewBatch`는 최대 8개 창을 순서대로 읽고 요청한 창마다 계산한 값을 반환한다. 화면 밖의 기준점과 요청한 영역을 같은 파일을 연 상태에서 읽는다. 대조할 현장 측점들도 같은 방법으로 묶고 중복된 위치를 한 번만 읽는다. 시작과 종료 시 원본·마스크·관측망 파일의 지문을 확인한다. 다른 요청에서 파일 크기나 수정 시각만 보고 이전 판정을 재사용하지 않는다.

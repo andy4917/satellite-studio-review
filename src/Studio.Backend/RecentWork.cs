@@ -23,7 +23,7 @@ public sealed partial class Workspace
         }
     }
 
-    internal DateTimeOffset LastActivity(Project project)
+    internal DateTimeOffset LastActivity(ProjectSummary project)
     {
         string root = ProjectDirectory(project.Id);
         var time = new DateTimeOffset(File.GetLastWriteTimeUtc(Path.Combine(root, "project.json")));
@@ -43,32 +43,100 @@ public sealed partial class Workspace
 
 public sealed partial class Jobs
 {
+    public CatalogReport RefreshIndex(CancellationToken token) =>
+        _workspace.Indexed(IndexScope.All, true, token, catalog =>
+        {
+            if (catalog is null)
+                throw new DomainException("catalog_unavailable", "Cannot update the local catalog. The original records are still available.", true);
+            var index = _workspace.List(token, catalog);
+            Recent(index, new RecentQuery(), catalog, token);
+            return catalog.Report();
+        });
+
     public RecentIndex Recent(RecentQuery query, CancellationToken token)
     {
         if (query.Limit is < 1 or > 200) throw new ArgumentOutOfRangeException(nameof(query));
-        var index = _workspace.List();
+        var index = _workspace.List(token);
+        return _workspace.Indexed(IndexScope.Jobs, LargeHistory(index, token), token, catalog => Recent(index, query, catalog, token));
+    }
+
+    private bool LargeHistory(ProjectIndex index, CancellationToken token)
+    {
+        if (index.Projects.Length >= Workspace.ProjectIndexThreshold) return true;
+        int left = Workspace.JobIndexThreshold;
+        foreach (var item in index.Projects)
+        {
+            token.ThrowIfCancellationRequested();
+            string root = _workspace.JobsDirectory(item.Id);
+            if (Directory.Exists(root)) left -= Directory.EnumerateDirectories(root)
+                .Where(path => Workspace.RecordId(path) != Guid.Empty).Take(left).Count();
+            if (left == 0) return true;
+        }
+        return false;
+    }
+
+    private static DateTimeOffset TimeOf(JobRecord job) => job.FinishedUtc ?? job.StartedUtc ?? job.CreatedUtc;
+
+    private (DateTimeOffset Stamp, JobRecord? Record) ReadActivity(WorkspaceCatalog? catalog,
+        DirectoryInfo dir, Guid projectId, Guid jobId)
+    {
+        lock (_gate)
+        {
+            var key = (projectId, jobId);
+            if (catalog is null || _active.ContainsKey(key) || _unwritten.ContainsKey(key))
+                return Direct();
+
+            if (File.GetAttributes(dir.FullName).HasFlag(FileAttributes.ReparsePoint))
+                throw new InvalidDataException("Workspace records cannot be redirected.");
+            string path = Path.Combine(dir.FullName, "job.json");
+            string failure = FailurePath(path);
+            JobRecord? loaded = null;
+            if (!File.Exists(failure) && ReadStamp() is { } stamp)
+                return (stamp, loaded);
+
+            var current = Direct();
+            if (!File.Exists(failure)) _ = ReadStamp();
+            return current;
+
+            DateTimeOffset? ReadStamp() => catalog.Read<DateTimeOffset?>(projectId, jobId, path, stream =>
+            {
+                loaded = StudioJson.Read<JobRecord>(stream);
+                Validate(loaded, projectId, jobId);
+                return loaded.Status is JobStatus.Accepted or JobStatus.Running ? null : TimeOf(loaded);
+            });
+
+            (DateTimeOffset, JobRecord) Direct()
+            {
+                var job = Get(projectId, jobId);
+                return (TimeOf(job), job);
+            }
+        }
+    }
+
+    private RecentIndex Recent(ProjectIndex index, RecentQuery query, WorkspaceCatalog? catalog, CancellationToken token)
+    {
         List<RecentProject> projects = [];
         PriorityQueue<RecentJob, (DateTimeOffset, Guid)> recent = new();
         foreach (var item in index.Projects)
         {
             token.ThrowIfCancellationRequested();
-            var project = _workspace.Open(item.Id);
-            var activity = _workspace.LastActivity(project);
+            Project? project = null;
+            var activity = _workspace.LastActivity(item);
             string root = _workspace.JobsDirectory(item.Id);
             int unreadable = 0;
             if (Directory.Exists(root))
             {
-                foreach (string dir in Directory.EnumerateDirectories(root))
+                foreach (var dir in new DirectoryInfo(root).EnumerateDirectories())
                 {
                     token.ThrowIfCancellationRequested();
-                    if (!Guid.TryParseExact(Path.GetFileName(dir), "N", out var id) || id == Guid.Empty) continue;
+                    if (!Guid.TryParseExact(dir.Name, "N", out var id) || id == Guid.Empty) continue;
                     try
                     {
-                        var job = Get(item.Id, id);
-                        var stamp = job.FinishedUtc ?? job.StartedUtc ?? job.CreatedUtc;
+                        var (stamp, loaded) = ReadActivity(catalog, dir, item.Id, id);
                         if (stamp > activity) activity = stamp;
                         if (recent.Count >= query.Limit && recent.TryPeek(out _, out var first) &&
                             (stamp, id).CompareTo(first) <= 0) continue;
+                        var job = loaded ?? Get(item.Id, id);
                         var args = job.Parameters;
                         StudyPoint? focus = null;
                         StudyReference? relativeTo = null;
@@ -83,10 +151,10 @@ public sealed partial class Jobs
                                 relativeTo = basis.Deserialize<StudyReference>(StudioJson.ReadOptions);
                         }
                         var dataset = args.TryGetProperty("datasetId", out var source) && source.TryGetGuid(out var key)
-                            ? project.Datasets.FirstOrDefault(d => d.Id == key) : null;
+                            ? (project ??= _workspace.Open(item.Id)).Datasets.FirstOrDefault(d => d.Id == key) : null;
                         Period? period = args.TryGetProperty("period", out var p) ? p.Deserialize<Period>(StudioJson.ReadOptions) : null;
                         Orbit? orbit = dataset is null ? null : Studies.ParseOrbit(dataset.Reference?.OrbitDirection);
-                        recent.Enqueue(new(item.Id, project.Name, id, job.Process, stamp, job.Status,
+                        recent.Enqueue(new(item.Id, item.Name, id, job.Process, stamp, job.Status,
                             dataset?.Id, period, orbit, focus, relativeTo), (stamp, id));
                         if (recent.Count > query.Limit) recent.Dequeue();
                     }
@@ -95,6 +163,7 @@ public sealed partial class Jobs
                     { unreadable++; }
                 }
             }
+            if (catalog is not null) catalog.Unreadable += unreadable;
             projects.Add(new(item, activity, unreadable));
         }
         return new(projects.OrderByDescending(v => v.ActivityUtc).ThenBy(v => v.Project.Id).Take(query.Limit).ToArray(),

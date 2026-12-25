@@ -101,29 +101,61 @@ public sealed partial class Workspace : IDisposable
         }
     }
 
-    public ProjectIndex List()
+    private sealed record Card(ProjectSummary Project, DateTimeOffset? RemovedUtc, bool CancelledImport)
     {
-        List<ProjectSummary> summaries = [];
-        List<Guid> unreadable = [];
-        foreach (string dir in Directory.EnumerateDirectories(_projects))
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool IsRemoved => RemovedUtc is not null || CancelledImport;
+    }
+
+    internal static Guid RecordId(string path) =>
+        Guid.TryParseExact(Path.GetFileName(path), "N", out var id) ? id : Guid.Empty;
+
+    private (List<Card> Cards, Guid[] Unreadable) Cards(bool removed, CancellationToken token, WorkspaceCatalog? index = null)
+    {
+        Workspace.CheckRedirect(_projects);
+        var ids = Directory.EnumerateDirectories(_projects).Select(RecordId).Where(id => id != Guid.Empty).ToArray();
+        if (index is not null) return Gather(index);
+        return Indexed(IndexScope.Projects, ids.Length >= ProjectIndexThreshold, token, catalog =>
         {
-            if (!Guid.TryParseExact(Path.GetFileName(dir), "N", out var id) || id == Guid.Empty) continue;
-            try
+            if (removed) lock (_writer) return Gather(catalog);
+            return Gather(catalog);
+        });
+
+        (List<Card>, Guid[]) Gather(WorkspaceCatalog? catalog)
+        {
+            List<Card> items = [];
+            List<Guid> unreadable = [];
+            foreach (var id in ids)
             {
-                lock (_writer)
+                token.ThrowIfCancellationRequested();
+                try
                 {
-                    var p = ReadState(id);
-                    if (p.RemovedUtc is null && !p.CancelledImport)
-                        summaries.Add(new(id, p.Name, p.CreatedUtc, p.Revision, p.Datasets.Length));
+                    lock (_writer)
+                    {
+                        static Card ProjectCard(ProjectState p) => new(p.Summary(), p.RemovedUtc, p.CancelledImport);
+                        var entry = catalog is null ? ProjectCard(ReadState(id)) : catalog.Read(id, Guid.Empty,
+                            Path.Combine(ProjectDirectory(id), "project.json"),
+                            stream => ProjectCard(Validate(StudioJson.Read<ProjectState>(stream), id)));
+                        if (entry.IsRemoved == removed) items.Add(entry);
+                    }
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
+                    or DomainException { Code: "id_conflict" })
+                {
+                    unreadable.Add(id);
                 }
             }
-            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
-                or DomainException { Code: "id_conflict" })
-            {
-                unreadable.Add(id);
-            }
+            if (catalog is not null) catalog.Unreadable += unreadable.Count;
+            return (items, [.. unreadable]);
         }
-        return new(summaries.OrderByDescending(p => p.CreatedUtc).ToArray(), unreadable.ToArray());
+    }
+
+    public ProjectIndex List(CancellationToken token = default) => List(token, null);
+
+    internal ProjectIndex List(CancellationToken token, WorkspaceCatalog? catalog)
+    {
+        var (rows, unreadable) = Cards(false, token, catalog);
+        return new(rows.Select(e => e.Project).OrderByDescending(p => p.CreatedUtc).ToArray(), unreadable);
     }
 
     public Dataset Find(Guid projectId, Guid datasetId) =>
