@@ -6,7 +6,6 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>SatSonar</AssemblyName>
     <RootNamespace>SatSonar.Desktop</RootNamespace>
-    <Version>1.0.0</Version>
     <Product>SatSonar</Product>
     <AssemblyTitle>SatSonar</AssemblyTitle>
     <Company>SatSonar</Company>

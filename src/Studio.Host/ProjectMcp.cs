@@ -12,7 +12,7 @@ internal sealed class ProjectMcp(AgentRelay relay)
     private const string ServerKey = "io.modelcontextprotocol/serverInfo";
     private static readonly string[] Legacy = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
     private static readonly string[] Supported = [Modern, .. Legacy];
-    private static readonly object Identity = new { name = "SatSonar", version = "1.0.0" };
+    private static readonly object Identity = new { name = "SatSonar", version = typeof(ProjectMcp).Assembly.GetName().Version!.ToString(3) };
     private static readonly object Capabilities = new { tools = new { listChanged = false } };
     private bool _initialized;
     private bool _ready;
