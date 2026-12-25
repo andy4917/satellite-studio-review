@@ -14,6 +14,7 @@ plan([
   '실제 자료 여부를 단정하지 않고 연습용 표시도 없음',
   ...REFUSED.flatMap(([file]) => [`${file} 거절, 위치를 알려줌`, `${file}로는 대조를 시작할 수 없음`]),
   'CSV 대조, 잔차 0',
+  '좁은 창에서도 현장 대조 수치가 한 줄에 들어감',
   '위치가 없는 엑셀은 좌표 표를 요구',
   '방향이 적히지 않은 엑셀은 양수 방향을 묻기',
   '엑셀 cm 대조, 잔차 0',
@@ -60,10 +61,40 @@ try {
       const { rmse, count } = await comparisonMetrics(summary)
       return rmse === 0 && count === 4
     }
-    await record.fill(survey('침하.csv')); await summary.getByText('직접 잰 값 4건을 씁니다').waitFor({ timeout: 15_000 }); let text = await compare(); check('CSV 대조, 잔차 0', await zeroResidual(), text.slice(0, 120))
-    await button('조건 바꾸기').click(); await record.fill(survey('침하.xlsx')); await summary.getByText('직접 잰 값 4건을 씁니다').waitFor({ timeout: 15_000 }); text = await flat(summary); check('위치가 없는 엑셀은 좌표 표를 요구', text.includes('위치를 모르는 측점이 1곳') && await go.getAttribute('data-tip') === '측점 좌표를 고르세요.', text.slice(0, 200))
-    const table = join(data, '측점 좌표.csv'); writeFileSync(table, 'gauge_id,lon,lat\nP1,126.035,36.975\n'); await input('측점 좌표 (CSV)').fill(table); await page.waitForFunction(() => !document.querySelector('.summary').innerText.includes('위치를 모르는'), null, { timeout: 15_000 }); await page.waitForFunction(() => document.querySelector('.summary').innerText.includes('직접 잰 값 4건'), null, { timeout: 15_000 })
-    check('방향이 적히지 않은 엑셀은 양수 방향을 묻기', await go.getAttribute('data-tip') === '현장값의 + 방향을 고르세요.' && await page.getByRole('radiogroup', { name: '현장값에서 +는' }).isVisible()); await radio('내려간 양').click(); await sleep(700); text = await compare(); check('엑셀 cm 대조, 잔차 0', await zeroResidual(), text.slice(0, 120))
+    const ready = go.and(page.locator(':not([aria-disabled=true])'))
+    await record.fill(survey('침하.csv')); await ready.waitFor({ timeout: 15_000 })
+    let text = await compare(); check('CSV 대조, 잔차 0', await zeroResidual(), text.slice(0, 120))
+    const original = await page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])
+    await app.view(1000, 639)
+    try {
+      await page.waitForFunction(() => innerWidth === 1000 && innerHeight === 639)
+      await h.settled()
+      const fit = await summary.locator('.reading .big strong').evaluate(async (number) => {
+        await document.fonts.ready
+        const range = document.createRange()
+        range.selectNodeContents(number)
+        const lines = new Set([...range.getClientRects()].map(r => Math.round(r.top))).size
+        return { lines, width: number.clientWidth, content: number.scrollWidth }
+      })
+      check('좁은 창에서도 현장 대조 수치가 한 줄에 들어감', fit.lines === 1 && fit.width > 0 && fit.content <= fit.width + 1 && await zeroResidual(), JSON.stringify(fit))
+    } finally { await app.view(...original) }
+    await button('조건 바꾸기').click(); await record.fill(survey('침하.xlsx'))
+    const coordinates = input('측점 좌표 (CSV)')
+    await coordinates.waitFor({ timeout: 15_000 })
+    const rows = summary.locator('p').filter({ hasText: /\b4\s*건/ })
+    const unlocated = /(?:위치|좌표)[^.]*1\s*곳/
+    const missing = await go.getAttribute('data-tip')
+    text = await flat(rows)
+    check('위치가 없는 엑셀은 좌표 표를 요구', await coordinates.isEditable() && await go.isDisabled() && /좌표|위치/.test(missing) && unlocated.test(text), text.slice(0, 200))
+    const table = join(data, '측점 좌표.csv'); writeFileSync(table, 'gauge_id,lon,lat\nP1,126.035,36.975\n')
+    await coordinates.fill(table)
+    const sign = page.getByRole('radiogroup', { name: '현장값에서 +는' })
+    await sign.waitFor({ timeout: 15_000 })
+    await rows.filter({ hasNotText: unlocated }).waitFor({ timeout: 15_000 })
+    const reason = await go.getAttribute('data-tip')
+    check('방향이 적히지 않은 엑셀은 양수 방향을 묻기', await sign.isVisible() && await go.isDisabled() && !!reason && reason !== missing && !await sign.locator('[aria-checked=true]').count(), reason)
+    await radio('내려간 양').click(); await ready.waitFor({ timeout: 15_000 })
+    text = await compare(); check('엑셀 cm 대조, 잔차 0', await zeroResidual(), text.slice(0, 120))
   })
   await step('기준과 기간', async () => {
     await register(survey('등간격.h5')); let value = await cell(2, 3); check('전체 기간 속도 −3.8', value.startsWith('−3.8 mm/년'), value); const end = page.getByRole('slider', { name: '종료일' })

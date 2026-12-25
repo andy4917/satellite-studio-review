@@ -326,6 +326,9 @@ button.line:hover { background: var(--fill); }
 .reading.stale { opacity: .45; }
 .big { display: flex; align-items: baseline; gap: 6px; }
 .big strong { font-size: 38px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em; }
+.big:not(.void) { flex-wrap: wrap; overflow-wrap: normal; }
+.big:not(.void) strong { flex: none; max-width: 100%; white-space: nowrap; overflow-x: auto; }
+.big:not(.void) span { flex: 1 1 min-content; }
 .big.void strong { font-size: 22px; line-height: 43.7px; letter-spacing: 0; }
 .big span { color: var(--ink-2); }
 .series { min-width: 0; overflow: hidden; }
