@@ -14,3 +14,5 @@
 `engine/Python`에는 백그라운드 작업자 `worker.py`, 입력·타일 처리 모듈 `science_input.py`와 `soil_tiles.py`, 원본에서 가져온 과학 계산 보조 파일 12개가 있다. [MintPy 라이선스 고지](MintPy-LICENSE.txt)를 동봉했다. `src/Studio.MintPy/Python/Origins.props`는 원본 경로와 현재 파일의 SHA-256을 기록한다. 작업자 전용으로 변경한 `studio_nisar/gunw.py`, `nisar_corrections.py`, `prep_nisar.py`는 변경 전 지문도 기록한다. MintPy, Python 인터프리터와 별도 분석 환경은 포함하지 않는다. NISAR 준비 코드는 원본 V11의 [출처 표시](https://github.com/ruchio3480/satellite-studio/tree/4b74bc7b164c6ac3f52a61a6ae21b0fe0b6ce9e3/SatelliteStudioV11/docs)를 유지한다.
 
 이 묶음은 개발과 검증을 위한 로컬 사본이다. 원본 프로젝트와 외부 구성 요소의 재배포 조건을 이 파일에서 결정하지 않는다.
+
+위성자료의 검색 영역을 표시하는 경계·해안선과 도시 28곳에는 [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/)의 공개 자료를 사용한다. 원본은 5.1.2, 축척 1:10,000,000이다. desktop/ui/scripts/places.mjs에서 범위를 제한하고 경계와 해안선을 단순화했다. 표시용 경계는 측량 또는 법적 경계를 판단하는 근거로 사용하지 않는다.

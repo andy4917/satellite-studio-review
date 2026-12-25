@@ -15,7 +15,6 @@ function render(node, depth) {
   if (node === true || node === undefined || Object.keys(node).length === 0) return 'unknown'
   if (node.$ref) {
     const path = node.$ref.split('/').slice(1)
-    // 이름 있는 정의는 이름으로, 정의 안쪽을 가리키면 그 자리의 형태를 그대로 쓴다.
     return path.length === 2 && path[0] === '$defs' ? path[1] : render(path.reduce((at, key) => at[key], schema), depth)
   }
   if (node.const !== undefined) return JSON.stringify(node.const)

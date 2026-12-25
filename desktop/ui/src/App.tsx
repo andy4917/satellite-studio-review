@@ -11,6 +11,7 @@ import { Settings } from './screens/Settings'
 import { Study } from './screens/Study'
 import { Undrawn } from './screens/Undrawn'
 import { Velocity } from './screens/Velocity'
+import { surface } from './map/surface'
 import { boot, fill, go, startEngine, toast, useApp } from './state/app'
 import { browse, openPath, useOpen } from './state/open'
 import { useStudy } from './state/study'
@@ -24,7 +25,11 @@ export function App() {
   const { page: wanted, engine, info } = useApp(), [page, setPage] = useState(wanted), scheme = useScheme(), { panel } = useLayout()
   const project = useStudy((state) => state.project), velocity = useOpen((state) => state.velocity), file = useOpen((state) => state.file)
   const [dropping, setDropping] = useState(false), [finding, setFinding] = useState(false)
-  useEffect(() => { void boot().then((ready) => { if (ready.open) void openPath(ready.open) }) }, [])
+  useEffect(() => {
+    void boot().then((ready) => { if (ready.open) void openPath(ready.open) })
+    const idle = requestIdleCallback(() => void surface())
+    return () => cancelIdleCallback(idle)
+  }, [])
   useLayoutEffect(() => { document.documentElement.style.setProperty('--side', `${panel}px`) }, [panel])
   useLayoutEffect(() => { if (wanted !== page) queueMicrotask(() => morph(() => setPage(wanted))) }, [wanted])
   useLayoutEffect(() => {
@@ -41,14 +46,12 @@ export function App() {
       const letter = event.key.toLowerCase()
       if (letter === 'o') { event.preventDefault(); setFinding(false); void browse() } else if (letter === 'k') { event.preventDefault(); setFinding((now) => !now) }
     }
-    // 창 밖에서 끌어온 파일만 받는다. 놓는 순간 경로는 네이티브 창이 알려준다.
     let depth = 0
     const files = (event: DragEvent) => event.dataTransfer?.types.includes('Files')
     const enter = (event: DragEvent) => { if (files(event)) { event.preventDefault(); depth++; setDropping(true) } }
     const leave = () => { if (--depth <= 0) { depth = 0; setDropping(false) } }
     const over = (event: DragEvent) => event.preventDefault()
     const drop = (event: DragEvent) => { event.preventDefault(); depth = 0; setDropping(false); if (event.dataTransfer?.files.length) resolveDrop(event.dataTransfer.files) }
-    // 단축키만 쓰는 동안에는 지도에 초점 테를 두르지 않는다. 화면을 키보드로 옮겨 다닐 때만 두른다.
     const walk = (event: KeyboardEvent) => { if (event.key === 'Tab' || event.key.startsWith('Arrow')) document.documentElement.dataset.keys = '' }, touch = () => { delete document.documentElement.dataset.keys }
     const events: Array<[string, (event: never) => void]> = [['keydown', key], ['keydown', walk], ['pointerdown', touch], ['dragenter', enter], ['dragleave', leave], ['dragover', over], ['drop', drop]]
     events.forEach(([type, listener]) => addEventListener(type, listener as EventListener))

@@ -5,19 +5,14 @@ import type { Frame } from './DatePlot'
 import { line, ms, ticks } from './plot'
 
 const TOP = 8, GUTTER = 34
-/** 현장에서 잰 값의 표시. 무게중심이 0,0이라 위성의 점과 값이 같으면 점이 세모 한가운데에 놓인다. */
 export const TRIANGLE = 'M0 -8.2L7.1 4.1H-7.1Z'
 export interface Reading { date: string; value: number | null; used: boolean }
-export interface Pair { date: string; field: number; satellite: number }
+interface Pair { date: string; field: number; satellite: number }
 
-/** 관측한 날의 값을 곧은 선으로 잇는다. 관측이 없는 날에서는 선이 끊기고, 혼자 떨어진 관측도 점으로 남는다. */
 export function Series({ label, readings = [], pairs = [], fit, period, down, height: HEIGHT = 168, dates: whole }: Frame & {
   label: string; readings?: Reading[]; pairs?: Pair[]
-  /** 엔진이 계산한 직선. 시작과 끝의 값. */
   fit?: { from: [string, number]; to: [string, number]; way: 'less' | 'more' | '' } | null
-  /** 전체보다 짧은 기간을 골랐을 때만 그 자리를 옅게 칠한다. */
   period?: [string, string] | null
-  /** 내려간 양처럼 클수록 아래로 가는 값. */
   down?: boolean
 }) {
   const [box, { width }] = useSize<HTMLDivElement>(), [hovered, setHovered] = useState<number | null>(null)

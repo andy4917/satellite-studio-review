@@ -12,10 +12,9 @@ import { fade } from '../ui/morph'
 
 const SHORTCUTS = [
   ['자료 열기', 'Ctrl', 'O'], ['지도, 화면, 칸 찾기', 'Ctrl', 'K'], ['전체 화면', 'F11'], ['넓게 보기', 'F9'], ['지도 저장', 'Ctrl', 'S'], ['조건 되돌리기', 'Ctrl', 'Z'],
-  ['칸 옮기기', '←', '↑', '↓', '→'], ['10칸씩 옮기기', 'Shift', '방향키'], ['확대와 축소', '+', '−'], ['화면에 맞추기', '0'], ['칸 비교에 더하기', 'Ctrl', '누르기'], ['고른 칸 닫기', 'Esc']
+  ['칸 옮기기', '←', '↑', '↓', '→'], ['10칸씩 옮기기', 'Shift', '방향키'], ['확대와 축소', '+', '−'], ['화면에 맞추기', '0'], ['입체 지도 돌리기', '[', ']'], ['칸 비교에 더하기', 'Ctrl', '누르기'], ['고른 칸 닫기', 'Esc']
 ]
 const BUSY = '지금 하는 작업이 끝난 뒤에 바꿀 수 있습니다.'
-/** 엔진은 시작할 때만 저장 위치와 외부 엔진을 받는다. 바꾸면 다시 시작한다. */
 async function restart(patch: Parameters<typeof updateSettings>[0]) { updateSettings(patch); await startEngine() }
 
 export function Settings() {

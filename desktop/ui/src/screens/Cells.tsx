@@ -8,10 +8,8 @@ import type { Cell, LayerName } from '../state/study'
 import { Button, Segmented } from '../ui/kit'
 
 const PAGE = 200
-/** 값 옆에 함께 적는 근거. 자료에 있는 것만 나온다. */
 const EXTRAS = ['samples', 'rmse', 'std', 'coherence'] as const
 type Order = 'size' | 'place'
-/** 지도를 칸의 목록으로 읽는다. 지도와 같은 값을 다시 읽지 않고 그대로 쓴다. */
 export function Cells({ source, layer, grid, selected, onSelect }: { source: GridSource | null; layer: LayerName; grid: AnyGrid; selected: Cell | null; onSelect: (cell: Cell) => void }) {
   const [order, setOrder] = useState<Order>('size'), [shown, setShown] = useState(PAGE), whole = !!source && source.count(layer) === source.tiles, kinds = CATEGORIES[layer], box = useRef<HTMLDivElement>(null)
   useEffect(() => setShown(PAGE), [source, layer, order])
@@ -19,7 +17,6 @@ export function Cells({ source, layer, grid, selected, onSelect }: { source: Gri
     const plane = source?.planes[layer]
     if (!whole || !plane) return null
     if (order === 'place' || kinds) return Array.from({ length: Math.min(shown, plane.length) }, (_, index) => index)
-    // 앞에서 필요한 만큼만 고른다. 수백만 칸을 모두 늘어놓지 않는다.
     const sizes = Float64Array.from(plane, (value) => Number.isNaN(value) ? -1 : Math.abs(value)), least = Float64Array.from(sizes).sort()[Math.max(0, sizes.length - shown)]!
     const list: number[] = []
     for (let index = 0; index < sizes.length; index++) if (sizes[index]! >= least) list.push(index)

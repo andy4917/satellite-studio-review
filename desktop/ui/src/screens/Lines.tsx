@@ -5,11 +5,10 @@ import type { Frame } from './DatePlot'
 import { line, ms, ticks } from './plot'
 
 const TOP = 8, GUTTER = 40
-export interface Track { name: string; /** 선의 색을 정하는 이름. */ tone?: string; points: Array<{ x: number; y: number | null }> }
-/** 여러 줄의 값. 가로는 날짜나 거리처럼 숫자로 바꾼 것이고, 관측이 없는 곳에서는 선이 끊긴다. */
+export interface Track { name: string; tone?: string; points: Array<{ x: number; y: number | null }> }
 export function Lines({ label, tracks, says, axis, digits = 1, height = 152, dates: whole, marked, onPick }: Frame & {
-  label: string; tracks: Track[]; /** 가로 위치를 읽는 말. */ says: (x: number) => string; axis: [string, string]; digits?: number
-  /** 고른 자리와, 누르면 고르는 일. */ marked?: number | null; onPick?: (x: number) => void
+  label: string; tracks: Track[]; says: (x: number) => string; axis: [string, string]; digits?: number
+  marked?: number | null; onPick?: (x: number) => void
 }) {
   const [box, { width }] = useSize<HTMLDivElement>(), [hovered, setHovered] = useState<number | null>(null)
   const FLOOR = height - (whole ? 8 : 26), gutter = whole ? 0 : GUTTER, xs = [...new Set(tracks.flatMap((track) => track.points.map((point) => point.x)))].sort((a, b) => a - b), values = tracks.flatMap((track) => track.points.flatMap((point) => point.y === null ? [] : [point.y]))

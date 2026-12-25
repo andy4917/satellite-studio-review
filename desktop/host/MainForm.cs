@@ -8,10 +8,6 @@ using Microsoft.Web.WebView2.WinForms;
 
 namespace SatSonar.Desktop;
 
-/// <summary>
-/// The native shell: a window, one engine process and a few local file services.
-/// Every product decision lives in the web layer. Engine lines pass through unchanged.
-/// </summary>
 internal sealed partial class MainForm : Form
 {
     private const string Origin = "https://satsonar.app/";
@@ -33,6 +29,27 @@ internal sealed partial class MainForm : Form
 
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
+
+    private const int SwRestore = 9, WpfRestoreToMaximized = 2, WmDisplayChange = 0x7E;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowPlacement { public int Length, Flags, Show, MinX, MinY, MaxX, MaxY, Left, Top, Right, Bottom; }
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ShowWindow(nint window, int command);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetWindowPlacement(nint window, ref WindowPlacement placement);
+
+    // A minimised window still knows whether it comes back maximised. WindowState does not say.
+    private bool Maximised()
+    {
+        if (WindowState != FormWindowState.Minimized) return WindowState == FormWindowState.Maximized;
+        var placement = new WindowPlacement { Length = Marshal.SizeOf<WindowPlacement>() };
+        return GetWindowPlacement(Handle, ref placement) && (placement.Flags & WpfRestoreToMaximized) != 0;
+    }
 
     public MainForm(string data, string? open, int tag)
     {
@@ -115,7 +132,6 @@ internal sealed partial class MainForm : Form
         core.Navigate(Origin + "index.html" + (_theme is null ? "" : "#" + _theme));
     }
 
-    // The page is embedded in the executable. Nothing else, local or remote, is reachable from it.
     private void Serve(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
         var environment = _view.CoreWebView2.Environment;
@@ -253,7 +269,6 @@ internal sealed partial class MainForm : Form
         }
     }
 
-
     private object StartEngine(JsonObject args)
     {
         string? path = AppFiles.Engine();
@@ -322,22 +337,19 @@ internal sealed partial class MainForm : Form
         return target;
     }
 
-    // Covers the whole monitor, taskbar included, and puts the window back exactly where it was.
     private void Fill(bool on)
     {
         if (on == _full) return;
-        // The window passes through several sizes on the way. The page only hears the last one.
         SuspendLayout();
         try
         {
             if (on)
             {
                 (_before, _placed) = (WindowState, WindowState == FormWindowState.Normal ? Bounds : RestoreBounds);
-                var screen = Screen.FromControl(this).Bounds;
                 _full = true;
                 FormBorderStyle = FormBorderStyle.None;
                 WindowState = FormWindowState.Normal;
-                Bounds = screen;
+                Cover();
                 return;
             }
             _full = false;
@@ -348,11 +360,21 @@ internal sealed partial class MainForm : Form
         finally { ResumeLayout(); }
     }
 
+    private void Cover()
+    {
+        if (_full && WindowState == FormWindowState.Normal) Bounds = Screen.FromControl(this).Bounds;
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        base.OnDpiChanged(e);
+        Cover();
+    }
+
     private void Decorate(bool dark, string caption, string ink)
     {
         static int Colour(string hex) => ColorTranslator.ToWin32(ColorTranslator.FromHtml(hex));
         int mode = dark ? 1 : 0, background = Colour(caption), text = Colour(ink);
-        // Windows 11 honours these. Earlier versions ignore them and keep the system title bar.
         _ = DwmSetWindowAttribute(Handle, 20, ref mode, sizeof(int));
         _ = DwmSetWindowAttribute(Handle, 35, ref background, sizeof(int));
         _ = DwmSetWindowAttribute(Handle, 36, ref text, sizeof(int));
@@ -363,7 +385,6 @@ internal sealed partial class MainForm : Form
     {
         base.OnFormClosing(e);
         if (_exiting) return;
-        // The page decides whether running work needs an answer first. Windows shutdown never waits.
         // A bare WM_CLOSE (taskkill, automation) arrives as TaskManagerClosing and must not drop running work silently.
         var asked = e.CloseReason is CloseReason.UserClosing or CloseReason.TaskManagerClosing;
         if (asked && _pageReady && _engine is not null)
@@ -393,7 +414,6 @@ internal sealed partial class MainForm : Form
             Buttons = { new TaskDialogButton("기다리기"), close },
             AllowCancel = true
         };
-        // The page woke up and took over. Its own question or exit follows.
         _ = heard.Task.ContinueWith(_ => { if (IsHandleCreated) BeginInvoke(() => page.BoundDialog?.Close()); }, TaskScheduler.Default);
         bool leave = TaskDialog.ShowDialog(this, page) == close;
         heard.TrySetResult();
@@ -404,7 +424,7 @@ internal sealed partial class MainForm : Form
     {
         var bounds = _full ? _placed : WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
         (_window["x"], _window["y"], _window["width"], _window["height"]) = (bounds.X, bounds.Y, bounds.Width, bounds.Height);
-        _window["maximized"] = (_full ? _before : WindowState) == FormWindowState.Maximized;
+        _window["maximized"] = _full ? _before == FormWindowState.Maximized : Maximised();
         try
         {
             var settings = _files.LoadSettings();
@@ -429,9 +449,10 @@ internal sealed partial class MainForm : Form
     {
         if (m.Msg == Program.ActivateMessage && Program.ActivateMessage != 0 && m.WParam == _tag)
         {
-            if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+            if (WindowState == FormWindowState.Minimized) ShowWindow(Handle, SwRestore);
             Activate();
         }
         base.WndProc(ref m);
+        if (m.Msg == WmDisplayChange) Cover();
     }
 }

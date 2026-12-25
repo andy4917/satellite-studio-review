@@ -20,7 +20,7 @@ plan([
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
 const app = await launch(), { data } = app, h = hands(app), { page, button, radio, nav, summary, controls, flat, line, cell, spot, step } = h
 let engine, original; const shown = {}
-const pixel = async (x, y) => page.evaluate(([x, y]) => { const canvas = [...document.querySelectorAll('.map-canvas canvas')].at(-1), box = canvas.getBoundingClientRect(), k = canvas.width / box.width; return [...canvas.getContext('2d').getImageData(Math.round((x - box.left) * k), Math.round((y - box.top) * k), 1, 1).data] }, [x, y])
+const pixel = async (x, y) => page.evaluate(([x, y]) => { const canvas = window.__layers().at(-1), box = canvas.getBoundingClientRect(), k = canvas.width / box.width; return [...canvas.getContext('2d').getImageData(Math.round((x - box.left) * k), Math.round((y - box.top) * k), 1, 1).data] }, [x, y])
 try {
   await step('첫 화면', async () => {
     await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 })

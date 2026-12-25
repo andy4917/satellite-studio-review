@@ -88,7 +88,7 @@ try {
   await step('키보드', async () => {
     await cell(100, 100); await page.focus('.map-canvas'); for (const key of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'Shift+ArrowDown']) { await page.keyboard.press(key); await sleep(60) }
     await sleep(300); check('방향키와 Shift로 칸을 옮김', (await flat(summary.locator('h2'))).startsWith('111행 102열'), await flat(summary.locator('h2')))
-    const ruler = () => flat(page.locator('.ruler')).catch(() => ''), look = () => page.evaluate(() => { const c = document.querySelector('.map-canvas canvas'); return c.toDataURL().length + c.toDataURL().slice(2000, 2200) })
+    const ruler = () => flat(page.locator('.ruler')).catch(() => ''), look = () => page.evaluate(() => { const [c] = window.__layers(); return c.toDataURL().length + c.toDataURL().slice(2000, 2200) })
     const before = [await look(), await ruler()]; for (let i = 0; i < 5; i++) { await page.keyboard.press('+'); await sleep(120) } await h.settled(); await sleep(500); const near = [await look(), await ruler()]; await app.shot('속도-확대'); check('더하기로 확대하면 화면에 맞춘 상태가 풀림', near[0] !== before[0], `${before[1]} → ${near[1]}`)
     await page.keyboard.press('0'); await h.settled(); await sleep(700); check('0으로 전체 보기', await look() === before[0], await ruler())
   })

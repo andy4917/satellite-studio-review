@@ -40,7 +40,6 @@ function Setup({ item, conditions }: { item: Dataset; conditions: Conditions }) 
   const [sameReference, setSameReference] = useState(false)
   const [minimum, setMinimum] = useState<number | null>(3)
   const setPath = (next: string) => setStudy({ surveyPath: next })
-  // 이 답들은 그 파일에 대한 것이다. 파일을 골라 바꾸든 끌어다 놓아 바꾸든 새 파일에는 다시 묻는다.
   useEffect(() => { setPositive(''); setCoordinates('') }, [path])
   const basis = conditions.referencePoint && place(conditions.referencePoint)
   useEffect(() => { setSameReference(false) }, [path, basis])
@@ -57,7 +56,6 @@ function Setup({ item, conditions }: { item: Dataset; conditions: Conditions }) 
     }, 200)
     return () => { abort.abort(); clearTimeout(timer) }
   }, [path, coordinates])
-  // 같은 파일을 앞서 대조했다면 그때 답한 것을 다시 묻지 않는다. 가정과 기준점은 지도까지 같을 때만 이어 쓴다.
   const answered = useRef('')
   useEffect(() => {
     if (!survey || answered.current === path) return

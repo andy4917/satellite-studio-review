@@ -5,7 +5,7 @@ import { host } from '../engine/host'
 import { loadProjects, startEngine, useApp } from '../state/app'
 import { middle } from '../state/choose'
 import { addSeries, browse, closeOpen, FILTERS, startExample, useOpen, type SeriesInput } from '../state/open'
-import { readThumb } from '../state/thumbs'
+import { lookOf, readThumb } from '../state/thumbs'
 import { useLate, useScheme, useSize } from '../ui/env'
 import { land, unfold, useFolding } from '../ui/flight'
 import { Button, Check, Fade, Field, NumberInput, PathInput, Popover, Reveal, Swap, Trouble } from '../ui/kit'
@@ -13,15 +13,12 @@ import { morph } from '../ui/morph'
 import { useEntries, type Entry } from './Nav'
 
 const GAP = 20, LEAST = { width: 230, height: 232 }, CAPTION = 56, RAIL = 220
-/** 그림들이 가장 크게 보이는 줄과 칸의 수. 지도가 적으면 크게, 많으면 작게 놓아 창 바닥까지 채운다. 더 줄일 수 없으면 아래로 넘긴다.
- *  자료 열기는 지도들 뒤에 한 칸이 꼭 남으면 그 칸에, 아니면 오른쪽의 좁은 칸(rail)에 놓여 지도보다 커지지 않는다. shapes는 그림마다의 세로와 가로 비다. */
 function layOut(shapes: number[], width: number, height: number) {
   let best = { columns: 1, rows: shapes.length + 1, rail: false, size: 0 }
   for (const rail of [false, true]) {
     const tiles = shapes.length + (rail ? 0 : 1), room = width - (rail ? RAIL + GAP : 0)
     for (let columns = Math.min(tiles, Math.max(1, Math.floor((room + GAP) / (LEAST.width + GAP)))); columns > 0; columns--) {
       const rows = Math.ceil(tiles / columns), tall = Math.max(LEAST.height, (height - GAP * (rows - 1)) / rows), wide = (room - GAP * (columns - 1)) / columns, left = columns * rows - tiles
-      // 넘치면 그림이 커도 한눈에 볼 수 없고, 세로로 긴 칸은 위아래가 빈다.
       const over = rows * tall + GAP * (rows - 1) > height + 1
       if (rail ? over || room < LEAST.width : left && !over) continue
       const size = shapes.reduce((sum, shape) => sum + Math.min(wide, (tall - CAPTION) / shape) * Math.sqrt(shape), 0) * (left ? 0.9 : 1) * Math.min(1, wide / tall) ** 0.3 / (over ? 1e3 * rows : 1)
@@ -31,16 +28,13 @@ function layOut(shapes: number[], width: number, height: number) {
   return best
 }
 
-/** 다른 화면으로 넘어가는 순간의 뒷모습. 그 뒤에 바뀐 내용은 떠나는 화면에 비치지 않는다. */
 function useStill<T>(value: T, still = false): T {
   const gone = useApp((state) => state.page.name !== 'home'), last = useRef(value)
   if (!gone && !still) last.current = value
   return last.current
 }
-/** 가상 자료를 여는 단추. 여는 동안 처음 화면은 그대로 있다. */
 const Example = ({ busy }: { busy: boolean }) => <Button icon={<FlaskConical size={17} />} busy={busy} blocked={busy ? '가상 자료를 열고 있습니다.' : null} onClick={() => void startExample()}>가상 자료로 해 보기</Button>
 
-/** 작업 폴더에 있지만 목록에 넣지 못한 지도. 말하지 않으면 사용자에게는 지도가 사라진 것으로 보인다. 이름도 그 파일에 있어 폴더로만 가리킨다. */
 function Unreadable() {
   const lost = useApp((state) => state.projects?.unreadable), workspace = useApp((state) => state.workspace)
   if (!lost?.length) return null
@@ -71,7 +65,6 @@ export function Home() {
 function Gallery({ entries, refused, trying }: { entries: Entry[]; refused: ReactNode; trying: boolean }) {
   const [all, setAll] = useState(false), shown = all ? entries : entries.slice(0, 11), more = entries.length - shown.length, [pane, room] = useSize<HTMLElement>(), stage = useOpen((state) => state.stage)
   const next = layOut(shown.map((entry) => readThumb(entry.key)?.shape ?? 0.625), room.width, room.height - 54 - (more ? 56 : 0)), [grid, setGrid] = useState(next), first = useRef(true), { columns, rows, rail } = first.current ? next : grid
-  // 창 크기가 바뀌어 줄과 칸의 수가 달라지면 지도마다 새 자리로 옮겨 간다.
   useLayoutEffect(() => {
     if (!room.width) return
     if (first.current) { first.current = false; setGrid(next) } else if (next.columns !== columns || next.rows !== rows || next.rail !== rail) queueMicrotask(() => morph(() => setGrid(next)))
@@ -92,22 +85,19 @@ function Tile({ entry: { key, name, open } }: { entry: Entry }) {
   useLayoutEffect(() => { if (picture.current) { const { x, y, width, height } = picture.current.getBoundingClientRect(); land(key, { x, y, width, height }) } }, [])
   return (
     <button type="button" className="tile" onClick={() => { if (picture.current) unfold(key, picture.current); open() }}>
-      <span className="picture"><span>{thumb ? <img ref={picture} src={src} decoding="sync" alt="" className={thumb.coarse ? 'coarse' : undefined} style={{ aspectRatio: 1 / thumb.shape, width: `min(100cqw, ${100 / thumb.shape}cqh)`, visibility: folding ? 'hidden' : undefined }} /> : <i className="hatch" />}</span></span>
+      <span className="picture"><span>{thumb ? <img ref={picture} src={src} decoding="sync" alt="" className={lookOf(thumb)} style={{ aspectRatio: 1 / thumb.shape, width: `min(100cqw, ${100 / thumb.shape}cqh)`, visibility: folding ? 'hidden' : undefined }} /> : <i className="hatch" />}</span></span>
       <strong>{name}</strong>
       <small>{thumb ? <>{component(thumb.component).short} {MEASURES[thumb.measure].name}{thumb.example && ', 가상 자료'}</> : '\u00a0'}</small>
     </button>
   )
 }
 
-/** 읽은 파일로 지도를 열기 전에, 자료를 고른 사람만 아는 것만 묻는다. */
 function Opened() {
   const { info, path, stage, error, into } = useStill(useOpen()), adding = stage === 'adding', limits = useApp((state) => state.limits), most = limits?.displacementMapCells ?? Infinity, slow = limits?.velocityMapCells ?? Infinity
   const [part, setPart] = useState(false), [box, setBox] = useState<Record<'row' | 'column' | 'height' | 'width', number | null>>(() => middle(info!.grid, most)), ask = useRef(null as HTMLDivElement | null)
-  // 대개는 고칠 것이 없으므로 Enter로 바로 열 수 있게 한다.
   useEffect(() => ask.current?.querySelector<HTMLElement>('.primary')?.focus({ preventScroll: true }), [path])
   const [input, setInput] = useState<SeriesInput>({ path, dataset: info?.dataset, coherenceThreshold: 0.7 })
   useEffect(() => { setInput({ path, dataset: info?.dataset, coherenceThreshold: 0.7 }); if (info) setBox(middle(info.grid, most)) }, [path])
-  // 실패한 이유는 그때 적은 조건에 대한 말이다. 하나라도 고치면 더는 맞지 않는다.
   useEffect(() => { useOpen.setState({ error: null }) }, [input, part, box])
   const { dates, grid } = info!, ready = input.coherencePath ? input.coherenceThreshold != null : true, large = grid.height * grid.width > most, some = part || large
   const { row, column, height, width } = box, whole = row !== null && column !== null && height !== null && width !== null, window = some && whole ? { row, column, height, width } : null
@@ -137,7 +127,6 @@ function Opened() {
   )
 }
 
-/** 위와 아래에서 퍼진 두 파면이 글을 사이에 두고 만난다. 제품 표시를 창 크기로 키운 것이고 자료가 아니다. */
 function Echo() {
   return <svg className="echo" width={1} height={1} aria-hidden>{Array.from({ length: 13 }, (_, index) => {
     const r = 44 * 1.26 ** index

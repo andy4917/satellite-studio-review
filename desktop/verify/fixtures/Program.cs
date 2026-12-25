@@ -71,6 +71,22 @@ string[] Dates(int count, int step) => [.. Enumerable.Range(0, count).Select(i =
     new H5File { Attributes = With("mask", "1"), ["mask"] = mask }.Write(Path.Combine(root, "속도 마스크.h5"));
     new H5File { Attributes = With("temporalCoherence", "1"), ["temporalCoherence"] = quality }.Write(Path.Combine(root, "속도 일관성.h5"));
 }
+// 위의 지도들이 놓인 곳의 가상 땅. 높이 파일 하나는 단위를 적지 않고, 하나는 다른 곳에 있다.
+{
+    const int rows = 700, columns = 760, step = 90;
+    var heights = new float[rows, columns];
+    for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++)
+    {
+        double ridge = Math.Exp(-Math.Pow(c - 330 - 40 * Math.Sin(r / 60d), 2) / 5200), hill = Math.Exp(-(Math.Pow(r - 360, 2) + Math.Pow(c - 560, 2)) / 4200), rough = Math.Sin(r / 7d) * Math.Cos(c / 9d) + Math.Sin((r + c) / 17d);
+        heights[r, c] = r < 40 ? float.NaN : (float)(60 + 620 * ridge + 380 * hill + 26 * rough);
+    }
+    Dictionary<string, object> Land(int west) => new() { ["EPSG"] = 32652, ["X_FIRST"] = west, ["Y_FIRST"] = 4125000, ["X_STEP"] = step, ["Y_STEP"] = -step, ["X_UNIT"] = "meters", ["Y_UNIT"] = "meters", ["FILE_TYPE"] = "geometry" };
+    var known = Land(480000); known["UNIT"] = "m";
+    new H5File { Attributes = known, ["height"] = heights }.Write(Path.Combine(root, "높이.h5"));
+    new H5File { Attributes = Land(480000), ["height"] = heights }.Write(Path.Combine(root, "단위 없는 높이.h5"));
+    var away = Land(700000); away["UNIT"] = "m";
+    new H5File { Attributes = away, ["height"] = heights }.Write(Path.Combine(root, "다른 곳 높이.h5"));
+}
 // 읽을 수 없는 파일.
 File.WriteAllBytes(Path.Combine(root, "깨진 파일.h5"), [0x89, 0x48, 0x44, 0x46, 0x0d, 0x0a, 0x1a, 0x0a, .. new byte[200]]);
 File.WriteAllText(Path.Combine(root, "날짜 없는 기록.csv"), "station,value\nA,1\n");

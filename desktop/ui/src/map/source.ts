@@ -3,24 +3,19 @@ import type { Dataset, GeoRasterInfo, GeoRasterTile, MapPreview, Methods, Veloci
 import { NETWORK_ORDER, SUPPORT_ORDER, VELOCITY_ORDER } from '../engine/text'
 import { useApp } from '../state/app'
 import { periodOf, relativeOf, trueCause, type Conditions, type LayerName } from '../state/study'
+import { TILE } from './atlas'
 
-/** 한 조각은 256 × 256 = 65,536칸으로, 미리보기 창 하나의 한도와 같다. */
-export const TILE = 256
 export interface Tile { index: number; row: number; column: number; height: number; width: number }
 export type Plane = Float64Array | Float32Array
 type Parts = Partial<Record<LayerName, ArrayLike<number | null>>>
 
 interface Reader {
-  /** 조각의 순서대로 답한다. 하나라도 실패하면 묶음 전체가 실패한다. */
   read(tiles: Tile[], layer: LayerName, signal: AbortSignal): Promise<Parts[]>
-  /** 한 번에 묶어 읽을 조각 수. */
   batch(layer: LayerName): number
-  /** 앞의 층을 다 읽은 다음에 이어서 읽을 층. 실패해도 지도는 그대로 둔다. */
   next?: Partial<Record<LayerName, LayerName>>
 }
 interface Batch { layer: LayerName; tiles: Set<number>; abort: AbortController }
 
-/** 필요한 조각만 가까운 순서로 읽는 격자. 값이 없는 칸은 NaN, 아직 읽지 않은 조각은 loaded=0이다. */
 export class GridSource {
   readonly planes: Partial<Record<LayerName, Plane>> = {}
   readonly loaded: Partial<Record<LayerName, Uint8Array>> = {}
@@ -50,9 +45,7 @@ export class GridSource {
   }
 
   isLoaded(layer: LayerName, index: number) { return this.loaded[layer]?.[index] === 1 }
-  /** 화면에 보이는 조각 가운데 읽은 수와 전체 수. */
   progress(layer: LayerName) { return { read: this.seen.filter((index) => this.isLoaded(layer, index)).length, total: this.seen.length } }
-  /** 격자 전체에서 읽은 조각 수. */
   count(layer: LayerName) { let done = 0; for (const flag of this.loaded[layer] ?? []) done += flag; return done }
   has(layer: LayerName, row: number, column: number) {
     return this.isLoaded(layer, Math.floor(row / TILE) * this.across + Math.floor(column / TILE))
@@ -67,7 +60,6 @@ export class GridSource {
     return () => void this.listeners.delete(listener)
   }
 
-  /** 보이는 조각(seen)과 그 둘레(near)를 바꾼다. 보이는 조각이 하나도 없는 묶음은 엔진에도 취소를 알린다. */
   want(layer: LayerName, seen: number[], near: number[] = []) {
     const moved = layer !== this.layer || seen.length !== this.seen.length || seen.some((index, i) => index !== this.seen[i])
     this.layer = layer
@@ -82,7 +74,6 @@ export class GridSource {
       this.active.delete(batch)
     }
     this.pump()
-    // 첫 조각이 오기 전에도 몇 조각을 기다리는지 보이게 한다.
     if (moved) queueMicrotask(() => { if (!this.closed) this.tell(null, layer) })
   }
 
@@ -141,7 +132,6 @@ export class GridSource {
     flags[tile.index] = 1
   }
 
-  /** 읽은 값의 98% 크기. 몇 칸의 큰 값이 나머지 색을 모두 지우지 않게 한다. */
   magnitude(layer: LayerName): number {
     const plane = this.planes[layer]
     if (!plane) return 0
@@ -153,9 +143,7 @@ export class GridSource {
     return sizes.length < 200 ? sizes.at(-1)! : sizes[Math.floor(sizes.length * 0.98)]!
   }
 
-  /** 읽은 조각에 숫자가 하나도 없다. 0도 숫자다. */
   blank(layer: LayerName) { return this.peaks[layer] === undefined }
-  /** 읽은 값 가운데 가장 큰 크기. 색 범위를 넘는 값이 있는지 알려줄 때 쓴다. */
   peak(layer: LayerName) { return this.peaks[layer] ?? 0 }
 
   close() { this.closed = true; for (const { abort } of this.active) abort.abort(); this.active.clear(); this.listeners.clear() }
@@ -165,7 +153,6 @@ const windowOf = ({ row, column, height, width }: Tile) => ({ row, column, heigh
 const codes = (order: readonly string[], names: string[]) => names.map((name) => order.indexOf(name))
 const windows = () => useApp.getState().limits?.previewWindows ?? 1
 
-/** 지도 조각을 study.plan과 같은 조건으로 계산한다. */
 const previews = (projectId: string, item: Dataset, conditions: Conditions, tiles: Tile[], signal: AbortSignal): Promise<MapPreview[]> =>
   call('analysis.previewBatch', { projectId, datasetId: item.id, period: periodOf(conditions), relativeTo: relativeOf(conditions), windows: tiles.map(windowOf) }, { signal, background: true })
     .catch(async (reason) => { throw await trueCause(reason, { projectId, datasetId: item.id }) })
@@ -184,7 +171,6 @@ export function previewSource(projectId: string, item: Dataset, conditions: Cond
     })
 }
 
-/** GeoTIFF의 한 조각. version을 주면 그때 연 파일에서만 읽고, 그사이 파일이 바뀌었으면 엔진이 source_changed로 거절한다. */
 const tiffWindow = (path: string, version: string | null, window: ReturnType<typeof windowOf>, signal: AbortSignal) => call('geotiff.window', { path, window, sourceVersion: version }, { signal, background: true })
 
 export async function resultSource(projectId: string, jobId: string, item: Dataset, conditions: Conditions, signal: AbortSignal): Promise<GridSource> {
@@ -193,11 +179,9 @@ export async function resultSource(projectId: string, jobId: string, item: Datas
   const files: Partial<Record<LayerName, string>> = { value: path('map.tif'), samples: path('map-samples.tif'), rmse: path('map-fit-rmse.tif') }
   const layers = (['value', 'support', 'samples', 'rmse', 'network'] as const).filter((name) => name === 'network' || name === 'support' || files[name])
   const versions = Object.fromEntries(await Promise.all(Object.entries(files).filter(([, path]) => path).map(async ([name, path]) => [name, (await call('geotiff.inspect', { path: path! }, { signal })).sourceVersion]))) as Partial<Record<LayerName, string>>
-  // 방금 확인한 결과 파일이 보는 사이에 바뀌면 원본이 아니라 결과가 달라진 것이다.
   const file = (name: LayerName, tile: Tile, signal: AbortSignal) => tiffWindow(files[name]!, versions[name]!, windowOf(tile), signal).then(({ values }) => values, (reason) => { throw asError(reason).code === 'source_changed' ? new EngineError('output_changed', '') : reason })
   return new GridSource(`result:${jobId}`, item.grid.height, item.grid.width, conditions.measure === 'velocity' ? 'mm/year' : 'mm', layers, {
     batch: (layer) => layer === 'support' || layer === 'network' ? windows() : 1,
-    // 저장된 지도에는 값이 없는 이유가 없다. 저장된 값을 먼저 보여주고, 같은 조건의 원본에서 이유만 이어서 읽는다.
     next: { value: 'support', samples: 'support', rmse: 'support' },
     async read(tiles, layer, signal) {
       if (layer === 'support' || layer === 'network') return (await previews(projectId, item, conditions, tiles, signal)).map(reasons)
@@ -210,12 +194,10 @@ export async function resultSource(projectId: string, jobId: string, item: Datas
   })
 }
 
-/** 몇 칸뿐인 자료의 날짜별 변위. 날짜마다 격자 전체를 한 번씩 읽는다. */
 export const readHistory = (projectId: string, item: Dataset, relativeTo: ReturnType<typeof relativeOf>, signal: AbortSignal) => Promise.all(item.dates.map(async (date) =>
   (await call('analysis.preview', { projectId, datasetId: item.id, period: { measure: 'epoch', end: date }, relativeTo, window: { row: 0, column: 0, height: item.grid.height, width: item.grid.width } }, { signal, background: true })).values))
 
 export type VelocityRequest = Pick<Methods['raster.velocity']['params'], 'path' | 'maskPath' | 'coherencePath' | 'coherenceThreshold'>
-/** 이미 계산된 속도 파일의 칸을 요약과 같은 입력으로 읽는다. 원본이 요약 뒤에 바뀌면 엔진이 source_changed로 답한다. */
 export function velocitySource(input: VelocityRequest, report: VelocityReport): GridSource {
   const { height, width } = report.grid
   return new GridSource(`velocity:${JSON.stringify([input, report.sources])}`, height, width, 'mm/year',
@@ -231,7 +213,6 @@ export function velocitySource(input: VelocityRequest, report: VelocityReport): 
     })
 }
 
-/** 바로 연 GeoTIFF. 열 때 확인한 그 파일의 조각만 읽는다. */
 export function tiffSource(path: string, { grid, unit, sourceVersion }: GeoRasterInfo): GridSource {
   return new GridSource(`tiff:${path}:${sourceVersion}`, grid.height, grid.width, unit, ['value'], {
     batch: () => 1,
@@ -239,7 +220,6 @@ export function tiffSource(path: string, { grid, unit, sourceVersion }: GeoRaste
   })
 }
 
-/** 구역 번호나 피복 여부처럼 전체가 있어야 뜻이 생기는 작은 격자를 한 번에 읽는다. */
 export async function readPlane(path: string, height: number, width: number, signal: AbortSignal): Promise<Int32Array> {
   const plane = new Int32Array(height * width)
   let version: string | null = null

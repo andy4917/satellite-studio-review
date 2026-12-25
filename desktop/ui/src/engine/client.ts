@@ -1,7 +1,7 @@
 import type { Failure, Methods } from './contract'
 import { engineLines } from './host'
 
-export type Method = keyof Methods
+type Method = keyof Methods
 export type Params<M extends Method> = Methods[M]['params']
 export type Result<M extends Method> = Methods[M]['result']
 
@@ -15,11 +15,9 @@ export const asError = (error: unknown): EngineError =>
   error instanceof EngineError ? error
     : new EngineError((error as { code?: string }).code ?? 'client_error', error instanceof Error ? error.message : String(error))
 
-export interface CallOptions {
+interface CallOptions {
   signal?: AbortSignal
-  /** 지도 조각처럼 양이 많은 조회. 사용자가 방금 요청한 조회보다 뒤에 보낸다. */
   background?: boolean
-  /** true면 취소 신호를 보낸 뒤 엔진의 실제 응답이 올 때까지 기다린다. */
   settle?: boolean
 }
 
@@ -77,7 +75,6 @@ function pump() {
 
 export function connect(next: number) { epoch = next; pump() }
 
-/** 엔진이 끝나면 답을 받을 수 없는 요청을 모두 실패로 돌려준다. */
 export function disconnect(reason = '엔진 연결이 끊겼습니다.') {
   epoch = -1
   const lost = [...active.values(), ...queue]

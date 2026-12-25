@@ -4,7 +4,6 @@ import { useApp } from '../state/app'
 import { cancelAll, working } from '../state/study'
 import { Button, Dialog } from '../ui/kit'
 
-/** 창을 닫으려 할 때 진행 중인 작업을 어떻게 할지 묻는다. 다른 화면이 무너져도 닫을 수 있게 App 바깥에 있다. */
 export function Closing() {
   const [stage, setStage] = useState<'ask' | 'over' | 'stopping' | null>(null)
   useEffect(() => onHost('closing', () => {
@@ -12,7 +11,6 @@ export function Closing() {
     void host('app.closing', {})
     if (useApp.getState().engine.kind === 'ready' && working()) setStage('ask'); else void host('app.exit', {})
   }), [])
-  // 물어보는 사이에 작업이 끝나면 더는 진행 중이라고 말하지 않는다.
   useEffect(() => {
     if (stage !== 'ask') return
     const timer = setInterval(() => { if (!working()) setStage('over') }, 200)

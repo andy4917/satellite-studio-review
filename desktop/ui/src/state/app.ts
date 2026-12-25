@@ -3,34 +3,32 @@ import { asError, call, connect, disconnect, EngineError } from '../engine/clien
 import { METHODS, type Capabilities, type ProjectIndex, type ResourceLimits } from '../engine/contract'
 import { host, onHost, type AppInfo } from '../engine/host'
 import type { Cell, Conditions } from './study'
+import type { TerrainSettings } from './terrain'
 
 export type Theme = 'system' | 'light' | 'dark'
-export type Motion = 'system' | 'reduced'
+type Motion = 'system' | 'reduced'
 export interface Settings {
   theme: Theme
   motion: Motion
   workspace: string | null
   python: string | null
   timeoutSeconds: number | null
-  /** 왼쪽 메뉴를 접어 두었는지. */
   folded: boolean
-  /** 오른쪽을 작게 줄이고 가운데를 넓게 보는지. */
   merged: boolean
-  /** 마지막에 연 시각. 프로젝트 번호나 'file:경로'로 적는다. 저장소가 아니라 이 앱의 기록이다. */
   opened: Record<string, string>
-  /** 프로젝트를 다시 열 때 이어서 볼 조건과 칸. */
   left: Record<string, { conditions: Conditions; point: Cell | null }>
+  terrain: TerrainSettings
 }
 
-export type EngineState =
+type EngineState =
   | { kind: 'starting' }
   | { kind: 'ready' }
   | { kind: 'missing' }
   | { kind: 'stopped'; error: EngineError }
 
-export type Page = { name: 'home' } | { name: 'project'; id: string } | { name: 'velocity' } | { name: 'file' } | { name: 'catalog' } | { name: 'settings' }
+type Page = { name: 'home' } | { name: 'project'; id: string } | { name: 'velocity' } | { name: 'file' } | { name: 'catalog' } | { name: 'settings' }
 
-export interface Toast {
+interface Toast {
   id: number
   tone: 'good' | 'caution' | 'bad' | 'plain'
   title: string
@@ -49,14 +47,13 @@ interface AppStore {
   projects: ProjectIndex | null
   projectsError: EngineError | null
   page: Page
-  /** 작업 표시줄까지 덮은 전체 화면. */
   full: boolean
   toasts: Toast[]
 }
 
-/** 설정을 다 읽기 전에도 색이 맞도록 네이티브 창이 저장된 주제를 주소에 붙여 준다. */
 const defaults: Settings = {
-  theme: (/^#(light|dark)$/.exec(location.hash)?.[1] as Theme | undefined) ?? 'system', motion: 'system', workspace: null, python: null, timeoutSeconds: null, folded: false, merged: false, opened: {}, left: {}
+  theme: (/^#(light|dark)$/.exec(location.hash)?.[1] as Theme | undefined) ?? 'system', motion: 'system', workspace: null, python: null, timeoutSeconds: null, folded: false, merged: false, opened: {}, left: {},
+  terrain: { files: [], emphasis: 0, raised: {} }
 }
 
 export const useApp = create<AppStore>(() => ({
@@ -76,16 +73,13 @@ export function updateSettings(patch: Partial<Settings>) {
 let toastId = 0
 export function toast(content: Omit<Toast, 'id'>, seconds = content.tone === 'bad' ? 12 : 6) {
   const id = ++toastId
-  // 잘 끝났다는 알림은 마지막 것 하나면 된다. 문제를 알리는 것은 스스로 사라질 때까지 남긴다.
   set({ toasts: [...get().toasts.filter((item) => item.tone === 'bad').slice(-2), { ...content, id }] })
   setTimeout(() => dismissToast(id), seconds * 1000)
 }
 export const dismissToast = (id: number) => set({ toasts: get().toasts.filter((item) => item.id !== id) })
 
-/** 지도 한 조각의 칸 수. 엔진의 한도가 이보다 작으면 지도를 읽을 수 없다. 구역 수의 한도를 말하지 않는 엔진도 이 화면과 맞지 않는다. */
 const PREVIEW_CELLS = 256 * 256
 const connected = new Set<() => void>()
-/** 엔진이 새로 연결될 때마다 다시 읽어야 하는 화면이 등록한다. */
 export function onConnected(listener: () => void) { connected.add(listener); return () => void connected.delete(listener) }
 
 let currentEpoch = -1
@@ -111,7 +105,6 @@ export async function startEngine(patch: { offline?: boolean } = {}) {
     void loadProjects()
     connected.forEach((listener) => listener())
   } catch (error) {
-    // 엔진이 먼저 끝났다면 그 이유가 더 정확하다.
     if (get().engine.kind === 'starting') set({ engine: { kind: 'stopped', error: asError(error) } })
   }
 }
@@ -123,7 +116,7 @@ onHost('engine.exit', ({ epoch, code, detail }) => {
     try {
       const parsed = JSON.parse(line) as { code?: string; message?: string }
       if (parsed.code) { error = new EngineError(parsed.code, parsed.message ?? ''); break }
-    } catch { /* 진단 문장은 JSON이 아닐 수 있다. */ }
+    } catch { }
   }
   set({ engine: { kind: 'stopped', error } })
   disconnect()

@@ -7,13 +7,11 @@ import { Check, Field, NumberInput, Popover, Thumb } from '../ui/kit'
 import { useDock } from './DatePlot'
 import { ms } from './plot'
 
-/** 손잡이 아래의 날짜. 두 손잡이가 가까우면 서로 비키고, 기간 밖에 자리가 남으면 자료의 처음과 마지막 날도 옅게 적는다. */
 function Stamps({ low, high, room, start, end, dates }: { low: number; high: number; room: number; start: string | null; end: string; dates: string[] }) {
   const gap = 88, middle = Math.min(room - gap / 2, Math.max(gap / 2, (low + high) / 2)), [from, to] = !start || high - low >= gap ? [low, high] : [middle - gap / 2, middle + gap / 2]
   return <>{from > gap && <span className="stamp faint" style={{ left: 0 }}>{dates[0]}</span>}{start && <span className="stamp" style={{ left: from }}>{start}</span>}<span className="stamp" style={{ left: to }}>{end}</span>{to < room - gap && <span className="stamp faint" style={{ left: room }}>{dates.at(-1)}</span>}</>
 }
 
-/** 점은 실제로 관측한 날이고, 두 손잡이가 기간이다. 손잡이는 관측한 날에만 놓인다. */
 export function Period({ item, conditions: c }: { item: Dataset; conditions: Conditions }) {
   const { dates } = item, [track, { width: room }] = useSize<HTMLDivElement>(), fresh = useRef(true), single = c.measure === 'epoch', { plot, dock } = useLayout()
   const chart = useCallback((element: HTMLElement | null) => useDock.setState({ chart: element, dates: [dates[0]!, dates.at(-1)!] }), [item.id]), readout = useCallback((element: HTMLElement | null) => useDock.setState({ readout: element }), [])
@@ -29,7 +27,6 @@ export function Period({ item, conditions: c }: { item: Dataset; conditions: Con
   const drag = (side: 'start' | 'end') => (clientX: number) => {
     const { left, width } = track.current!.getBoundingClientRect(), raw = (clientX - left) / width * 100
     const place = Math.max(side === 'end' && !single ? at(c.start) + 1 : 0, Math.min(side === 'start' ? at(c.end) - 1 : 100, raw))
-    // 손잡이는 손을 따라오고, 조건은 가장 가까운 관측일로만 바뀐다.
     setPull({ side, at: place })
     if (move(side, dates.reduce((best, date, index) => Math.abs(at(date) - place) < Math.abs(at(dates[best]!) - place) ? index : best, 0), !fresh.current)) fresh.current = false
   }

@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { dirname, join, resolve } from 'node:path'
+import { keepFrames } from './frames.mjs'
 import { discard, enginePath, fresh, root, tell } from './assemble.mjs'
 import { fileURLToPath } from 'node:url'
 
@@ -28,14 +29,14 @@ export function children(pid) {
 export const sameEngine = (pid) => children(pid).some((item) => item.path?.toLowerCase() === resolve(engineExe).toLowerCase())
 export const folder = (name = '자료 폴더') => join(fresh('satsonar 확인 '), name)
 
-export async function launch({ data = folder(), env = {}, args = [], exe = join(dist, 'SatSonar.exe') } = {}) {
+export async function launch({ data = folder(), env = {}, args = [], flags = '', exe = join(dist, 'SatSonar.exe') } = {}) {
   mkdirSync(data, { recursive: true })
   // 저장 창은 늘 이번 확인의 임시 폴더에서 열린다. 이름을 잘못 적어도 다른 곳에 파일이 생기지 않는다.
   const out = join(dirname(data), '저장'), settings = join(data, 'SatSonar.settings.json')
   mkdirSync(out, { recursive: true })
   if (!existsSync(settings)) writeFileSync(settings, JSON.stringify({ exports: out }))
   const port = await freePort()
-  const child = spawn(exe, ['--data-dir', data, ...args], { env: { ...process.env, SATSONAR_ENGINE_PATH: '', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`, ...env }, stdio: 'ignore' })
+  const child = spawn(exe, ['--data-dir', data, ...args], { env: { ...process.env, SATSONAR_ENGINE_PATH: '', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} ${flags}`, ...env }, stdio: 'ignore' })
   tell('앱', child.pid)
   // 강제로 끝낸 프로세스에는 종료 코드가 없고 신호만 남는다.
   const over = () => child.exitCode !== null || child.signalCode !== null
@@ -47,6 +48,8 @@ export async function launch({ data = folder(), env = {}, args = [], exe = join(
   }
   let page
   for (let i = 0; !page && i < 80; i++) { page = browser.contexts()[0]?.pages().find((item) => item.url().startsWith('https://satsonar.app/')); if (!page) await sleep(100) }
+  await page.addInitScript(keepFrames)
+  await page.evaluate(keepFrames)
   const errors = []
   page.on('pageerror', (error) => errors.push(String(error)))
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })

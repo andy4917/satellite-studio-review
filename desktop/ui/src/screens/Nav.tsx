@@ -4,14 +4,13 @@ import { fileName } from '../engine/text'
 import { fill, go, updateSettings, useApp } from '../state/app'
 import { browse, openPath, useOpen } from '../state/open'
 import { openProject, show, useStudy } from '../state/study'
-import { readThumb, useKept } from '../state/thumbs'
+import { lookOf, readThumb, useKept } from '../state/thumbs'
 import { cx, useLayout, useLinger, useScheme } from '../ui/env'
 import { Mark } from '../ui/kit'
 import { morph } from '../ui/morph'
 import { goHome, TOOLS } from './Study'
 
 export interface Entry { key: string; name: string; open: () => void }
-/** 이 저장소의 프로젝트와, 프로젝트 없이 바로 연 속도 지도. 최근에 연 것이 앞이다. */
 export function useEntries(): Entry[] | null {
   const projects = useApp((state) => state.projects), opened = useApp((state) => state.settings.opened)
   return projects && [
@@ -30,7 +29,6 @@ export function Nav({ onFind }: { onFind: () => void }) {
   useEffect(() => setPeek(false), [page, panel, narrow])
   const here = page.name === 'project' ? page.id : page.name === 'velocity' && velocity ? `file:${velocity.path}` : null
   useEffect(() => setShut(false), [here, panel])
-  // 연 순서로 목록이 뒤바뀌면 방금 누른 자리를 놓친다. 이미 보이는 것은 그 자리에 두고 새로 연 것만 위에 더한다.
   const order = useRef<string[]>([])
   if (entries) order.current = [...entries.filter((entry) => !order.current.includes(entry.key)).map((entry) => entry.key), ...order.current.filter((key) => entries.some((entry) => entry.key === key))]
   const recent = order.current.slice(0, page.name === 'project' ? 5 : 8).map((key) => entries!.find((entry) => entry.key === key)!)
@@ -46,7 +44,7 @@ export function Nav({ onFind }: { onFind: () => void }) {
       {recent.length > 0 && <ul aria-label="최근 지도">{recent.map((entry) => {
         const thumb = readThumb(entry.key), active = entry.key === here, grown = active && page.name === 'project' && !!project && !shut
         return <li key={entry.key}>
-          <Item icon={thumb ? <img src={thumb.src[scheme]} alt="" className={thumb.coarse ? 'coarse' : undefined} /> : <i className="hatch" />} label={entry.name} folded={!open} current={active && !grown} branch={entry.key.startsWith('file:') ? undefined : grown}
+          <Item icon={thumb ? <img src={thumb.src[scheme]} alt="" className={lookOf(thumb)} /> : <i className="hatch" />} label={entry.name} folded={!open} current={active && !grown} branch={entry.key.startsWith('file:') ? undefined : grown}
             onClick={() => { if (!active) entry.open(); else if (panel) morph(() => show(null)); else if (page.name === 'project') setShut(!shut) }} />
           <Branch>{grown && <>
             <li><Item icon={<MapIcon size={17} />} label="지도" folded={!open} current={!panel} onClick={() => morph(() => show(null))} /></li>
@@ -62,12 +60,11 @@ export function Nav({ onFind }: { onFind: () => void }) {
   )
 }
 
-/** 연 지도의 화면들. 가지가 위에서부터 뻗어 나오고, 닫히면 끝에서부터 거둬진다. */
 function Branch({ children }: { children: React.ReactNode }) {
   const [shown, leaving] = useLinger(children, 300)
   return shown ? <div className={cx('tree', leaving && 'leaving')} inert={leaving}><ul>{shown}</ul></div> : null
 }
 
-function Item({ icon, label, folded, current, branch, hint, disabled, onClick }: { icon: React.ReactNode; label: string; folded: boolean; current?: boolean; /** 아래에 가지가 있는 줄. 펼쳐져 있으면 참이다. */ branch?: boolean; hint?: string; disabled?: boolean; onClick: () => void }) {
+function Item({ icon, label, folded, current, branch, hint, disabled, onClick }: { icon: React.ReactNode; label: string; folded: boolean; current?: boolean; branch?: boolean; hint?: string; disabled?: boolean; onClick: () => void }) {
   return <button type="button" className="item" aria-expanded={branch} aria-current={current ? 'page' : undefined} aria-label={label} aria-disabled={disabled || undefined} data-tip={folded ? label : hint} onClick={() => { if (!disabled) onClick() }}><span className="icon">{icon}</span><b>{label}</b>{branch !== undefined && <ChevronRight size={14} className="twig" aria-hidden />}</button>
 }

@@ -19,7 +19,7 @@ const { work, folder: files } = inputs()
 const data = folder(), app = await launch({ data }), h = hands(app), { page, button, nav, summary, step } = h
 /** 사람이 보는 대로 바탕 위에 지도와 표시를 겹쳐, 8화소 네모마다 평균 색을 적어 둔다. 브라우저가 그리는 방식을 바꾸면 글자 가장자리의 화소가 조금 달라지므로 화소를 하나씩 견주지 않는다. */
 const keep = (name) => page.evaluate((name) => {
-  const all = [...document.querySelectorAll('.map-canvas canvas')], { width, height } = all[0], g = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true })
+  const all = window.__layers(), { width, height } = all[0], g = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true })
   g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--pane'); g.fillRect(0, 0, width, height); all.forEach((layer) => g.drawImage(layer, 0, 0))
   const { data } = g.getImageData(0, 0, width, height), across = Math.ceil(width / 8), sum = new Float32Array(across * Math.ceil(height / 8) * 4)
   for (let y = 0, p = 0; y < height; y++) for (let x = 0; x < width; x++, p += 4) { const at = ((y >> 3) * across + (x >> 3)) * 4; for (let c = 0; c < 3; c++) sum[at + c] += data[p + c]; sum[at + 3]++ }

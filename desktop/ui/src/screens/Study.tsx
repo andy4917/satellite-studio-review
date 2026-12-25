@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Dataset, Project } from '../engine/contract'
 import { host } from '../engine/host'
 import { bytes, component, count, direction, fileName, MEASURES, missingReference, NOTES, num, place, signed, SUPPORTS, type Measure } from '../engine/text'
+import type { Scheme } from '../map/colour'
 import { aspectOf, coordinates, isGeographic } from '../map/grid'
 import type { Hover } from '../map/renderer'
 import { useMissing, useScale } from '../map/scale'
@@ -21,6 +22,7 @@ import { Readout, useDock } from './DatePlot'
 import { PointPlot, TopPlot, usePoint } from './Focus'
 import { JobsPanel, Records } from './Jobs'
 import { Pane } from './Pane'
+import { Height } from './Relief'
 import { Period } from './Period'
 import { ms } from './plot'
 import { Saving } from './Saving'
@@ -28,10 +30,9 @@ import { Missing, Overview, Scale } from './Scale'
 import { Compared, DecomposePanel, RegionsPanel, SlopePanel } from './Tools'
 import { NOT_DRAWN } from './Undrawn'
 
-/** 보고 있던 지도를 접어 처음 화면의 제자리로 돌려보낸다. */
 export function goHome(key: string) {
   const thumb = readThumb(key), from = spot.read?.()
-  if (thumb && from) fold(key, thumb.src[document.documentElement.dataset.theme as 'light' | 'dark'], from)
+  if (thumb && from) fold(key, thumb.src[document.documentElement.dataset.theme as Scheme], from, !!thumb.relief)
   go({ name: 'home' })
 }
 
@@ -43,7 +44,6 @@ export function Study() {
   return <Sheet key={item.id} item={item} />
 }
 
-/** 자료를 넣기 전에 멈췄거나 원자료 처리만 한 지도. 처리한 시계열은 기록에서 연다. */
 function Bare({ project: { id, name } }: { project: Project }) {
   const jobs = useStudy((state) => state.jobs.length)
   return <main className="pane alone"><div className="ask"><h1>{name}</h1><p>이 지도에는 아직 자료가 없습니다.</p><div className="row"><Button kind={jobs ? 'plain' : 'primary'} label="자료 더하기" icon={<Plus size={16} />} onClick={() => void browse({ id, name })} /></div>{jobs > 0 && <Records />}</div></main>
@@ -63,7 +63,6 @@ function Sheet({ item }: { item: Dataset }) {
     const abort = new AbortController()
     let next: GridSource | null = null
     setFailure(null)
-    // 손잡이를 끄는 동안 지나간 조건은 계산하지 않는다. 앞의 지도는 새 값이 올 때까지 남는다.
     const timer = setTimeout(async () => {
       try {
         next = saved ? await resultSource(project!.id, saved.id, item, jobConditions(saved)!, abort.signal) : previewSource(project!.id, item, conditions)
@@ -117,7 +116,7 @@ function Sheet({ item }: { item: Dataset }) {
       marks={<>{several && <span className="which-file">{fileName(item.input.path)}</span>}{example && <span className="chip">가상 자료</span>}</>}
       picking={picking} onUnpick={() => morph(() => setStudy({ picking: null }))}
       onSelect={(cell, additive) => { const turn = () => additive ? pin(cell) : select(cell); if (!point || additive) morph(turn); else turn() }} onMove={select} onHover={setHover} onEscape={() => morph(() => select(null))} problem={failure} remedy={broken ? { label: '다시 계산하기', run: recalculate } : null} onRetry={() => setAttempt(attempt + 1)}
-      onWhole={(src) => keepThumb(project!.id, { src, shape: grid.height * aspect / grid.width, name: project!.name, measure: conditions.measure, component: item.component, start: conditions.start, end: conditions.end, example: example === true, coarse: grid.width < 200, limit: scaling.scale.limit, missing: missing! })}
+      onWhole={(made) => keepThumb(project!.id, { ...made, name: project!.name, measure: conditions.measure, component: item.component, start: conditions.start, end: conditions.end, example: example === true, coarse: grid.width < 200, limit: scaling.scale.limit, missing: missing! })}
       bottom={<Period item={item} conditions={conditions} />} rise={dated ? dock : 60}
       side={<>
         <Card className={cx('controls', panel && 'brief')} label="조절">
@@ -141,7 +140,6 @@ function Sheet({ item }: { item: Dataset }) {
 
 export const TOOLS = { compare: '현장 대조', slope: '비탈면', regions: '구역', decompose: '방향 나누기', jobs: '기록' }
 
-/** 지도의 이름. 누르면 이 지도에 든 자료와 그 원본이 보인다. */
 function Title({ item }: { item: Dataset }) {
   const { project } = useStudy(), { id, name, datasets } = project!, { grid, input, sources } = item, whole = sources.find((entry) => entry.path === input.path)
   return <Popover className="title" label="이 지도의 자료" trigger={<h1>{name}</h1>}>{(close) => <>
@@ -163,7 +161,6 @@ function Title({ item }: { item: Dataset }) {
 
 const MEANINGS: Record<Measure, string> = { velocity: '관측값에 맞춘 직선의 기울기', change: '종료일 값에서 시작일 값을 뺀 것', epoch: '고른 날까지 쌓인 움직임' }
 
-/** 고른 칸 하나의 값과 그 값이 나온 관측. */
 function Point(props: { item: Dataset; conditions: Conditions; point: Cell; source: GridSource | null }) {
   const { item, conditions, point } = props, { shown, stale, series, error } = usePoint(props)
   if (error) return <Readout><Head point={point} /><Trouble error={error} /></Readout>
@@ -180,7 +177,7 @@ function Point(props: { item: Dataset; conditions: Conditions; point: Cell; sour
     <PointPlot {...props} />
   </>
 }
-const Head = ({ point, at, epsg }: { point: Cell; at?: string | null; epsg?: number }) => <header><h2>{place(point)}{at && <small data-tip={`칸 가운데의 좌표, EPSG ${epsg}`}>{at}</small>}</h2>
+const Head = ({ point, at, epsg }: { point: Cell; at?: string | null; epsg?: number }) => <header><h2>{place(point)}{at && <small data-tip={`칸 가운데의 좌표, EPSG ${epsg}`}>{at}</small>}<Height cell={point} /></h2>
   <Button kind="quiet" label="다른 칸과 비교" icon={<Plus size={16} />} onClick={() => morph(addPin)} /><Button kind="quiet" label="고른 칸 닫기" icon={<X size={16} />} onClick={() => morph(() => select(null))} /></header>
 
 function Reference({ item, conditions: c, native, point }: { item: Dataset; conditions: Conditions; native: ReturnType<typeof nativeOf>; point: Cell | null }) {
@@ -200,20 +197,17 @@ function LineOfSight({ split }: { split: boolean }) {
   return <><p>위성과 땅 사이의 거리가 변한 양입니다. <strong>가까워지면 +</strong>입니다. 땅이 옆으로 움직여도 값이 바뀌므로 땅이 가라앉은 양과는 다릅니다.</p>{!split && <p>다른 궤도의 자료를 더하면 동서와 수직으로 나눌 수 있습니다.</p>}</>
 }
 
-/** 되돌리기, 내보내기, 저장. 저장은 지도를 앱 안에 남기고, 내보내기는 이 PC에 파일을 만든다. 저장하지 않은 지도를 내보내면 저장부터 하고 이어 간다. */
-function Save({ conditions, broken, hollow }: { conditions: Conditions; /** 저장한 파일이 저장할 때와 다르다. */ broken: boolean; /** 다 읽었지만 값이 있는 칸이 하나도 없다. */ hollow: boolean }) {
+function Save({ conditions, broken, hollow }: { conditions: Conditions; broken: boolean; hollow: boolean }) {
   const { saving, jobs, past, seen, zipping } = useStudy(), engine = useApp((state) => state.engine.kind), saved = savedFor(jobs, conditions)
   const failed = saving?.stage === 'failed' && sameConditions(saving.conditions, conditions) ? saving.error : null
   const row = useRef<HTMLDivElement>(null), pressed = useRef(0), busy = saving !== null && saving.stage !== 'failed' || zipping, [asked, setAsked] = useState(false)
   const kept = !!saved && !broken, blocked = (broken ? '다시 계산한 뒤에 저장할 수 있습니다.' : cannotSave({ seen, conditions }, engine)) ?? (hollow ? '값이 있는 칸이 없어 저장할 수 없습니다.' : null)
-  // 키보드로 저장했다면 끝난 뒤 초점을 같은 자리의 단추로 돌려준다.
   useEffect(() => {
     if (busy || !pressed.current) return
     const at = pressed.current
     pressed.current = 0
     if (document.activeElement === document.body || document.activeElement?.matches('.card')) [...row.current!.querySelectorAll<HTMLElement>(':scope > button')].at(at)?.focus({ preventScroll: true })
   }, [busy])
-  // 내보내기 목록은 저장을 마친 자리에서 한 번만 스스로 열린다.
   useEffect(() => { if (!busy) setAsked(false) }, [busy])
   return <>
     <Reveal>{!busy && failed && <Trouble error={failed} />}</Reveal>

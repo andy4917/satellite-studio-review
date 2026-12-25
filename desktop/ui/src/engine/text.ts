@@ -1,12 +1,11 @@
 import type { JobRecord, PixelSeries, StudyPlan } from './contract'
 import type { EngineError } from './client'
 
-export type Network = PixelSeries['network']
+type Network = PixelSeries['network']
 export type Measure = StudyPlan['period']['measure']
-export type Note = StudyPlan['notes'][number]
+type Note = StudyPlan['notes'][number]
 
 const formats = new Map<number, Intl.NumberFormat>()
-/** 부호가 뜻을 갖는 값이므로 하이픈 대신 빼기 기호를 쓴다. 정확히 0일 때만 0으로 적는다. */
 export function num(value: number, digits = 1): string {
   if (value !== 0 && Math.abs(value) < 0.5 * 10 ** -digits) return value < 0 ? `> −${(10 ** -digits).toFixed(digits)}` : `<${(10 ** -digits).toFixed(digits)}`
   let format = formats.get(digits)
@@ -30,14 +29,13 @@ export const MEASURES: Record<Measure, { name: string; short: string }> = {
   epoch: { name: '관측일 변위', short: '변위' }
 }
 
-export const COMPONENTS: Record<string, { name: string; short: string; positive: string; negative: string; less: string; more: string }> = {
+const COMPONENTS: Record<string, { name: string; short: string; positive: string; negative: string; less: string; more: string }> = {
   los: { name: '위성 방향', short: '위성 방향', positive: '위성 쪽', negative: '위성 반대쪽', less: '멀어짐', more: '가까워짐' },
   up: { name: '수직 방향', short: '수직', positive: '위', negative: '아래', less: '내려감', more: '올라감' },
   east: { name: '동서 방향', short: '동서', positive: '동쪽', negative: '서쪽', less: '서쪽', more: '동쪽' }
 }
 export const component = (name: string) => COMPONENTS[name] ?? { name, short: name, positive: '+', negative: '−', less: '−', more: '+' }
 
-/** 부호가 뜻하는 방향만 말한다. 위성 방향 값을 침하라고 바꿔 말하지 않는다. */
 export function direction(name: string, measure: Measure, value: number): string {
   if (value === 0) return { velocity: '어느 한쪽으로 움직이고 있지 않습니다', change: '시작일과 종료일의 값이 같습니다', epoch: '쌓인 움직임이 0입니다' }[measure]
   const toward = value > 0, side = toward ? '+' : '−', [now, moved, stands] = name === 'los' ? (toward ? ['위성에 가까워지고', '위성에 가까워졌', '위성에 가까워져'] : ['위성에서 멀어지고', '위성에서 멀어졌', '위성에서 멀어져'])
@@ -54,7 +52,6 @@ export const NETWORKS: Record<Network, { name: string; detail: string; usable: b
   disconnected: { name: '관측망 끊김', detail: '관측한 날이 서로 이어지지 않아 분석에서 뺐습니다.', usable: false },
   notApplicable: { name: '해당 없음', detail: '두 자료를 나눠 만든 값이라 관측망을 따지지 않습니다.', usable: true }
 }
-/** 값이 있거나 없는 이유. 앞에 있는 원인이 먼저 적용된 것이다. */
 export const SUPPORT_ORDER = [
   'observed', 'maskExcluded', 'coherenceExcluded', 'networkMissing', 'networkDisconnected', 'referenceUnavailable', 'noObservation', 'insufficientObservations'
 ] as const
@@ -72,7 +69,6 @@ export const SUPPORTS: Record<Support, { name: string; detail: string }> = {
   insufficientObservations: { name: '관측 수 부족', detail: '관측은 있지만 계산하기에는 수가 모자랍니다.' }
 }
 
-/** 원본에 없는 것만 말한다. 사용자가 정한 기준은 원본에 적힌 것이 아니지만 빠진 것도 아니다. */
 export function missingReference(plan: Pick<StudyPlan, 'origin' | 'relativeTo'>): { title: string; detail: string } {
   const { sourcePoint, date } = plan.origin, point = !sourcePoint && !plan.relativeTo?.point, day = !date && !plan.relativeTo?.date
   if (point && day) return { title: '원본에 기준점과 기준일이 적혀 있지 않습니다', detail: '무엇과 비교한 움직임인지 알 수 없습니다. 다른 자료와 비교하기 전에 확인하세요.' }
@@ -80,7 +76,6 @@ export function missingReference(plan: Pick<StudyPlan, 'origin' | 'relativeTo'>)
   return { title: '원본에 기준일이 적혀 있지 않습니다', detail: `${sourcePoint ? '기준점은 적혀 있습니다. ' : ''}기간 변화와 연간 속도에는 영향이 없습니다. 관측일 변위를 다른 자료와 비교할 때만 확인하세요.` }
 }
 
-/** 이미 계산된 속도 파일의 칸 구분. 0은 원본에 적힌 값이라 따로 센다. */
 export const VELOCITY_ORDER = ['numeric', 'zero', 'noData', 'filtered'] as const
 export const VELOCITY_STATES: Record<(typeof VELOCITY_ORDER)[number], { name: string; detail: string }> = {
   numeric: { name: '값 있음', detail: '원본 파일에 적힌 속도입니다.' },
@@ -117,7 +112,7 @@ const STAGES: Record<string, string> = {
 }
 export const stage = (job: JobRecord) => STAGES[job.progress.stage] ?? '처리하고 있습니다'
 
-export type JobPhase = 'waiting' | 'running' | 'cancelling' | 'done' | 'caution' | 'cancelled' | 'interrupted' | 'failed'
+type JobPhase = 'waiting' | 'running' | 'cancelling' | 'done' | 'caution' | 'cancelled' | 'interrupted' | 'failed'
 export function phase(job: JobRecord, caution = false): JobPhase {
   switch (job.status) {
     case 'accepted': return job.cancellationRequested ? 'cancelling' : 'waiting'
@@ -171,6 +166,13 @@ const ERRORS: Record<string, Explanation> = {
   cancelled: { title: '취소했습니다', action: '저장된 결과가 없습니다.' },
   needs_map: { title: '현장 기록은 지도와 함께 씁니다', action: '대조할 지도를 연 다음 이 파일을 놓으세요.' },
   offline: { title: '온라인 검색이 꺼져 있습니다', action: '온라인 검색을 켜면 찾을 수 있습니다. 이 PC에 있는 자료는 그대로 쓸 수 있습니다.' },
+  graphics_unavailable: { title: '이 PC에서는 지도를 그릴 수 없습니다', action: '그래픽 드라이버를 새로 설치하면 볼 수 있습니다. 값은 표로 볼 수 있습니다.' },
+  map_too_large: { title: '지도가 커서 한 번에 그릴 수 없습니다', action: '일부 영역만 다시 여세요. 값은 표로 볼 수 있습니다.' },
+  terrain_no_overlap: { title: '이 지도가 있는 곳의 높이가 없습니다', action: '이 지역이 들어 있는 높이 파일을 고르세요.' },
+  terrain_unit_invalid: { title: '높이 파일이 아닙니다', action: '미터나 피트로 적힌 높이 파일을 고르세요.' },
+  terrain_unit_conflict: { title: '파일에 적힌 단위와 다릅니다', action: '높이 파일을 다시 고르세요.' },
+  terrain_crs_required: { title: '높이 파일에 좌표계가 없습니다', action: '좌표계가 적힌 높이 파일을 고르세요.' },
+  aster_dem_invalid: { title: '높이가 아니라 관측 수가 든 파일입니다', action: '이름이 _dem으로 끝나는 파일을 고르세요.' },
   engine_not_configured: { title: '처리 프로그램이 없습니다', action: '설정에서 MintPy가 설치된 Python 실행 파일을 고르세요.' },
   engine_start_failed: { title: '처리 프로그램을 시작하지 못했습니다', action: '설정한 실행 파일과 설치 상태를 확인하세요.' },
   timeout: { title: '정한 시간을 넘겼습니다', action: '범위를 줄이거나 다시 시도하세요.' },
@@ -216,7 +218,7 @@ const DETAILS: Array<[RegExp, string]> = [
   [/do not bracket the chosen boundary/, '구간이 바뀌는 날의 앞뒤에 관측이 없습니다. 기간을 관측일 안으로 맞추세요.']
 ]
 
-export interface ErrorText { title: string; action: string; detail: string; code: string }
+interface ErrorText { title: string; action: string; detail: string; code: string }
 export function explain(error: Pick<EngineError, 'code' | 'message'>): ErrorText {
   const base = ERRORS[error.code]
     ?? (error.code.startsWith('survey_') ? { title: '현장 기록을 읽지 못했습니다', action: '파일을 고친 뒤 다시 고르세요.' }
@@ -224,7 +226,6 @@ export function explain(error: Pick<EngineError, 'code' | 'message'>): ErrorText
       : error.code.startsWith('catalog_') ? { title: '위성자료를 조회하지 못했습니다', action: '조건을 확인하고 다시 시도하세요.' }
       : { title: '처리하지 못했습니다', action: '다시 시도하세요. 계속되면 앱을 닫았다가 다시 여세요.' })
   const known = DETAILS.find(([pattern]) => pattern.test(error.message))?.[1]
-  // 무엇이 틀렸는지는 엔진의 한국어 설명이 더 정확하다. 할 일이 정해진 오류는 그 행동을 보여준다.
   // 한국어 폴더 이름이 든 경로 때문에 영어 설명을 한국어로 여기지 않는다.
   const message = error.message.replace(/[A-Za-z]:\\(?:[^\\/:*?"<>|\r\n]+\\)*/g, ''), specific = !(error.code in ERRORS) || ['invalid_data', 'invalid_argument', 'too_large', 'catalog_invalid_query', 'plan_changed'].includes(error.code)
   const spoken = message.replace(/필수 열 (\S+?)[이가] 없습니다/, '이름이 $1인 열이 없습니다').replaceAll(' · ', ', ')

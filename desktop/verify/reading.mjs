@@ -20,7 +20,7 @@ const watch = (page) => page.evaluate(() => {
   CanvasRenderingContext2D.prototype.fillText = function (text, x, y, ...rest) {
     words.add(String(text))
     if (/^550 /.test(this.font) && /^[+−]?[\d,.]+$/.test(text)) {
-      const at = this.getTransform(), half = this.measureText(text).width / 2 + 7, height = parseFloat(this.font.slice(4)) * 0.4, seen = [[-half, 0], [half, 0], [0, -height - 6], [0, height + 6]].map(([dx, dy]) => { const point = at.transformPoint({ x: x + dx, y: y + dy }); return [...this.getImageData(Math.round(point.x), Math.round(point.y), 1, 1).data] })
+      const at = this.getTransform(), half = this.measureText(text).width / 2 + 7, height = parseFloat(this.font.slice(4)) * 0.4, seen = [[-half, 0], [half, 0], [0, -height - 6], [0, height + 6]].map(([dx, dy]) => { const point = at.transformPoint({ x: x + dx, y: y + dy }); return [...window.__layers()[0].getContext('2d').getImageData(Math.round(point.x), Math.round(point.y), 1, 1).data] })
       const track = document.querySelector('.track'), thumb = document.querySelector('.track [role=slider]:last-of-type')
       ink.push({ text, seen, frame: document.timeline.currentTime, legend: track && getComputedStyle(track).backgroundImage, far: Number(thumb?.getAttribute('aria-valuemax')), limit: Number(thumb?.getAttribute('aria-valuenow')) })
     }

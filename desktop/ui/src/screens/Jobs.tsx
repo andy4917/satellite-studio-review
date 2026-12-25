@@ -8,9 +8,7 @@ import { Button, Swap } from '../ui/kit'
 import { morph } from '../ui/morph'
 import { Files, Running, ToolHead } from './Tools'
 
-/** ZIP으로 묶은 지도. */
 const mapOf = (job: JobRecord, jobs: JobRecord[]) => jobs.find((entry) => entry.id === (job.parameters as StudyExport).sourceJobId)
-/** 무엇을 한 작업인지 한 줄로. 지도는 조건이 곧 이름이다. */
 function what(job: JobRecord, jobs: JobRecord[]): string {
   const c = jobConditions(job)
   if (job.process === 'study.export') { const map = mapOf(job, jobs), focus = map && focusOf(map); return `ZIP${map ? ` ${what(map, jobs)}` : ''}${focus ? `, ${place(focus)}` : ''}` }

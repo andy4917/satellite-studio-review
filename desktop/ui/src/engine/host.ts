@@ -1,4 +1,3 @@
-/** 네이티브 창과의 연결. 엔진이 보낸 줄은 해석하지 않고 그대로 넘겨받는다. */
 
 interface WebView {
   postMessage(message: string): void
@@ -10,7 +9,7 @@ declare global {
   interface Window { chrome?: { webview?: WebView } }
 }
 
-export interface HostEvents {
+interface HostEvents {
   'engine.exit': { epoch: number; code: number; detail: string }
   drop: { paths: string[] }
   closing: Record<string, never>
@@ -29,7 +28,7 @@ export interface AppInfo {
   open: string | null
 }
 
-export type EngineStart =
+type EngineStart =
   | { state: 'started'; epoch: number; workspace: string; pid: number }
   | { state: 'missing'; epoch: number }
   | { state: 'blocked'; epoch: number; detail: string }
@@ -51,7 +50,7 @@ interface HostCalls {
   'window.title': { args: { title: string }; result: null }
 }
 
-export class HostError extends Error {
+class HostError extends Error {
   constructor(readonly code: string, message: string) { super(message) }
 }
 
@@ -60,7 +59,6 @@ const pending = new Map<number, { resolve: (value: never) => void; reject: (erro
 const listeners = new Map<string, Set<(data: never) => void>>()
 let sequence = 0
 let onLine: (epoch: number, line: string) => void = () => {}
-
 
 view?.addEventListener('message', ({ data }) => {
   if (data[0] === 'L') {
@@ -103,7 +101,6 @@ export const engineLines = {
   send(epoch: number, line: string) { view?.postMessage(`L${epoch}\t${line}`) }
 }
 
-/** 웹 화면은 끌어다 놓은 파일의 실제 경로를 볼 수 없다. 창이 경로를 돌려준다. */
 export function resolveDrop(files: FileList) {
   if (files.length) view?.postMessageWithAdditionalObjects('drop', files)
 }

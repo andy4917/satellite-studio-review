@@ -1,5 +1,4 @@
-/* 화면 틀은 흰색과 검은색뿐이다. 색은 잰 값에만 쓴다. */
-:root {
+:root, [data-theme=light] {
   --frame: #fafafa; --rule: #e3e3e3; --pane: #ffffff; --card: #ffffff; --ink: #0a0a0a; --ink-2: #666666; --ink-3: #a3a3a3; --line: rgb(0 0 0 / .09);
   --fill: #f3f3f3; --fill-2: #e6e6e6; --hatch: #c9c9c9; --thumb: #ffffff;
   --less: #b4470b; --more: #1a5fb0;
@@ -10,7 +9,7 @@
   --side: 320px; --out: cubic-bezier(.2, .8, .2, 1);
   color-scheme: light;
 }
-:root[data-theme=dark] {
+[data-theme=dark] {
   --frame: #0a0a0a; --rule: #2e2e2e; --pane: #141414; --card: #1e1e1e; --ink: #f5f5f5; --ink-2: #a3a3a3; --ink-3: #6e6e6e; --line: rgb(255 255 255 / .11);
   --fill: #2a2a2a; --fill-2: #363636; --hatch: #474747; --thumb: #f5f5f5;
   --less: #f59b57; --more: #74b3f2;
@@ -45,7 +44,6 @@ input, .note, .big, td { user-select: text; }
 .hatch, .tile img, .item img, .fold { background: repeating-linear-gradient(135deg, var(--hatch) 0 1.5px, transparent 1.5px 5px) var(--pane); }
 .hatch { display: inline-block; }
 
-/* 조작 */
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 14px; border-radius: 99px; background: var(--fill); font-weight: 500; white-space: nowrap; transition: background .12s, scale .12s var(--out); }
 .button:hover { background: var(--fill-2); }
 .button:active:not([aria-disabled]) { scale: .97; }
@@ -83,6 +81,9 @@ input, .note, .big, td { user-select: text; }
 .field input:focus { background: var(--card); border-color: var(--ink); outline: none; }
 .field input[aria-invalid] { border-color: var(--ink); }
 .field input::placeholder { color: var(--ink-2); }
+.field input[type=date] { padding: 0 11px 0 14px; font-size: 13px; }
+.field input::-webkit-calendar-picker-indicator { margin-left: 2px; padding: 0; opacity: .7; }
+.field input::-webkit-datetime-edit-fields-wrapper { padding: 0; }
 .number, .path-input { position: relative; display: flex; align-items: center; }
 .number:has(i) input { padding-right: 42px; text-overflow: ellipsis; }
 .form { display: contents; }
@@ -154,7 +155,6 @@ progress:indeterminate { background: linear-gradient(90deg, var(--fill-2) 0 30%,
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 5px; background: var(--ink-3) content-box; }
 
-/* 틀 */
 .app { display: grid; grid-template-columns: auto minmax(0, 1fr); height: 100%; }
 .nav { position: relative; z-index: 3; display: flex; flex-direction: column; gap: 2px; width: 216px; padding: 10px 8px; overflow: hidden; border-right: 1px solid var(--rule); background: var(--frame); transition: width .22s var(--out); }
 .nav.folded { width: 56px; }
@@ -185,7 +185,6 @@ progress:indeterminate { background: linear-gradient(90deg, var(--fill-2) 0 30%,
 .twig { flex: none; margin-left: auto; color: var(--ink-3); transition: rotate .24s var(--out), opacity .16s, color .2s; }
 [aria-expanded=true] > .twig { rotate: 90deg; color: var(--ink); }
 .folded .twig { opacity: 0; }
-/* 파일 트리처럼 위 줄의 그림 아래에서 줄기가 내려오고, 줄마다 가지가 뻗는다. 지금 화면까지 이르는 길은 진하다. */
 .tree { --x: 19px; --reach: 9px; --twig: color-mix(in srgb, var(--ink) 24%, var(--frame)); display: grid; grid-template: 1fr / minmax(0, 1fr); transition: grid-template-rows .3s var(--out); }
 .tree > ul { min-height: 0; overflow: clip; }
 .tree li { position: relative; padding: 2px 0 0 calc(var(--x) + var(--reach) + 2px); transition: padding .22s var(--out); }
@@ -209,11 +208,11 @@ progress:indeterminate { background: linear-gradient(90deg, var(--fill-2) 0 30%,
 .tree:not(.leaving) .item { transition-delay: 0s, var(--late, 0s), var(--late, 0s), 0s; }
 .tree:not(.leaving) li::before { transition-delay: 0s, var(--late, 0s), 0s, 0s; }
 .coarse { image-rendering: pixelated; }
+:is(.tile img, .item img, .fold).relief { background: none; }
 .pane { position: relative; overflow: hidden; background: var(--pane); }
 .pane.alone { display: grid; place-items: center; padding: 32px; overflow: auto; }
 .card { border-radius: 14px; background: var(--card); box-shadow: var(--lift); }
 
-/* 지도. 얇은 세로 선이 메뉴, 지도, 조작과 요약을 나누고, 그 안의 것은 둥근 조각이다. --right는 가운데가 끝나는 곳, --free는 지도가 가려지는 곳이다. */
 .study { --right: var(--side); --free: var(--side); }
 .study.merged { --right: 0px; }
 .map-canvas { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
@@ -221,8 +220,7 @@ progress:indeterminate { background: linear-gradient(90deg, var(--fill-2) 0 30%,
 :root:not([data-keys]) .card:focus-visible { outline: none; }
 .map-canvas:focus-visible { outline: none; }
 [data-keys] .map-canvas:focus-visible::after { content: ''; position: absolute; inset: 3px calc(var(--right) + 3px) 3px 3px; border: 2px solid var(--ink); border-radius: 8px; pointer-events: none; }
-.map-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .16s; }
-.map-canvas canvas.faded { opacity: .7; }
+.map-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .name { position: absolute; top: 12px; left: 18px; right: calc(var(--free) + 56px); height: 36px; display: flex; align-items: center; gap: 10px; pointer-events: none; transition: opacity .18s, visibility .18s; }
 .pane:has(> .picking-bar:not(.leaving)) > .name { opacity: 0; visibility: hidden; }
 .name h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; }
@@ -260,11 +258,17 @@ progress:indeterminate { background: linear-gradient(90deg, var(--fill-2) 0 30%,
 .controls h2 { font-size: 15px; }
 .zoom { position: absolute; right: calc(var(--right) + 12px); bottom: var(--floor); display: flex; padding: 2px; border-radius: 99px; background: var(--card); box-shadow: var(--lift); }
 .merge { position: absolute; top: 12px; right: calc(var(--right) + 8px); }
-.zoom .button { width: 34px; min-height: 32px; }
-/* 그래프가 아래로 내려가면 요약은 그 옆에 같은 높이로 놓인다. */
+.zoom :is(.button, .opener) { width: 34px; min-height: 32px; }
+.zoom .button[aria-pressed=true] { background: var(--fill-2); }
+.zoom .popover { position-area: top span-left; }
+.orbit { display: flex; }
+.orbit > :last-child, .orbit::after { margin-right: 4px; }
+.orbit .button > span { display: grid; place-items: center; }
+.ask-heights { position: absolute; right: calc(var(--right) + 12px); bottom: calc(var(--floor) + 48px); width: 300px; padding: 16px; }
+.merged .ask-heights { right: calc(var(--side) + 4px); }
+.ask-heights section { display: grid; gap: 12px; }
 .charted:not(.merged) .side .summary { margin-top: auto; }
 .charted:not(.merged) .side .summary > div { min-height: var(--rise); }
-/* 넓게 보는 동안 오른쪽은 조작만 남아 지도 위에 떠 있다. */
 .merged .merge { right: calc(var(--side) + 4px); }
 .merged .zoom { right: calc(var(--side) + 4px); }
 .merged .side { bottom: auto; max-height: calc(100% - var(--floor) + 12px); border: 0; background: none; pointer-events: none; }
@@ -305,7 +309,6 @@ button.line:hover { background: var(--fill); }
 .overview > p { margin-bottom: 6px; }
 .save { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .save > :is(.button, .opener):not(.only) { flex: 1 1 0; padding: 0 12px; }
-/* 기간을 끄는 동안 단추가 깜빡이지 않게, 잠깐 막힌 것은 겉모습에 드러내지 않는다. */
 :root:not([data-morph]) .card .save .button[aria-disabled] { transition: opacity .24s var(--out), translate .24s var(--out), background .12s .35s, color .12s .35s; }
 .save .opener { justify-content: center; min-height: 36px; background: var(--fill); }
 .save .opener:hover { background: var(--fill-2); }
@@ -385,7 +388,6 @@ thead th { color: var(--ink-2); font-size: 13px; }
 tr > :first-child { text-align: left; }
 tbody tr + tr { border-top: 1px solid var(--line); }
 
-/* 기간 */
 .period { position: absolute; left: 12px; right: calc(var(--right) + 12px); bottom: 12px; display: flex; flex-direction: column; justify-content: flex-end; overflow: clip; overflow-clip-margin: 1px; }
 .period .reach { flex: none; display: flex; align-items: center; gap: 24px; height: 60px; padding: 0 12px 0 20px; }
 .period strong { font-weight: 500; white-space: nowrap; }
@@ -427,7 +429,6 @@ tbody tr + tr { border-top: 1px solid var(--line); }
 .thumb > b { position: absolute; left: 50%; bottom: calc(100% + 8px); padding: 3px 9px; border-radius: 8px; background: var(--ink); color: var(--card); font-size: 13px; white-space: nowrap; translate: -50% 4px; opacity: 0; pointer-events: none; transition: opacity .12s, translate .15s var(--out); }
 .thumb.held > b, .thumb:focus-visible > b { opacity: 1; translate: -50% 0; }
 
-/* 읽기만 하는 화면 */
 .pane.page { overflow: auto; padding: 22px 32px 40px; display: grid; align-content: start; gap: 14px; }
 .page > * { width: min(720px, 100%); }
 .settings > div { display: grid; align-content: start; }
@@ -450,21 +451,48 @@ kbd { min-width: 28px; padding: 3px 8px; border-radius: 7px; background: var(--c
 .page thead th { position: sticky; top: -22px; background: var(--pane); }
 .page td, .page th { padding: 8px 0; }
 
-/* 위성자료 */
 .found { position: absolute; inset: 52px var(--side) 0 0; display: grid; grid-template-rows: minmax(160px, 2fr) auto minmax(0, 3fr); gap: 10px; padding: 0 18px 12px; }
 .found:has(> .middle) { grid-template-rows: 1fr; }
 .found > p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.start { display: grid; grid-template-columns: min(440px, 100%); justify-content: center; align-content: safe center; gap: 18px; padding: 60px 24px 36px; overflow: auto; }
-.start .found, .start .side { position: static; width: auto; padding: 0; overflow: visible; }
-.catalog.start .side { padding: 0; border: 0; background: none; }
-.start .found { display: block; }
-.start .middle { width: auto; }
+.found:has(> .chart) { grid-template-rows: minmax(0, 1fr) auto; }
+.found:has(> .sources) { grid-template-rows: minmax(0, 1fr); overflow: hidden auto; }
+.chart, .footprints { position: relative; min-width: 0; min-height: 0; overflow: hidden; border-radius: 14px; background: var(--frame); }
+.chart { cursor: crosshair; touch-action: none; }
+.chart svg, .footprints svg { display: block; }
+.ground line { stroke: var(--rule); }
+.ground .coast, .ground .border { fill: none; stroke: var(--ink-3); stroke-linejoin: round; pointer-events: none; }
+.ground .border { stroke-dasharray: 4 3; }
+.ground circle { fill: var(--ink-3); }
+.ground text { font-size: 12px; fill: var(--ink-2); text-anchor: middle; dominant-baseline: central; }
+.ground .city { fill: var(--ink); stroke: var(--frame); stroke-width: 3; paint-order: stroke; stroke-linejoin: round; }
+.footprints .ground { pointer-events: none; }
+.chart .mine { fill: var(--ink-2); stroke: var(--frame); stroke-width: 2; }
+.chart .on { fill: color-mix(in srgb, var(--ink), transparent 94%); stroke: var(--ink); stroke-width: 2; }
+.pin-here { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; pointer-events: none; transition: translate .28s var(--out), opacity .16s; }
+.pin-here.shown { opacity: 1; }
+.pin-here > i { position: absolute; left: -8px; top: -8px; width: 16px; height: 16px; border: 5px solid var(--ink); border-radius: 50%; background: var(--card); box-shadow: 0 0 0 2px var(--frame); scale: .4; transition: scale .24s var(--out); }
+.pin-here.shown > i { scale: 1; }
+.pin-here > b { position: absolute; left: 14px; top: 0; padding: 3px 10px; border-radius: 99px; background: var(--ink); color: var(--card); font-size: 13px; white-space: nowrap; translate: 0 -50%; }
+.pin-here.flip > b { left: auto; right: 14px; }
+.pin-here.quiet { transition: opacity .12s; }
+.pin-here.quiet > i { width: 12px; height: 12px; left: -6px; top: -6px; border-width: 3px; }
+.pin-here.quiet > b { background: var(--card); color: var(--ink); box-shadow: var(--lift); }
+.sources { align-self: safe center; justify-self: center; width: min(1200px, 100%); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 4px 2px 8px; }
+.sources button { width: 100%; height: 100%; display: grid; align-content: start; gap: 6px; padding: 12px 12px 14px; border-radius: 20px; box-shadow: var(--lift); background: var(--card); transition: box-shadow .16s, background .16s; }
+.sources button:not([aria-disabled]):hover { background: var(--fill); }
+.sources [aria-pressed=true] { box-shadow: 0 0 0 2px var(--ink); }
+.sources .picture { display: grid; place-items: center; height: clamp(150px, 40vh, 440px); margin-bottom: 6px; border-radius: 12px; background: var(--fill); }
+.sources svg[viewBox="0 0 172 84"] { width: min(300px, 74%); overflow: visible; }
+.sources path { fill: none; stroke: var(--ink-3); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sources circle, .sources rect { fill: var(--ink); }
+.sources strong { padding: 0 4px; }
+.turns { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 0 4px; font-size: 13px; color: var(--ink-2); }
+.needs { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .middle { place-self: center; display: grid; gap: 14px; width: min(380px, 100%); text-align: center; }
 .middle .trouble { text-align: left; }
-.footprints { min-width: 0; overflow: hidden; border-radius: 12px; background: var(--fill); }
-.footprints path { fill: color-mix(in srgb, var(--ink), transparent 95%); stroke: var(--ink-3); cursor: pointer; }
-.footprints path:hover { stroke: var(--ink); }
-.footprints .on { fill: color-mix(in srgb, var(--ink), transparent 85%); stroke: var(--ink); stroke-width: 2; pointer-events: none; }
+.footprints > svg > path { fill: transparent; stroke: var(--ink-3); cursor: pointer; }
+.footprints > svg > path:hover { stroke: var(--ink); }
+.footprints .on { fill: color-mix(in srgb, var(--ink), transparent 92%); stroke: var(--ink); stroke-width: 2; pointer-events: none; }
 .pairs line { stroke: var(--ink-3); }
 
 .command { margin-top: 14vh; width: min(520px, 90vw); padding: 0; overflow: hidden; }
@@ -478,7 +506,6 @@ kbd { min-width: 28px; padding: 3px 8px; border-radius: 7px; background: var(--c
 .command li.on { background: var(--fill); }
 .command p { padding: 14px 20px 18px; border-top: 1px solid var(--line); color: var(--ink-2); }
 
-/* 처음 화면 */
 .echo { position: absolute; left: 50%; top: 50%; overflow: visible; fill: none; stroke: var(--ink); }
 .echo g { opacity: var(--near); animation: spread .7s var(--late) var(--out) backwards; }
 @keyframes spread { from { opacity: 0; scale: .92; } }
@@ -529,13 +556,11 @@ dialog[open]::backdrop { opacity: 1; }
 .drop { position: fixed; inset: 8px; z-index: 9; display: grid; place-items: center; border: 2px dashed var(--ink); border-radius: 14px; background: color-mix(in srgb, var(--pane), transparent 10%); font-size: 24px; font-weight: 600; pointer-events: none; }
 @keyframes arrive { from { opacity: 0; } }
 
-/* 나타남과 사라짐은 짝이다. 물러나는 중에 다시 나타나면 하던 자리에서 되돌아온다. */
 .fade { transition: opacity .16s, transform .2s var(--out); }
 .fade.leaving { opacity: 0; }
 :is(.cut, .picking-bar).leaving { transform: translateY(-10px); }
 .on-map.leaving { transform: scale(.97); }
 @starting-style { .fade { opacity: 0; } :is(.cut, .picking-bar) { transform: translateY(-10px); } .on-map { transform: scale(.97); } }
-/* 끼어드는 줄은 앞의 틈까지 함께 펴지고 접혀 아래가 튀지 않는다. */
 .reveal { --gap: 12px; display: grid; grid-template: 1fr / minmax(0, 1fr); transition: grid-template-rows .24s var(--out), margin-top .24s var(--out), opacity .18s; }
 .reveal > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); min-height: 0; overflow: clip; overflow-clip-margin: 12px; }
 .popover .reveal { --gap: 14px; }
@@ -545,7 +570,6 @@ dialog[open]::backdrop { opacity: 1; }
 .page section > .reveal { width: min(480px, 100%); }
 .reveal.leaving { grid-template-rows: 0fr; margin-top: calc(-1 * var(--gap)); opacity: 0; }
 @starting-style { .reveal.moved { grid-template-rows: 0fr; margin-top: calc(-1 * var(--gap)); opacity: 0; } }
-/* 같은 자리에서 앞의 것과 새것이 겹쳐 바뀐다. 떠나는 것은 자리를 차지하지 않는다. */
 .swap { position: relative; }
 .swap > * { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; transition: opacity .16s, transform .2s var(--out); }
 .swap > .leaving { position: absolute; inset: 0 0 auto; opacity: 0; pointer-events: none; }
@@ -554,11 +578,9 @@ dialog[open]::backdrop { opacity: 1; }
 @starting-style { .swap.moved > * { opacity: 0; } .button .swap.moved > * { transform: scale(.6); } }
 .middle > .swap > * { gap: 14px; }
 .leaving, .leaving * { pointer-events: none; }
-/* 카드 안에 새로 생긴 것은 어디서든 아래에서 스며든다. 전환이 도는 동안에는 전환이 대신 움직인다. */
 :root:not([data-morph]) :is(.side .card > div, .turn, .form, .readout, .lines, .save, .icons, .pickers, .dock-plot, .welcome, .ask, .reasons) > :not(.reveal, .swap, .popover) { transition: opacity .24s var(--out), translate .24s var(--out), background .12s, color .12s; }
 @starting-style { :root:not([data-morph]) :is(.side .card > div, .turn, .form, .readout, .lines, .save, .icons, .pickers, .dock-plot, .welcome, .ask, .reasons) > :not(.reveal, .swap, .popover) { opacity: 0; translate: 0 8px; } }
 
-/* 배치가 바뀔 때 조각마다 이어지는 움직임. 위의 것부터 조금씩 늦게 떠나고, 새로 온 것은 스며들고 떠나는 것은 먼저 물러난다. */
 ::view-transition { pointer-events: none; }
 ::view-transition-group(*) { animation-duration: .42s; animation-timing-function: cubic-bezier(.3, .9, .2, 1); }
 ::view-transition-group(.floor-1) { z-index: 1; }
@@ -589,13 +611,11 @@ dialog[open]::backdrop { opacity: 1; }
 ::view-transition-group(.live), ::view-transition-new(.live) { animation: none; }
 ::view-transition-old(.live) { display: none; }
 ::view-transition-old(.live):only-child { display: block; animation: leave .1s ease-out both; }
-/* 지도가 이 그림을 넘겨받아 펼치고 있다. */
 ::view-transition-old(.taken):only-child { display: none; }
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes leave { to { opacity: 0; transform: translateY(-8px); } }
 @keyframes open { from { opacity: 0; transform: scale(.96); } }
 @keyframes shut { to { opacity: 0; transform: scale(.97); } }
-/* 자료를 읽은 뒤에 지도가 열릴 때는 이을 앞 화면이 없으므로 조각이 제 쪽에서 들어온다. */
 .fresh > .side { animation: from-side .42s var(--out) backwards; }
 .fresh > .period, .fresh > .readout-slot { animation: from-below .42s .06s var(--out) backwards; }
 .fresh > :is(.zoom, .merge, .name, .ruler) { animation: arrive .3s .16s backwards; }
@@ -610,6 +630,12 @@ dialog[open]::backdrop { opacity: 1; }
   .gallery { padding: 14px 18px 20px; }
   .segmented button { font-size: 13px; }
   .line { gap: 8px; font-size: 13px; }
+  .sources { grid-template-columns: minmax(0, 1fr); }
+  .sources button { grid-template-columns: 120px minmax(0, 1fr); align-content: center; gap: 4px 14px; padding: 10px; }
+  .sources .picture { grid-row: 1 / 3; height: clamp(84px, 20vh, 150px); margin: 0; }
+  .sources strong { align-self: end; }
+  .sources .turns { align-self: start; }
+  .pair:has([type=date]) { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-height: 640px) {
   .item { min-height: 32px; }

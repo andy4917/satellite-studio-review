@@ -16,7 +16,7 @@ plan([
   '세로가 모자란 지도: 그래프가 내려오지 않고 카드 안에 남음', '세로가 모자란 지도: 창이 커지면 지도도 커짐', '어둡게 쓰던 앱은 켤 때부터 어두움',
   '넓게 보기: 기간과 그래프가 창 오른쪽 끝까지 넓어짐', '넓게 보기: 결과가 그래프 왼쪽 조각으로 옮겨 감', '넓게 보기: 오른쪽은 선과 바탕 없이 조작만 남음', '넓게 보기: 떠 있는 조작이 지도의 칸을 가리지 않음', '넓게 보기를 끄면 앞의 배치와 같음', '다시 켜도 넓게 보기가 남음',
   '넓게 보기: 결과 조각이 오른쪽에서 왼쪽까지 끊기지 않고 지나감', ...MOVES.map((name) => `${name}: 조각마다 이어서 움직임`), ...Object.keys(SPOILS).map((spoil) => `${spoil} 전환을 찾아냄 (대조군)`), '움직임을 줄이면 전환 없이 바로 바뀜',
-  '전환이 도는 동안 지도에서 누른 칸이 골라짐', '전환이 도는 동안 움직이는 단추를 눌러도 눌림',
+  '전환이 도는 동안 지도에서 누른 칸이 골라짐', '전환이 도는 동안 움직이는 단추를 눌러도 눌림', '전환이 도는 동안 기간 손잡이를 끌면 따라옴', '전환이 도는 동안 위성자료의 지도를 눌러도 골라짐',
   ...VIEWS.flatMap(([view]) => [`모든 지도 ${view}: 창 바닥까지 참`, `모든 지도 ${view}: 자료 열기가 지도보다 크지 않음`, `설정 ${view}: 오른쪽 칸이 세로 선으로 나뉘고 바닥까지 참`]), '화면 오류 없음'
 ])
 const data = folder(); let app = await launch({ data }), h = hands(app)
@@ -65,9 +65,9 @@ const watch = async (act, spoil = null) => {
   return app.page.evaluate(() => { window.__spoil = null; return window.__runs.map(({ turn, moving, ...run }) => ({ ...run, moving: moving.size })) })
 }
 /** 전환을 도는 채로 세워 두고 누른다. 누름이 전환보다 늦게 닿는 일이 없다. 앱이 누름을 받아 전환을 끝내지 않으면 세운 것을 풀어 준다. */
-const press = async (where) => {
-  const { page } = app; await page.evaluate(() => { window.__held = [] }); await page.keyboard.press('F9'); await page.waitForFunction(() => window.__held.length, null, { timeout: 5_000 })
-  const at = await where(); await page.mouse.click(at.x, at.y); await page.evaluate(() => { window.__held.forEach((animation) => animation.play()); window.__held = null }); await rest(); return at
+const press = async (where, act = () => app.page.keyboard.press('F9'), use = (at) => app.page.mouse.click(at.x, at.y)) => {
+  const { page } = app; await page.evaluate(() => { window.__held = [] }); await act(); await page.waitForFunction(() => window.__held.length, null, { timeout: 5_000 })
+  const at = await where(); await use(at); await page.evaluate(() => { window.__held.forEach((animation) => animation.play()); window.__held = null }); await rest(); return at
 }
 /** 전환에서 잘못된 점. 없으면 빈 글이다. */
 const wrong = (run, least) => !run ? '전환이 없음' : run.failed ? `건너뜀 (${run.failed})` : run.open.length ? `끝까지 가지 않은 조각 ${run.open.length}개` : run.moving < least ? `움직인 조각 ${run.moving}개` : run.total <= 300 || run.total > 900 ? `길이 ${Math.round(run.total)}ms` : ''
@@ -121,8 +121,12 @@ try {
   await h.step('망가진 전환', async () => { for (const spoil of Object.keys(SPOILS)) { const why = wrong((await watch(() => app.page.keyboard.press('F9'), spoil)).at(-1), 3); check(`${spoil} 전환을 찾아냄 (대조군)`, !!why, why) } })
   await h.step('전환 중에 누름', async () => {
     await h.cell(0, 3); await rest(); await press(async () => { const [x, y] = await h.spot(1, 2, 2, 4); return { x, y } }); const text = await h.flat(app.page.locator('.readout h2')); check('전환이 도는 동안 지도에서 누른 칸이 골라짐', text.startsWith('1행 2열'), text)
-    const table = await h.button('표로 보기').boundingBox(), from = table.x + table.width / 2, { x, covered } = await press(() => app.page.evaluate(() => { const r = document.querySelector('.zoom button').getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return { x, y, covered: !document.elementFromPoint(x, y).closest('.zoom') } }))
+    const table = await h.button('표로 보기').boundingBox(), from = table.x + table.width / 2, { x, covered } = await press(() => app.page.evaluate(() => { const r = document.querySelector('.zoom button[aria-label="표로 보기"]').getBoundingClientRect(), x = r.x + r.width / 2, y = r.y + r.height / 2; return { x, y, covered: !document.elementFromPoint(x, y).closest('.zoom') } }))
     check('전환이 도는 동안 움직이는 단추를 눌러도 눌림', covered && Math.abs(from - x) > 5 && await h.button('지도로 보기').count() === 1, covered ? `${Math.round(from)} → ${Math.round(x)}` : '그때 단추가 움직이고 있지 않음'); await h.button('지도로 보기').click(); await rest()
+    const { page } = app, thumb = page.locator('.days [role=slider]').first(), day = () => thumb.getAttribute('aria-valuenow'), before = await day()
+    await press(async () => { const { x, y, width, height } = await thumb.boundingBox(), rail = await page.locator('.days').boundingBox(); return { x: x + width / 2, y: y + height / 2, to: rail.x + rail.width * 0.4 } }, undefined, async ({ x, y, to }) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(to, y, { steps: 5 }); await page.mouse.up() }); await h.settled(); const after = await day()
+    check('전환이 도는 동안 기간 손잡이를 끌면 따라옴', before !== after, `${before} → ${after}`); await thumb.focus(); await page.keyboard.press('Home'); await h.settled(); await page.keyboard.press('F9'); await rest(); await h.nav('설정'); await rest()
+    const chosen = () => page.getByLabel('찾을 곳', { exact: true }).evaluate((e) => e.selectedOptions[0].textContent); await press(async () => { const box = await page.locator('.chart').boundingBox(); return { x: box.x + box.width * 0.3, y: box.y + box.height * 0.6 } }, () => h.nav('위성자료')); const spot = await chosen(); check('전환이 도는 동안 위성자료의 지도를 눌러도 골라짐', /^\d+\.\d+, \d+\.\d+$/.test(spot), spot); await h.nav('가상 예제'); await h.settled(); await rest()
   })
   await h.step('움직임 줄이기', async () => {
     const { page } = app; const setting = (value) => page.waitForFunction((value) => (document.documentElement.dataset.motion === 'reduced') === value, value, { timeout: 5_000 }); await page.emulateMedia({ reducedMotion: 'reduce' }); await setting(true); await rest(); await page.evaluate(() => { window.__runs = [] })
