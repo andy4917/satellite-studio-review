@@ -93,9 +93,16 @@ internal static class WireChecks
         int count = 0;
         async Task Check(params int[] actions)
         {
-            int claims = 0, effect = 0;
+            int claims = 0, effect = 0, signals = 0;
             bool closed = false;
-            var source = new CancellationTokenSource();
+            CancellationTokenSource Open()
+            {
+                signals = 0;
+                var next = new CancellationTokenSource();
+                next.Token.Register(() => Interlocked.Increment(ref signals));
+                return next;
+            }
+            var source = Open();
             PendingRequest Create() => new("trace", source, current =>
             {
                 claims++;
@@ -121,12 +128,13 @@ internal static class WireChecks
                             break;
                         case 3:
                             request.Dispose();
-                            source = new CancellationTokenSource();
+                            source = Open();
                             claims = 0;
                             closed = false;
                             request = Create();
                             break;
                     }
+                    if (signals != (source.IsCancellationRequested ? 1 : 0)) throw new InvalidDataException("dispatch_signal_count");
                     var actor = input % 2 == 0 ? first : second;
                     bool changed = input < 2 ? pending.TryAdd(actor.Id, actor) : actor.Retire(pending);
                     int holder = !pending.TryGetValue(actor.Id, out var entry) ? 0 : entry == first ? 1 : 2;
@@ -159,8 +167,9 @@ internal static class WireChecks
         }
         for (int attempt = 0; attempt < 64; attempt++)
         {
-            int calls = 0;
+            int calls = 0, signals = 0;
             using var request = new PendingRequest("race", new(), _ => { Interlocked.Increment(ref calls); return Task.CompletedTask; });
+            using var registration = request.Token.Register(() => Interlocked.Increment(ref signals));
             var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var tasks = Enumerable.Range(0, 16).Select(async i =>
             {
@@ -170,7 +179,7 @@ internal static class WireChecks
             }).ToArray();
             start.SetResult();
             await Task.WhenAll(tasks);
-            if (calls != 1 || !request.Token.IsCancellationRequested) throw new InvalidDataException("dispatch_race");
+            if (calls != 1 || signals != 1 || !request.Token.IsCancellationRequested) throw new InvalidDataException("dispatch_race");
         }
         return count;
     }

@@ -15,7 +15,7 @@ internal sealed class PendingRequest(string id, CancellationTokenSource source, 
 
     internal async Task<bool> CancelAsync()
     {
-        try { await source.CancelAsync().ConfigureAwait(false); }
+        try { source.Cancel(); }
         catch (ObjectDisposedException) { return false; }
         // Use the usual cancellation cleanup immediately, even when the worker has not started.
         await DispatchAsync().ConfigureAwait(false);
