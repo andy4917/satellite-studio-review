@@ -88,6 +88,33 @@ async function verify() {
     assert.equal((await q('study.review', saved)).source, 'current')
   })
 
+  const reference = { point: { row: 0, column: 3 }, date: '2024-01-13' }
+  const maps = []
+  await session('history', async q => {
+    await q('project.import', { ...first, name: 'Same period', input: { path: sample } })
+    for (const relativeTo of [null, reference]) {
+      const draft = { ...first, period: before, relativeTo, focus }
+      const plan = await q('study.plan', draft)
+      const job = { ...key, jobId: randomUUID() }
+      await q('study.run', { jobId: job.jobId, draft, planId: plan.planId })
+      assert.equal((await q('job.wait', job)).status, 'successful')
+      maps.push({ ...job, relativeTo })
+    }
+  })
+  await session('history', async q => {
+    const { jobs } = await q('project.recent')
+    assert.equal(jobs.length, maps.length)
+    for (const map of maps) {
+      const job = jobs.find(entry => entry.jobId === map.jobId)
+      assert.equal(job.datasetId, first.datasetId)
+      assert.deepEqual(job.focus, focus)
+      assert.deepEqual(job.relativeTo, map.relativeTo)
+      assert.equal(job.period.measure, before.measure)
+      assert.equal((await q('study.review', { ...key, jobId: map.jobId })).canExport, true)
+    }
+    assert.deepEqual((await q('project.recent', { limit: 1 })).jobs, jobs.slice(0, 1))
+  })
+
   await session('desktop', async q => {
     const request = { ...key, name: 'Reserved' }
     const pending = await q('project.create', request)
@@ -178,7 +205,7 @@ async function verify() {
     assert.equal((await q('study.plan', draft)).planId, plan.planId)
   })
   assert.equal(digest(manifest), version)
-  console.log('PASS schema, terminology, example, support, saved map, removal, restore, transfer and source-role separation')
+  console.log('PASS schema, terminology, example, support, saved map, reference history, removal, restore, transfer and source-role separation')
 }
 
 try {

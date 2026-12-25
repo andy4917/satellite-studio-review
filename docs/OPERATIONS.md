@@ -35,6 +35,12 @@ $engine = '.\engine\SatSonar.Engine.exe'
 
 위의 `projects`와 아래의 `v11` 명령 앞에도 PowerShell에서 `& $engine`을 붙이세요.
 
+같은 시각에 같은 기간으로 저장한 두 지도는 `projects recent`에서 선택한 칸, 기준점, 기준일을 대조하세요. 원본 기준으로 −304.4 mm/년인 예제의 0행 3열을 기준점으로 바꾸면 그 칸은 자기 자신과 비교하므로 0이 됩니다. 이 숫자만으로 실제 정지 여부를 알 수 없습니다. `project.recent` 응답의 `focus`와 `relativeTo`는 저장할 때 지정한 조건이며 행·열은 열린 영역 안에서 0부터 셉니다. 기준을 따로 지정하지 않았다면 원본 기준을 사용합니다.
+
+## 지표면 높이를 읽을 때
+
+높이는 변위와 별개입니다. 로컬 자료의 수직 기준을 확인했다면 `terrain.inspect`, `terrain.window`, `terrain.preview`의 지형 입력에 `verticalDatum`을 지정하세요. 예를 들어 [Copernicus DEM의 원래 정표고](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM.html)는 `egm2008`, ASTER GDEM V003은 `egm96`입니다. 타원체 높이로 변환된 자료에는 해당 타원체 기준을 사용하세요. 수직 기준을 알 수 없으면 `unspecified`로 둡니다. 엔진은 지정한 기준을 기록하며 지오이드 사이의 높이 변환은 수행하지 않습니다.
+
 ## V11 자료를 이용하는 경우
 
 1. `v11 inspect "<project.json>"`으로 목록과 항목 키를 확인합니다. 외부 자료가 자동으로 열리지 않거나 읽을 수 있는 시계열이 하나도 없으면 실패 코드와 함께 목록이 나올 수 있습니다.

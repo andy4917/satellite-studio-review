@@ -8,17 +8,19 @@ namespace Studio.Backend;
 /// <summary>Portable Korean explanation, deliberately independent of any windowing toolkit.</summary>
 public static class StudyText
 {
+    public static string MeasureName(Measure measure) => measure switch
+    {
+        Measure.Epoch => "관측일 변위",
+        Measure.Change => "기간 변위",
+        Measure.Velocity => "연간 속도",
+        _ => throw new InvalidDataException("Unsupported measure.")
+    };
+
     public static string Describe(StudyPlan plan)
     {
         var output = new StringBuilder();
         void Line(FormattableString text) => output.AppendLine(text.ToString(CultureInfo.InvariantCulture));
-        string measure = plan.Period.Measure switch
-        {
-            Measure.Epoch => "관측일 변위",
-            Measure.Change => "기간 변위",
-            Measure.Velocity => "연간 속도",
-            _ => throw new InvalidDataException("Unsupported measure.")
-        };
+        string measure = MeasureName(plan.Period.Measure);
         Line($"SatSonar  |  {measure} ({plan.Unit})");
         if (ExampleData.Matches(plan.Evidence.SourceSha256))
             output.AppendLine("연습용 합성 자료입니다. 현장 측정값으로 사용하지 마세요.");

@@ -50,7 +50,7 @@ internal static class ProjectCommands
             case ["projects", "recent"]:
                 var recent = session.Jobs.Recent(new(), token);
                 foreach (var work in recent.Jobs)
-                    output.WriteLine($"{work.ActivityUtc:u}  {work.ProjectName}  {work.Process}  {work.Status}  {work.ProjectId:D}  {work.JobId:D}");
+                    output.WriteLine($"{work.ActivityUtc:u}  {work.ProjectName}  {work.Process}  {work.Status}  {work.ProjectId:D}  {work.JobId:D}{MapContext(work)}");
                 if (recent.Projects.Any(p => p.UnreadableJobs > 0))
                 {
                     output.WriteLine("[unreadable] 일부 작업 기록을 읽지 못했습니다.");
@@ -114,6 +114,7 @@ internal static class ProjectCommands
                 var point = study.Focus ?? throw new DomainException("no_focus", "저장할 때 선택한 칸이 없습니다.");
                 var reading = session.Studies.Reading(new(study.ProjectId, study.DatasetId, point, study.Period, study.RelativeTo), token);
                 output.WriteLine($"{point.Row}행 {point.Column}열  ·  {StudyText.Direction(reading.Component)}");
+                output.WriteLine(Basis(study.RelativeTo));
                 if (reading.IsExample) output.WriteLine("가상 자료입니다. 실제 현장 계측과 구분하세요.");
                 if (reading.Network == Studio.Raster.NetworkStatus.Unknown) output.WriteLine("관측망 연결 여부를 확인할 수 없습니다.");
                 if (reading.Value is null) output.WriteLine(Reason(reading.Support));
@@ -138,6 +139,25 @@ internal static class ProjectCommands
             default: throw new ArgumentException("projects 명령과 인수를 확인하세요. --help에서 사용법을 볼 수 있습니다.");
         }
         return 0;
+    }
+
+    private static string MapContext(RecentJob job)
+    {
+        if (job.Process != "study.run" || job.Period is not { } period) return "";
+        var epoch = period.Measure == Studio.Science.Measure.Epoch;
+        var last = epoch ? period.End ?? period.Start : period.End;
+        var end = last?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "마지막 관측일";
+        var start = period.Start?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "첫 관측일";
+        var dates = epoch ? end : $"{start} – {end}";
+        var focus = job.Focus is { } p ? $"선택 {p.Row}행 {p.Column}열" : "선택점 없음";
+        return $"  {StudyText.MeasureName(period.Measure)} {dates}  ·  {focus}  ·  {Basis(job.RelativeTo)}";
+    }
+
+    private static string Basis(StudyReference? reference)
+    {
+        string point = reference?.Point is { } p ? $"{p.Row}행 {p.Column}열" : "원본";
+        string date = reference?.Date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "원본";
+        return $"기준점 {point}  ·  기준일 {date}";
     }
 
     private static string Reason(CellSupport reason) => reason switch

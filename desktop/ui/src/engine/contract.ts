@@ -1,5 +1,5 @@
 // scripts/contract.mjs 로 생성한다. 직접 고치지 않는다.
-export const CONTRACT_SHA256 = 'd3ab5ba1edae2e2ee98565d5f1d66e4f414e27f6d78c5a48bac253e57955edf7'
+export const CONTRACT_SHA256 = '03a500717d1121bf7ea426fe3c3c9a63bd06e8b677961521f0a98203aa75bc4c'
 
 export type AgentApproval = {
   reviewId: string
@@ -907,7 +907,7 @@ export type TerrainRequest = {
       dataset?: string | null
       product?: "local" | "asterGdemV3"
       unit?: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
-      verticalDatum?: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+      verticalDatum?: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local" | "egm2008"
       sourceVersion?: string | null
     }
     window?: {
@@ -2607,6 +2607,17 @@ export type RecentIndex = {
       exclude?: Array<string> | null
     } | null
     orbit: "ascending" | "descending" | "unknown" | null
+    focus?: {
+      row: number
+      column: number
+    } | null
+    relativeTo?: {
+      point?: {
+        row: number
+        column: number
+      } | null
+      date?: string | null
+    } | null
   }>
   unreadableProjects: Array<string>
 }
@@ -4229,7 +4240,7 @@ export type TerrainReport = {
     product: "local" | "asterGdemV3"
     unit: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
     metresPerUnit: number | null
-    verticalDatum: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+    verticalDatum: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local" | "egm2008"
     datasetSha256: string | null
   }
   overlay: {
@@ -4984,7 +4995,7 @@ export type TerrainInput = {
   dataset?: string | null
   product?: "local" | "asterGdemV3"
   unit?: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
-  verticalDatum?: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+  verticalDatum?: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local" | "egm2008"
   sourceVersion?: string | null
 }
 
@@ -5003,7 +5014,7 @@ export type TerrainInfo = {
   product: "local" | "asterGdemV3"
   unit: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
   metresPerUnit: number | null
-  verticalDatum: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+  verticalDatum: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local" | "egm2008"
   datasetSha256: string | null
 }
 
@@ -5034,7 +5045,7 @@ export type TerrainSettings = {
     dataset?: string | null
     product?: "local" | "asterGdemV3"
     unit?: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
-    verticalDatum?: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+    verticalDatum?: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local" | "egm2008"
     sourceVersion?: string | null
   }
   window?: {
@@ -5110,7 +5121,7 @@ export type TerrainMesh = {
       product: "local" | "asterGdemV3"
       unit: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
       metresPerUnit: number | null
-      verticalDatum: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+      verticalDatum: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local" | "egm2008"
       datasetSha256: string | null
     }
     overlay: {
@@ -5288,7 +5299,7 @@ export type TerrainWindow = {
     dataset?: string | null
     product?: "local" | "asterGdemV3"
     unit?: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
-    verticalDatum?: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+    verticalDatum?: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local" | "egm2008"
     sourceVersion?: string | null
   }
   window: {
@@ -5325,7 +5336,7 @@ export type TerrainTile = {
     product: "local" | "asterGdemV3"
     unit: "auto" | "metres" | "feet" | "usSurveyFeet" | "centimetres" | "millimetres"
     metresPerUnit: number | null
-    verticalDatum: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local"
+    verticalDatum: "unspecified" | "egm96" | "wgs84Ellipsoid" | "local" | "egm2008"
     datasetSha256: string | null
   }
   target: {

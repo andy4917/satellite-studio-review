@@ -6,7 +6,7 @@ namespace Studio.Backend;
 
 public enum TerrainProduct { Local, AsterGdemV3 }
 public enum ElevationUnit { Auto, Metres, Feet, UsSurveyFeet, Centimetres, Millimetres }
-public enum TerrainDatum { Unspecified, Egm96, Wgs84Ellipsoid, Local }
+public enum TerrainDatum { Unspecified, Egm96, Wgs84Ellipsoid, Local, Egm2008 }
 public enum TerrainSampling { Bilinear, Nearest }
 
 public sealed record TerrainInput(string Path, string? Dataset = null, TerrainProduct Product = TerrainProduct.Local,

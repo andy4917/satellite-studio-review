@@ -4708,7 +4708,8 @@
                     "unspecified",
                     "egm96",
                     "wgs84Ellipsoid",
-                    "local"
+                    "local",
+                    "egm2008"
                   ],
                   "default": "unspecified"
                 },
@@ -12883,6 +12884,64 @@
                   "unknown",
                   null
                 ]
+              },
+              "focus": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "row": {
+                    "type": "integer"
+                  },
+                  "column": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "row",
+                  "column"
+                ],
+                "additionalProperties": false,
+                "default": null
+              },
+              "relativeTo": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "point": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "row": {
+                        "type": "integer"
+                      },
+                      "column": {
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "row",
+                      "column"
+                    ],
+                    "additionalProperties": false,
+                    "default": null
+                  },
+                  "date": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date",
+                    "default": null
+                  }
+                },
+                "additionalProperties": false,
+                "default": null
               }
             },
             "required": [
@@ -20856,7 +20915,8 @@
                 "unspecified",
                 "egm96",
                 "wgs84Ellipsoid",
-                "local"
+                "local",
+                "egm2008"
               ]
             },
             "datasetSha256": {
@@ -24441,7 +24501,8 @@
             "unspecified",
             "egm96",
             "wgs84Ellipsoid",
-            "local"
+            "local",
+            "egm2008"
           ],
           "default": "unspecified"
         },
@@ -24530,7 +24591,8 @@
             "unspecified",
             "egm96",
             "wgs84Ellipsoid",
-            "local"
+            "local",
+            "egm2008"
           ]
         },
         "datasetSha256": {
@@ -24699,7 +24761,8 @@
                 "unspecified",
                 "egm96",
                 "wgs84Ellipsoid",
-                "local"
+                "local",
+                "egm2008"
               ],
               "default": "unspecified"
             },
@@ -25114,7 +25177,8 @@
                     "unspecified",
                     "egm96",
                     "wgs84Ellipsoid",
-                    "local"
+                    "local",
+                    "egm2008"
                   ]
                 },
                 "datasetSha256": {
@@ -25892,7 +25956,8 @@
                 "unspecified",
                 "egm96",
                 "wgs84Ellipsoid",
-                "local"
+                "local",
+                "egm2008"
               ],
               "default": "unspecified"
             },
@@ -26062,7 +26127,8 @@
                 "unspecified",
                 "egm96",
                 "wgs84Ellipsoid",
-                "local"
+                "local",
+                "egm2008"
               ]
             },
             "datasetSha256": {

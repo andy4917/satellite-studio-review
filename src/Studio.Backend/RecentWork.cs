@@ -6,7 +6,8 @@ namespace Studio.Backend;
 public sealed record RecentQuery(int Limit = 30);
 public sealed record RecentProject(ProjectSummary Project, DateTimeOffset ActivityUtc, int UnreadableJobs);
 public sealed record RecentJob(Guid ProjectId, string ProjectName, Guid JobId, string Process,
-    DateTimeOffset ActivityUtc, JobStatus Status, Guid? DatasetId, Period? Period, Orbit? Orbit);
+    DateTimeOffset ActivityUtc, JobStatus Status, Guid? DatasetId, Period? Period, Orbit? Orbit,
+    StudyPoint? Focus = null, StudyReference? RelativeTo = null);
 public sealed record RecentIndex(RecentProject[] Projects, RecentJob[] Jobs, Guid[] UnreadableProjects);
 
 public sealed partial class Workspace
@@ -69,13 +70,24 @@ public sealed partial class Jobs
                         if (recent.Count >= query.Limit && recent.TryPeek(out _, out var first) &&
                             (stamp, id).CompareTo(first) <= 0) continue;
                         var args = job.Parameters;
-                        if (job.Process == "study.run" && args.TryGetProperty("draft", out var draft)) args = draft;
+                        StudyPoint? focus = null;
+                        StudyReference? relativeTo = null;
+                        if (job.Process == "study.run")
+                        {
+                            if (!args.TryGetProperty("draft", out var draft) || draft.ValueKind != JsonValueKind.Object)
+                                throw new InvalidDataException("Missing saved study settings.");
+                            args = draft;
+                            if (args.TryGetProperty("focus", out var picked))
+                                focus = picked.Deserialize<StudyPoint>(StudioJson.ReadOptions);
+                            if (args.TryGetProperty("relativeTo", out var basis))
+                                relativeTo = basis.Deserialize<StudyReference>(StudioJson.ReadOptions);
+                        }
                         var dataset = args.TryGetProperty("datasetId", out var source) && source.TryGetGuid(out var key)
                             ? project.Datasets.FirstOrDefault(d => d.Id == key) : null;
                         Period? period = args.TryGetProperty("period", out var p) ? p.Deserialize<Period>(StudioJson.ReadOptions) : null;
                         Orbit? orbit = dataset is null ? null : Studies.ParseOrbit(dataset.Reference?.OrbitDirection);
                         recent.Enqueue(new(item.Id, project.Name, id, job.Process, stamp, job.Status,
-                            dataset?.Id, period, orbit), (stamp, id));
+                            dataset?.Id, period, orbit, focus, relativeTo), (stamp, id));
                         if (recent.Count > query.Limit) recent.Dequeue();
                     }
                     catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
