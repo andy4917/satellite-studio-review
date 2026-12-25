@@ -20,7 +20,21 @@ plan([
 const hash = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
 const app = await launch(), { data } = app, h = hands(app), { page, button, radio, nav, summary, controls, flat, line, cell, spot, step } = h
 let engine, original; const shown = {}
-const pixel = async (x, y) => page.evaluate(([x, y]) => { const canvas = window.__layers().at(-1), box = canvas.getBoundingClientRect(), k = canvas.width / box.width; return [...canvas.getContext('2d').getImageData(Math.round((x - box.left) * k), Math.round((y - box.top) * k), 1, 1).data] }, [x, y])
+const boundaryPixel = async () => {
+  await h.still()
+  const [left, y] = await spot(0, 0, 2, 4), [right] = await spot(0, 1, 2, 4)
+  // The hover outline shares the boundary canvas. Leave the map before sampling.
+  await page.mouse.move(right, y)
+  await page.mouse.move(0, 0)
+  return page.evaluate(async ([x, y]) => {
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+    const canvas = window.__layers().at(-1), box = canvas.getBoundingClientRect()
+    const px = Math.round((x - box.left) * canvas.width / box.width)
+    const py = Math.round((y - box.top) * canvas.height / box.height)
+    if (px < 0 || py < 0 || px >= canvas.width || py >= canvas.height) throw Error('BOUNDARY_OUTSIDE_MAP')
+    return [...canvas.getContext('2d').getImageData(px, py, 1, 1).data]
+  }, [(left + right) / 2, y + 30])
+}
 try {
   await step('첫 화면', async () => {
     await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 })
@@ -63,10 +77,9 @@ try {
     const basis = await h.popup(summary.locator('.line', { hasText: '계산에 쓴 가정' }), '계산에 쓴 가정'); check('비탈면 결과가 안전 판단이 아님을 밝힘', basis.includes('안전한지는 판단하지 않습니다') && !/[a-z]{4,} [a-z]{3,}/i.test(basis), basis.slice(0, 200))
   })
   await step('구역', async () => {
-    const [x, y] = await spot(0, 0, 2, 4), [x2] = await spot(0, 1, 2, 4), edge = [(x + x2) / 2, y + 30]
-    await nav('구역'); await sleep(400); const before = await pixel(...edge); check('구역을 나누기 전에는 경계가 없음', before[3] === 0, before.join())
+    await nav('구역'); await sleep(400); const before = await boundaryPixel(); check('구역을 나누기 전에는 경계가 없음', before[3] === 0, before.join())
     await page.evaluate(() => { const seen = window.__cards = []; const look = () => { if (window.__cards !== seen) return; const counts = document.querySelector('.summary .counts'), says = !counts ? '조건' : counts.querySelector('[aria-checked=true]') ? '나눈 결과' : '고르기 전'; if (seen.at(-1) !== says) seen.push(says); requestAnimationFrame(look) }; look() })
-    await button('구역 나누기').click(); await button('침하판 자리 찾기').waitFor({ timeout: 30_000 }); await sleep(400); const cards = await page.evaluate(() => { const seen = window.__cards; window.__cards = null; return seen }); check('구역: 나누기 전의 비교를 잠깐 보였다 바꾸지 않음', cards.join() === '조건,나눈 결과', cards.join(' → ')); shown.split = await page.locator('.counts [aria-checked=true]').textContent(); const after = await pixel(...edge); check('구역 경계를 지도에 그림', after[3] > 200, `${before.join()} → ${after.join()}`)
+    await button('구역 나누기').click(); await button('침하판 자리 찾기').waitFor({ timeout: 30_000 }); await sleep(400); const cards = await page.evaluate(() => { const seen = window.__cards; window.__cards = null; return seen }); check('구역: 나누기 전의 비교를 잠깐 보였다 바꾸지 않음', cards.join() === '조건,나눈 결과', cards.join(' → ')); shown.split = await page.locator('.counts [aria-checked=true]').textContent(); const after = await boundaryPixel(); check('구역 경계를 지도에 그림', after[3] > 200, `${before.join()} → ${after.join()}`)
     shown.regions = await flat(summary); await summary.locator('.line', { hasText: '침하판 반경' }).click(); await page.getByRole('dialog', { name: '조건' }).getByLabel('침하판 반경').fill('30'); await page.keyboard.press('Escape'); await button('침하판 자리 찾기').click(); await button('다시 찾기').waitFor({ timeout: 60_000 }); await sleep(400); shown.plates = await flat(summary); check('침하판 자리', /\d+ 곳/.test(shown.plates) && shown.plates.includes('30 m'), shown.plates.slice(0, 80))
   })
   await step('기록', async () => {
