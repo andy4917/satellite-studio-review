@@ -24,10 +24,13 @@ public sealed record VelocityInfo(NativeGeometry Grid, string SourceUnit, string
 /// a velocity uncertainty, a connectivity mask or an undeclared coordinate system.</summary>
 public static class VelocityReader
 {
-    private sealed record Plane(IH5Dataset Data, PhysicalSamples Samples)
+    private sealed record Plane(Hdf.PlaneBuffer Reader, PhysicalSamples Samples)
     {
-        private readonly Hdf.TileReader _reader = new(Data);
-        public double[] Values(RasterWindow block) => _reader.Read(block);
+        public Memory<double> Values(RasterWindow block, CancellationToken token)
+        {
+            int count = checked(block.Height * block.Width);
+            return Reader.Read(block, token).AsMemory(0, count);
+        }
     }
 
     private sealed record Product(NativeGeometry Grid, string Unit, string Component, RasterReference? Reference,
@@ -38,7 +41,12 @@ public static class VelocityReader
         Func<int, string>? coordinateUnit = null) =>
         Open(input, token, coordinateUnit, product =>
         {
-            var statistics = Measure(product, input, token);
+            var statistics = new Statistics();
+            var area = new RasterWindow(0, 0, product.Grid.Height, product.Grid.Width);
+            var reader = product.Rate.Reader;
+            int capacity = new ReadBudget(RasterLimits.BlockBytes).Capacity(64);
+            foreach (var block in ReadBudget.Tiles(area, capacity, reader.Rows, reader.Columns))
+                Measure(product, input, token, block, statistics);
             return new VelocityReport(product.Grid, product.Unit, "mm/year", product.Component,
                 Components.PositiveDirection(product.Component), product.Reference, product.Start, product.End,
                 statistics.Numeric, statistics.Zeros, statistics.NoData, statistics.Filtered, statistics.Minimum,
@@ -64,7 +72,28 @@ public static class VelocityReader
     /// <summary>Read native rate tiles under one verified lease. Publish only after Visit returns.</summary>
     public static void Visit(VelocityInput input, SourceFingerprint[] sources,
         Action<VelocityInfo, Func<RasterWindow, VelocityTile>> consume, CancellationToken token = default,
-        Func<int, string>? coordinateUnit = null)
+        Func<int, string>? coordinateUnit = null) =>
+        VisitCore(input, sources, consume, token, coordinateUnit, (product, window) =>
+        {
+            int count = checked(window.Height * window.Width);
+            var tile = new VelocityTile(window, new double?[count], new RateSupport[count],
+                product.Deviation is null ? null : new double?[count],
+                product.Coherence is null ? null : new double?[count]);
+            Measure(product, input, token, window, output: tile);
+            return tile;
+        });
+
+    /// <summary>Filtered rates in mm/year. Missing and excluded samples are NaN.
+    /// Each slice is valid until the next read or the end of the visit.</summary>
+    public static void VisitValues(VelocityInput input, SourceFingerprint[] sources,
+        Action<VelocityInfo, Func<RasterWindow, ReadOnlyMemory<double>>> consume, CancellationToken token = default,
+        Func<int, string>? coordinateUnit = null) =>
+        VisitCore(input, sources, consume, token, coordinateUnit, (product, window) =>
+            Measure(product, input, token, window));
+
+    private static void VisitCore<T>(VelocityInput input, SourceFingerprint[] sources,
+        Action<VelocityInfo, Func<RasterWindow, T>> consume, CancellationToken token,
+        Func<int, string>? coordinateUnit, Func<Product, RasterWindow, T> read)
     {
         ArgumentNullException.ThrowIfNull(consume);
         ArgumentNullException.ThrowIfNull(sources);
@@ -72,25 +101,19 @@ public static class VelocityReader
             throw new ArgumentException("먼저 읽은 속도 자료와 품질 파일의 지문을 지정하세요.");
         Open(input, token, coordinateUnit, product =>
         {
-            // Use only selected input paths. Receipts never supply additional files to open.
             if (!product.Sources.SequenceEqual(sources)) throw new SourceChangedException(input.Path);
             var info = new VelocityInfo(product.Grid, product.Unit, product.Component,
                 Components.PositiveDirection(product.Component), product.Reference, product.Start, product.End,
                 product.Deviation != null, product.Mask != null, input.CoherenceThreshold);
             bool active = true;
-            VelocityTile ReadTile(RasterWindow window)
+            T ReadTile(RasterWindow window)
             {
                 ObjectDisposedException.ThrowIf(!active, product);
                 token.ThrowIfCancellationRequested();
                 RasterLimits.ValidatePreview([window]);
                 if (!window.Fits(product.Grid.Height, product.Grid.Width))
                     throw new ArgumentException("속도 자료의 격자 안에서 영역을 선택하세요.");
-                int count = checked(window.Height * window.Width);
-                var tile = new VelocityTile(window, new double?[count], new RateSupport[count],
-                    product.Deviation is null ? null : new double?[count],
-                    product.Coherence is null ? null : new double?[count]);
-                Measure(product, input, token, tile);
-                return tile;
+                return read(product, window);
             }
             try { consume(info, ReadTile); }
             finally { active = false; }
@@ -122,8 +145,7 @@ public static class VelocityReader
             string unit = metadata.DeclaredUnit() ?? throw new InvalidDataException("Missing velocity unit.");
             double scale = RateScale(unit);
             var budget = new ReadBudget(RasterLimits.DefaultBytes);
-            budget.CheckChunk(data);
-            var rate = new Plane(data, metadata.Samples(displacement: true));
+            var rate = new Plane(new(data, budget, PlaneReader.MaximumCells), metadata.Samples(displacement: true));
             string component = metadata.Component();
             var deviation = file.LinkExists("velocityStd") ? Aligned(file, "velocityStd") : null;
             DateOnly? Date(string name) => metadata.Get(name) is { Length: > 0 } date
@@ -146,8 +168,8 @@ public static class VelocityReader
                     throw RasterInputException.GridMismatch(name);
                 if (name == "velocityStd" && (RateScale(info.DeclaredUnit()) != scale || info.Component() != component))
                     throw new InvalidDataException("Velocity and velocityStd must use the same unit and component.");
-                budget.CheckChunk(extra);
-                return new(extra, info.Samples(displacement: name == "velocityStd", categorical: name == "mask"));
+                return new(new(extra, budget, PlaneReader.MaximumCells),
+                    info.Samples(displacement: name == "velocityStd", categorical: name == "mask"));
             }
 
             T Optional(string? path, string name, Func<Plane?, T> visit) =>
@@ -182,85 +204,79 @@ public static class VelocityReader
         }
     }
 
-    private static Statistics Measure(Product product, VelocityInput input, CancellationToken token, VelocityTile? output = null)
+    private static ReadOnlyMemory<double> Measure(Product product, VelocityInput input, CancellationToken token,
+        RasterWindow tile, Statistics? result = null, VelocityTile? output = null)
     {
-        var result = new Statistics();
-        var window = output?.Window ?? new RasterWindow(0, 0, product.Grid.Height, product.Grid.Width);
+        token.ThrowIfCancellationRequested();
         var rate = product.Rate;
         var deviation = product.Deviation;
         var mask = product.Mask;
         var coherence = product.Coherence;
-        // Preview windows are already bounded. Return each one in its native row-major
-        // order, while keeping whole-file summaries on the streaming path.
-        IEnumerable<RasterWindow> blocks = output is null
-            ? new ReadBudget(RasterLimits.BlockBytes).Tiles(window, 64) : [window];
-        foreach (var tile in blocks)
+        var memory = rate.Values(tile, token);
+        var values = memory.Span;
+        var flags = mask == null ? default : mask.Values(tile, token).Span;
+        var weights = coherence == null ? default : coherence.Values(tile, token).Span;
+        var errors = deviation == null ? default : deviation.Values(tile, token).Span;
+        for (int i = 0; i < values.Length; i++)
         {
-            token.ThrowIfCancellationRequested();
-            var values = rate.Values(tile);
-            var flags = mask?.Values(tile);
-            var weights = coherence?.Values(tile);
-            var errors = deviation?.Values(tile);
-            for (int i = 0; i < values.Length; i++)
+            if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
+            bool keep = true;
+            double? weight = null;
+            if (mask != null)
             {
-                if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
-                bool keep = true;
-                double? weight = null;
-                if (mask != null)
-                {
-                    double flag = mask.Samples.Decode(flags![i]);
-                    bool valid = double.IsFinite(flag);
-                    if (valid && flag is not (0 or 1)) throw new InvalidDataException("Mask values must be 0 or 1.");
-                    keep &= valid && flag == 1;
-                }
-                if (coherence != null)
-                {
-                    double value = coherence.Samples.Decode(weights![i]);
-                    if (double.IsFinite(value))
-                    {
-                        if (value is < 0 or > 1) throw new InvalidDataException("Coherence must lie in [0,1].");
-                        weight = value;
-                    }
-                    keep &= weight >= input.CoherenceThreshold;
-                }
-                RateSupport support;
-                double? speed = null, std = null;
-                double measured = rate.Samples.Decode(values[i]);
-                if (!double.IsFinite(measured))
-                {
-                    support = RateSupport.NoData;
-                    result.NoData++;
-                }
-                else if (!keep)
-                {
-                    support = RateSupport.Filtered;
-                    result.Filtered++;
-                }
-                else
-                {
-                    support = RateSupport.Numeric;
-                    speed = measured * product.Scale;
-                    if (!double.IsFinite(speed.Value)) throw new InvalidDataException("Velocity out of range.");
-                    double error = deviation?.Samples.Decode(errors![i]) ?? double.NaN;
-                    if (double.IsFinite(error))
-                    {
-                        std = error * product.Scale;
-                        if (!double.IsFinite(std.Value) || std < 0)
-                            throw new InvalidDataException("Invalid velocity standard deviation.");
-                    }
-                    if (output is null) result.Add(speed.Value);
-                }
-                if (output is not null)
-                {
-                    output.Values[i] = speed;
-                    output.Support[i] = support;
-                    if (output.SourceStd is { } spread) spread[i] = std;
-                    if (output.TemporalCoherence is { } quality) quality[i] = weight;
-                }
-                else if (input.Row == tile.Row + i / tile.Width && input.Column == tile.Column + i % tile.Width)
-                    result.Point = new(input.Row.Value, input.Column.Value, support, speed, std, weight);
+                double flag = mask.Samples.Decode(flags[i]);
+                bool valid = double.IsFinite(flag);
+                if (valid && flag is not (0 or 1)) throw new InvalidDataException("Mask values must be 0 or 1.");
+                keep &= valid && flag == 1;
             }
+            if (coherence != null)
+            {
+                double value = coherence.Samples.Decode(weights[i]);
+                if (double.IsFinite(value))
+                {
+                    if (value is < 0 or > 1) throw new InvalidDataException("Coherence must lie in [0,1].");
+                    weight = value;
+                }
+                keep &= weight >= input.CoherenceThreshold;
+            }
+            RateSupport support;
+            double? speed = null, std = null;
+            double measured = rate.Samples.Decode(values[i]);
+            if (!double.IsFinite(measured))
+            {
+                support = RateSupport.NoData;
+                if (result is not null) result.NoData++;
+            }
+            else if (!keep)
+            {
+                support = RateSupport.Filtered;
+                if (result is not null) result.Filtered++;
+            }
+            else
+            {
+                support = RateSupport.Numeric;
+                speed = measured * product.Scale;
+                if (!double.IsFinite(speed.Value)) throw new InvalidDataException("Velocity out of range.");
+                double error = deviation == null ? double.NaN : deviation.Samples.Decode(errors[i]);
+                if (double.IsFinite(error))
+                {
+                    std = error * product.Scale;
+                    if (!double.IsFinite(std.Value) || std < 0)
+                        throw new InvalidDataException("Invalid velocity standard deviation.");
+                }
+                result?.Add(speed.Value);
+            }
+            if (output is not null)
+            {
+                output.Values[i] = speed;
+                output.Support[i] = support;
+                if (output.SourceStd is { } spread) spread[i] = std;
+                if (output.TemporalCoherence is { } quality) quality[i] = weight;
+            }
+            else if (result is null) values[i] = speed ?? double.NaN;
+            else if (input.Row == tile.Row + i / tile.Width && input.Column == tile.Column + i % tile.Width)
+                result.Point = new(input.Row.Value, input.Column.Value, support, speed, std, weight);
         }
-        return result;
+        return memory;
     }
 }

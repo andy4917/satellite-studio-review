@@ -107,7 +107,7 @@ public sealed partial class Studies
                     MaskPath = rate.Input.MaskPath == null ? null : LocalPaths.Absolute(rate.Input.MaskPath),
                     CoherencePath = rate.Input.CoherencePath == null ? null : LocalPaths.Absolute(rate.Input.CoherencePath)
                 };
-                VelocityReader.Visit(input, rate.Sources, (metadata, readTile) =>
+                VelocityReader.VisitValues(input, rate.Sources, (metadata, readTile) =>
                 {
                     var g = metadata.Grid;
                     if (g.Epsg == null && rate.ConfirmedEpsg == null)
@@ -121,7 +121,7 @@ public sealed partial class Studies
                     {
                         foreach (var tile in SurfaceTiles(area))
                         {
-                            var values = Array.ConvertAll(readTile(tile).Values, v => v ?? double.NaN);
+                            var values = readTile(tile).Span;
                             mesh.Collect(tile, values, mesh.Motion!, token);
                         }
                     });
@@ -131,7 +131,7 @@ public sealed partial class Studies
             {
                 if (string.IsNullOrWhiteSpace(band.SourceVersion))
                     throw new DomainException("terrain_inspection_required", "Inspect the selected GeoTIFF first.");
-                GeoRaster.Visit(LocalPaths.Absolute(band.Path), (metadata, readTile) =>
+                GeoRaster.VisitBuffered(LocalPaths.Absolute(band.Path), RasterLimits.PreviewCells, (metadata, readTile) =>
                 {
                     var (unit, scale) = BandScale(metadata.Unit, band.Quantity);
                     var trace = new TerrainOverlay("scalar", "source", unit, null, null,
@@ -140,7 +140,7 @@ public sealed partial class Studies
                     {
                         foreach (var tile in SurfaceTiles(area))
                         {
-                            var values = readTile(tile);
+                            var values = readTile(tile).Span;
                             for (int i = 0; i < values.Length; i++)
                             {
                                 values[i] *= scale;

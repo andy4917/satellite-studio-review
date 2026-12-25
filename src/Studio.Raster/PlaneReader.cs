@@ -51,12 +51,10 @@ public static class PlaneReader
             var grid = new RasterGrid(axes.Height, axes.Width, axes.Epsg ??
                 throw new InvalidDataException("The source plane needs an EPSG declaration."),
                 axes.XFirst, axes.YFirst, axes.XStep, axes.YStep);
-            var reader = new Hdf.TileReader(data);
-            Hdf.SeriesBuffer? scratch = null;
             var samples = metadata.Samples(displacement: name is "velocity" or "velocityStd",
                 categorical: name is "mask" or "numInvIfgram" or "connectComponent");
             var budget = new ReadBudget(RasterLimits.DefaultBytes);
-            long chunk = budget.Reserve(MaximumCells, 16, "plane values").CheckChunk(data);
+            var reader = new Hdf.PlaneBuffer(data, budget.Reserve(MaximumCells, 16, "plane values"), capacity);
             bool active = true;
             int Cells(RasterWindow window, int left)
             {
@@ -65,12 +63,6 @@ public static class PlaneReader
                 if (!window.Fits(grid.Height, grid.Width) || (long)window.Height * window.Width > left)
                     throw new ArgumentOutOfRangeException(nameof(window));
                 return window.Height * window.Width;
-            }
-            Hdf.SeriesBuffer Storage(int count)
-            {
-                if (scratch is null || count > scratch.Capacity)
-                    scratch = new Hdf.SeriesBuffer(data, scratch is null ? count : capacity, null, reader.Access);
-                return scratch;
             }
             double[] Decode(double[] values, int count)
             {
@@ -82,7 +74,7 @@ public static class PlaneReader
             double[] Read(RasterWindow window)
             {
                 int count = Cells(window, capacity == 0 ? MaximumCells : capacity);
-                return Decode(capacity == 0 ? reader.Read(window) : Storage(count).ReadPlane(window), count);
+                return Decode(reader.Read(window, token), count);
             }
             Memory<double> Gather(ReadOnlyMemory<RasterWindow> windows)
             {
@@ -102,18 +94,14 @@ public static class PlaneReader
                     }
                 }
                 var selection = new DelegateSelection((ulong)count, Rows);
-                return Decode(Storage(count).ReadPlane(selection, count), count).AsMemory(0, count);
+                return Decode(reader.Read(selection, count), count).AsMemory(0, count);
             }
             var info = new PlaneInfo(grid, metadata.DeclaredUnit(), fingerprint.Sha256!, name);
             try
             {
                 if (independent is not null) independent(info, Read);
-                else
-                {
-                    var rows = chunk == 0 ? 1 : checked((int)data.Layout.Chunks[0]);
-                    var cols = chunk == 0 ? grid.Width : checked((int)data.Layout.Chunks[1]);
-                    buffered!(info, new PlaneWindows(w => Read(w).AsMemory(0, w.Height * w.Width), Gather, rows, cols));
-                }
+                else buffered!(info, new PlaneWindows(w => Read(w).AsMemory(0, w.Height * w.Width),
+                    Gather, reader.Rows, reader.Columns));
             }
             finally { active = false; }
             return true;

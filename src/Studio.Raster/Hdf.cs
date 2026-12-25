@@ -135,7 +135,6 @@ internal static class Hdf
     {
         private readonly H5DatasetAccess _access = new(ChunkCache: ChunkCache.DefaultReadingChunkCacheFactory());
         internal IH5Dataset Data => data;
-        internal H5DatasetAccess Access => _access;
 
         internal double[] Read(RasterWindow tile, int? epoch = null)
         {
@@ -144,6 +143,87 @@ internal static class Hdf
             return epoch.HasValue
                 ? Numbers(data, [(ulong)epoch.Value, r, c], [1, h, w], _access)
                 : Numbers(data, [r, c], [h, w], _access);
+        }
+    }
+
+    internal sealed class PlaneBuffer
+    {
+        private readonly IH5Dataset _data;
+        private readonly H5DatasetAccess _access = new(ChunkCache: new SimpleReadingChunkCache(16, 1024 * 1024));
+        private readonly int _capacity;
+        private SeriesBuffer? _storage;
+        internal int Rows { get; }
+        internal int Columns { get; }
+
+        internal PlaneBuffer(IH5Dataset data, ReadBudget budget, int capacity)
+        {
+            _data = data;
+            _capacity = capacity;
+            if (budget.CheckChunk(data) == 0)
+            {
+                Rows = 1;
+                Columns = (int)data.Space.Dimensions[1];
+                return;
+            }
+            var shape = data.Layout.Chunks;
+            if (shape.Length != 2)
+                throw new InvalidDataException("Expected one chunk dimension per raster axis.");
+            Rows = (int)shape[0];
+            Columns = (int)shape[1];
+        }
+
+        internal static int Grow(int current, int count, int capacity) =>
+            count <= current ? current : Math.Max(count, Math.Min(capacity, current * 2));
+
+        private SeriesBuffer Storage(int count)
+        {
+            if (count < 1 || count > PlaneReader.MaximumCells || _capacity != 0 && count > _capacity)
+                throw new ArgumentOutOfRangeException(nameof(count));
+            if (_capacity == 0) return new SeriesBuffer(_data, count, null, _access);
+            int size = Grow(_storage?.Capacity ?? 0, count, _capacity);
+            if (_storage is null || size != _storage.Capacity)
+                _storage = new SeriesBuffer(_data, size, null, _access);
+            return _storage;
+        }
+
+        internal double[] Read(Selection selection, int count) => Storage(count).ReadPlane(selection, count);
+
+        internal static IEnumerable<(int Row, int Column, int Offset, int Length)> Runs(RasterWindow tile,
+            int rows, int columns, CancellationToken token)
+        {
+            int count = checked(tile.Height * tile.Width);
+            foreach (var part in ReadBudget.ChunkTiles(tile, count, rows, columns))
+                for (int row = part.Row; row < part.Row + part.Height; row++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    int index = (row - tile.Row) * tile.Width + (part.Column - tile.Column);
+                    yield return (row, part.Column, index, part.Width);
+                }
+        }
+
+        internal double[] Read(RasterWindow tile, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            int count = checked(tile.Height * tile.Width);
+            if (Rows == 1 || tile.Height == 1 || tile.Column / Columns == (tile.Column + tile.Width - 1) / Columns)
+                return Read(new HyperslabSelection(2, [(ulong)tile.Row, (ulong)tile.Column],
+                    [(ulong)tile.Height, (ulong)tile.Width]), count);
+
+            // Read each compressed block once per window and scatter to the native row order.
+            IEnumerable<Step> Steps(bool destination)
+            {
+                var coordinates = new ulong[destination ? 1 : 2];
+                foreach (var (row, column, offset, length) in Runs(tile, Rows, Columns, token))
+                {
+                    // PureHDF advances the coordinates in place between steps.
+                    coordinates[0] = (ulong)(destination ? offset : row);
+                    if (!destination) coordinates[1] = (ulong)column;
+                    yield return new Step(coordinates, (ulong)length);
+                }
+            }
+            var from = new DelegateSelection((ulong)count, _ => Steps(false));
+            var to = new DelegateSelection((ulong)count, _ => Steps(true));
+            return Storage(count).ReadPlane(from, count, to);
         }
     }
 
@@ -182,16 +262,8 @@ internal static class Hdf
         private double[]? _converted;
         internal int Capacity => capacity;
 
-        internal double[] ReadPlane(RasterWindow tile)
-        {
-            int count = checked(tile.Height * tile.Width);
-            var selection = new HyperslabSelection(2, [(ulong)tile.Row, (ulong)tile.Column],
-                [(ulong)tile.Height, (ulong)tile.Width]);
-            return ReadPlane(selection, count);
-        }
-
-        internal double[] ReadPlane(Selection selection, int count) =>
-            Numeric(data.Type, null, data, selection, this, count);
+        internal double[] ReadPlane(Selection selection, int count, Selection? target = null) =>
+            Numeric(data.Type, null, data, selection, this, count, target: target);
 
         internal ReadOnlySpan<double> Read(RasterWindow tile, int first, int days)
         {
@@ -201,10 +273,11 @@ internal static class Hdf
             return Numeric(data.Type, null, data, selection, this, count).AsSpan(0, count);
         }
 
-        internal T[] Decode<T>(Selection selection, int count) where T : unmanaged
+        internal T[] Decode<T>(Selection selection, int count, Selection? target) where T : unmanaged
         {
             var raw = (T[])(_source ??= new T[capacity]);
-            ((NativeDataset)data).Read(chunk?.Access ?? access ?? new H5DatasetAccess(), raw.AsSpan(0, count), selection);
+            ((NativeDataset)data).Read(chunk?.Access ?? access ?? new H5DatasetAccess(),
+                raw.AsSpan(0, count), selection, target, target is null ? null : [(ulong)count]);
             return raw;
         }
 
@@ -219,10 +292,10 @@ internal static class Hdf
 
     private static double[] Numeric(IH5DataType type, IH5Attribute? attribute,
         IH5Dataset? data, Selection? selection, SeriesBuffer? buffer = null, int count = 0,
-        H5DatasetAccess access = default)
+        H5DatasetAccess access = default, Selection? target = null)
     {
         T[] Read<T>() where T : unmanaged => buffer is not null
-            ? buffer.Decode<T>(selection!, count)
+            ? buffer.Decode<T>(selection!, count, target)
             : attribute is null ? ((NativeDataset)data!).Read<T[]>(access, fileSelection: selection) : attribute.Read<T[]>();
 
         double[] ConvertValues<T>() where T : unmanaged, INumberBase<T> =>

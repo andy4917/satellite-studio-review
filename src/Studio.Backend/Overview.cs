@@ -110,6 +110,17 @@ public sealed partial class Studies
             _page.Enqueue(new(row, col, value, samples, error is double e && double.IsFinite(e) ? e : null), key);
         }
 
+        internal void Add(RasterWindow window, ReadOnlySpan<double> values, CancellationToken token)
+        {
+            if ((long)window.Height * window.Width != values.Length)
+                throw new InvalidDataException("Raster block size does not match its window.");
+            for (int i = 0; i < values.Length; i++)
+            {
+                if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
+                Add(window.Row + i / window.Width, window.Column + i % window.Width, values[i]);
+            }
+        }
+
         internal GridPage Finish(string? unit)
         {
             bool more = _page.Count > _settings.Limit;
@@ -145,15 +156,10 @@ public sealed partial class Studies
     {
         if (string.IsNullOrWhiteSpace(query.Band.SourceVersion)) throw new ArgumentException("Inspect the band first.");
         GridPage? result = null;
-        ScalarBands.Visit(query.Band, (info, read) =>
+        ScalarBands.VisitBuffered(query.Band, (info, read) =>
         {
             var page = new PageBuilder(info.Grid.Height, info.Grid.Width, query.Query, new { query.Band, info });
-            foreach (var window in Windows(page.Area))
-            {
-                var values = read(window);
-                for (int i = 0; i < values.Length; i++)
-                    page.Add(window.Row + i / window.Width, window.Column + i % window.Width, values[i]);
-            }
+            foreach (var window in Windows(page.Area)) page.Add(window, read(window).Span, token);
             result = page.Finish(info.Unit);
         }, token);
         return result!;
@@ -163,16 +169,10 @@ public sealed partial class Studies
     {
         GridPage? result = null;
         var input = LocalRate(query.Input);
-        VelocityReader.Visit(input, query.Sources, (info, read) =>
+        VelocityReader.VisitValues(input, query.Sources, (info, read) =>
         {
             var page = new PageBuilder(info.Grid.Height, info.Grid.Width, query.Query, new { input, query.Sources });
-            foreach (var window in Windows(page.Area))
-            {
-                var tile = read(window);
-                for (int i = 0; i < tile.Values.Length; i++)
-                    if (tile.Values[i] is double value)
-                        page.Add(window.Row + i / window.Width, window.Column + i % window.Width, value);
-            }
+            foreach (var window in Windows(page.Area)) page.Add(window, read(window).Span, token);
             result = page.Finish("mm/year");
         }, token, GeoRaster.CoordinateUnit);
         return result!;

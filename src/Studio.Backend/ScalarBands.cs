@@ -33,22 +33,42 @@ public static class ScalarBands
     public static void Visit(ScalarBand input, Action<ScalarInfo, Func<RasterWindow, double[]>> consume,
         CancellationToken token)
     {
+        var (path, dataset) = Locate(input);
+        if (dataset is null)
+            GeoRaster.Visit(path, (info, read) =>
+                consume(new(info.Grid, Unit(info.Unit, input.Unit), info.SourceVersion, null), read),
+                token, input.SourceVersion);
+        else
+            PlaneReader.Visit(path, dataset, (info, read) =>
+                consume(new(info.Grid, Unit(info.Unit, input.Unit), info.Sha256, info.Dataset), read),
+                token, GeoRaster.CoordinateUnit, input.SourceVersion);
+    }
+
+    internal static void VisitBuffered(ScalarBand input, Action<ScalarInfo, Func<RasterWindow, Memory<double>>> consume,
+        CancellationToken token)
+    {
+        var (path, dataset) = Locate(input);
+        if (dataset is null)
+            GeoRaster.VisitBuffered(path, RasterLimits.PreviewCells, (info, read) =>
+                consume(new(info.Grid, Unit(info.Unit, input.Unit), info.SourceVersion, null), read),
+                token, input.SourceVersion);
+        else
+            PlaneReader.VisitBuffered(path, dataset, RasterLimits.PreviewCells, (info, windows) =>
+                consume(new(info.Grid, Unit(info.Unit, input.Unit), info.Sha256, info.Dataset), windows.Read),
+                token, GeoRaster.CoordinateUnit, input.SourceVersion);
+    }
+
+    private static (string Path, string? Dataset) Locate(ScalarBand input)
+    {
         var path = LocalPaths.Absolute(input.Path);
         if (Path.GetExtension(path).ToLowerInvariant() is ".tif" or ".tiff")
         {
             if (input.Dataset is not null) throw new ArgumentException("A GeoTIFF has one raster band.");
-            GeoRaster.Visit(path, (info, read) =>
-                consume(new(info.Grid, Unit(info.Unit, input.Unit), info.SourceVersion, null), read),
-                token, input.SourceVersion);
+            return (path, null);
         }
-        else
-        {
-            if (string.IsNullOrWhiteSpace(input.Dataset))
-                throw new ArgumentException("Declare the HDF5 dataset containing this plane.");
-            PlaneReader.Visit(path, input.Dataset, (info, read) =>
-                consume(new(info.Grid, Unit(info.Unit, input.Unit), info.Sha256, info.Dataset), read),
-                token, GeoRaster.CoordinateUnit, input.SourceVersion);
-        }
+        if (string.IsNullOrWhiteSpace(input.Dataset))
+            throw new ArgumentException("Declare the HDF5 dataset containing this plane.");
+        return (path, input.Dataset);
     }
 
     private static string? Unit(string? actual, string? requested)
