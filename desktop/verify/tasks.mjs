@@ -54,13 +54,13 @@ const agrees = (row, day) => {
 try {
   await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 }); await app.view(1440, 900, 1)
   await page.evaluate(() => { const real = CanvasRenderingContext2D.prototype.roundRect; CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, t, ...rest) { if (rest[0]?.length === 4) window.__ring = [x + w / 2, y + t / 2]; return real.call(this, x, y, w, t, ...rest) } })
-  await h.openSeries(file); await h.cell(...LAST)
   await step('그래프가 아래에 놓이는 지도', async () => {
     await button('가상 자료로 해 보기').click(); await h.settled(); await h.cell(1, 2)
     const read = () => page.evaluate(() => { const all = [...document.querySelectorAll('.series svg, .dock-plot svg')], g = all[0]?.getBoundingClientRect(), side = document.querySelector('.side'); side.scrollTop = 0; const rows = g ? Array.from({ length: 20 }, (_, i) => !!document.elementFromPoint(g.left + g.width / 2, g.top + (i + 0.5) * g.height / 20)?.closest('.series, .dock-plot')) : []; return { count: all.length, whole: rows.length > 0 && rows.every(Boolean), dock: !!all[0]?.closest('.dock-plot'), big: document.querySelector('.big')?.innerText.replace(/\s+/g, ' ') } })
     const pass = async (name, heights) => { const seen = []; for (const height of heights) { await app.view(1200, height, 1); await wait(); seen.push(await read()) } check(name, seen.every((one) => one.count === 1 && one.whole && one.big === seen[0].big) && seen.map(({ dock }) => dock).join() === 'true,true,false', heights.map((height, i) => `${height}: ${seen[i].dock ? '아래' : '카드'} ${seen[i].whole}`).join(', ')) }
     await pass('높이: 그래프가 아래에 놓이는 지도도 701, 700, 699에서 값과 그래프가 모두 보임', [701, 700, 699]); await page.keyboard.press('F9'); await wait(); await pass('높이: 그래프가 아래에 놓이는 지도도 넓게 보기의 641, 640, 639에서 값과 그래프가 모두 보임', [641, 640, 639]); await page.keyboard.press('F9'); await app.view(1440, 900, 1); await wait()
   })
+  await h.openSeries(file); await h.cell(...LAST)
   await step('표', async () => {
     await button('크게').click(); await sleep(300); await button('크게').click(); await wait(); const before = await ruler(), tools = await page.locator('.zoom button').count()
     await button('표로 보기').click(); await wait(); const size = await table(); await radio('위치 순').click(); await wait(); const place = await table(), name = `${LAST[0]}행 ${LAST[1]}열`
