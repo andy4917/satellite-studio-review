@@ -68,6 +68,18 @@
 
 등록한 격자의 미리보기는 창마다 최대 65,536칸이다. `analysis.previewBatch`는 최대 8개 창을 순서대로 읽고 요청한 창마다 계산한 값을 반환한다. 화면 밖의 기준점과 요청한 영역을 같은 파일을 연 상태에서 읽는다. 대조할 현장 측점들도 같은 방법으로 묶고 중복된 위치를 한 번만 읽는다. 시작과 종료 시 원본·마스크·관측망 파일의 지문을 확인한다. 다른 요청에서 파일 크기나 수정 시각만 보고 이전 판정을 재사용하지 않는다.
 
+큰 지도의 `analysis.previewTiles`는 `analysis.previewBatch`와 같은 요청과 계산을 사용한다. 한 창이라도 범위를 벗어나거나 원본 검증이 실패하면 묶음 전체를 거부한다. 응답은 요청 순서의 `window`, `isExample` 및 아래 열을 담는다. 격자 정보와 수치 요약이 필요하면 기존 `analysis.previewBatch`를 사용한다.
+
+| 열 | Base64 해제 후 자료형 | 의미 |
+|---|---|---|
+| `valuesF64` | IEEE 754 binary64 | 해당 측정량의 값. 결측은 NaN이다. |
+| `fitRmseMmF64` | IEEE 754 binary64 | 직선 적합 잔차(mm). 해당 측정량에서 계산하지 않는 열은 JSON null이다. |
+| `samplesI32` | 부호 있는 32비트 정수 | 관측 수. 0도 값이다. |
+| `networkU8` | 8비트 부호 없는 정수 | 0부터 unknown, connected, missing, disconnected, notApplicable 순이다. |
+| `supportU8` | 8비트 부호 없는 정수 | 0부터 observed, maskExcluded, coherenceExcluded, networkMissing, networkDisconnected, referenceUnavailable, noObservation, insufficientObservations 순이다. |
+
+모든 열은 리틀 엔디언으로, 가로 방향부터 채운다. 각 열은 한 값이 창 전체에 적용되거나 높이와 너비를 곱한 개수만큼 값을 담는다. 열별로 따로 판단한다. 수신자는 요청한 창의 위치와 크기, 값 개수, 상태 코드의 범위를 확인한 뒤에만 사용한다. 원본, 저장 결과와 기존 JSON 숫자 배열 형식은 그대로 유지한다.
+
 `dataset.profiles`는 등록 범위 안의 지점들을 입력 순서대로 반환한다. 선택 항목 `relativeTo`의 `point`와 `date`는 지도와 같은 공간·시간 기준이다. 각 지점의 전체 관측일을 보존하며 필요한 기준값이 없으면 해당 값은 결측이다. 한 요청에서 기준점과 지점들을 묶어 읽고 전체 지도 배열은 만들지 않는다. 기간과 제외일에 따른 계산값은 미리보기, 전체 계산 가능 여부와 저장 조건은 `study.plan`에서 확인한다.
 
 `system.limits.regionMaxK`는 구역 수의 상한이다. 실제 분할 가능 수는 자료와 연결 상태에 따라 더 작을 수 있다. HDF5 해석 실패는 `raster_hdf5_decode`, 격자 불일치는 자료별로 `raster_mask_grid`, `raster_coherence_grid`, `raster_deviation_grid`, `raster_network_grid`로 구별한다.

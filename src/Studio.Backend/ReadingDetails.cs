@@ -41,7 +41,7 @@ public sealed partial class Studies
         VisitWithReference(source, query.RelativeTo, [window], (_, raw, basis) =>
         {
             var series = basis.Apply(raw, token);
-            var preview = BuildPreview(source, period, raw, window, series, token);
+            var preview = ObserveTile(source, period, raw, window, series, token).Expand();
             var reading = Displacement.Sample(series, 0, 0);
             var days = new ObservationDay[source.Dates.Length];
             DateOnly? first = null, last = null;

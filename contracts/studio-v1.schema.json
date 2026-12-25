@@ -3555,6 +3555,69 @@
         "additionalProperties": false
       }
     },
+    "PreviewTileList": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "window": {
+            "type": "object",
+            "properties": {
+              "row": {
+                "type": "integer"
+              },
+              "column": {
+                "type": "integer"
+              },
+              "height": {
+                "type": "integer"
+              },
+              "width": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "row",
+              "column",
+              "height",
+              "width"
+            ],
+            "additionalProperties": false
+          },
+          "isExample": {
+            "type": "boolean"
+          },
+          "valuesF64": {
+            "type": "string"
+          },
+          "samplesI32": {
+            "type": "string"
+          },
+          "fitRmseMmF64": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "networkU8": {
+            "type": "string"
+          },
+          "supportU8": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "window",
+          "isExample",
+          "valuesF64",
+          "samplesI32",
+          "fitRmseMmF64",
+          "networkU8",
+          "supportU8"
+        ],
+        "additionalProperties": false
+      }
+    },
     "RankRequest": {
       "type": "object",
       "properties": {
@@ -27189,6 +27252,64 @@
         },
         "result": {
           "$ref": "#/$defs/MapPreviewList"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "params"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "analysis.previewTiles"
+        },
+        "params": {
+          "$ref": "#/$defs/PreviewBatchRequest"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "id",
+        "method",
+        "ok",
+        "result"
+      ],
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^\\S\u002B$"
+        },
+        "method": {
+          "const": "analysis.previewTiles"
+        },
+        "ok": {
+          "const": true
+        },
+        "result": {
+          "$ref": "#/$defs/PreviewTileList"
         }
       }
     },

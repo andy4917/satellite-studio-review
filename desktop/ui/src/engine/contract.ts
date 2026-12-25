@@ -1,5 +1,5 @@
 // scripts/contract.mjs 로 생성한다. 직접 고치지 않는다.
-export const CONTRACT_SHA256 = '03a500717d1121bf7ea426fe3c3c9a63bd06e8b677961521f0a98203aa75bc4c'
+export const CONTRACT_SHA256 = 'c4503e14f0da63167b2c8ca75fa082db9ea3580d1f674ccd7fa440c6bff2c016'
 
 export type AgentApproval = {
   reviewId: string
@@ -704,6 +704,21 @@ export type MapPreviewList = Array<{
   network: Array<"unknown" | "connected" | "missing" | "disconnected" | "notApplicable">
   support: Array<"observed" | "maskExcluded" | "coherenceExcluded" | "networkMissing" | "networkDisconnected" | "referenceUnavailable" | "noObservation" | "insufficientObservations">
   isExample: boolean
+}>
+
+export type PreviewTileList = Array<{
+  window: {
+    row: number
+    column: number
+    height: number
+    width: number
+  }
+  isExample: boolean
+  valuesF64: string
+  samplesI32: string
+  fitRmseMmF64: string | null
+  networkU8: string
+  supportU8: string
 }>
 
 export type RankRequest = {
@@ -5382,6 +5397,7 @@ export interface Methods {
   'analysis.plates': { params: PlateRequest; result: JobRecord }
   'analysis.preview': { params: WindowRequest; result: MapPreview }
   'analysis.previewBatch': { params: PreviewBatchRequest; result: MapPreviewList }
+  'analysis.previewTiles': { params: PreviewBatchRequest; result: PreviewTileList }
   'analysis.ranks': { params: RankRequest; result: JobRecord }
   'analysis.reading': { params: ReadingQuery; result: ReadingDetails }
   'analysis.regions': { params: RegionRequest; result: JobRecord }
@@ -5526,6 +5542,7 @@ export const METHODS = [
   "analysis.plates",
   "analysis.preview",
   "analysis.previewBatch",
+  "analysis.previewTiles",
   "analysis.ranks",
   "analysis.reading",
   "analysis.regions",

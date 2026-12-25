@@ -148,6 +148,8 @@ internal static class Operations
             s.Studies.Preview(new(p.ProjectId, p.DatasetId), p.Period, p.Window, t, p.RelativeTo), reads: true);
         Sync<PreviewBatchRequest, MapPreview[]>("analysis.previewBatch", (s, p, t) =>
             s.Studies.PreviewBatch(new(p.ProjectId, p.DatasetId), p.Period, p.Windows, t, p.RelativeTo), reads: true);
+        Sync<PreviewBatchRequest, PreviewTile[]>("analysis.previewTiles", (s, p, t) =>
+            s.Studies.PreviewTiles(new(p.ProjectId, p.DatasetId), p.Period, p.Windows, t, p.RelativeTo), reads: true);
         Async<MapRequest, JobRecord>("analysis.map", (s, p, _) => s.Studies.StartAsync(p));
         Async<RegionRequest, JobRecord>("analysis.regions", (s, p, _) => s.Studies.StartAsync(p));
         Async<PlateRequest, JobRecord>("analysis.plates", (s, p, _) => s.Studies.StartAsync(p));

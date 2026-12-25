@@ -18,32 +18,18 @@ public sealed partial class Studies
     public MapPreview Preview(DatasetKey key, Period period, RasterWindow window, CancellationToken token,
         StudyReference? relativeTo = null) => PreviewBatch(key, period, [window], token, relativeTo)[0];
 
-    /// <summary>Read visible tiles under a single set of source leases. Nothing is returned until
-    /// every selection and the final source fingerprints have been checked.</summary>
     public MapPreview[] PreviewBatch(DatasetKey key, Period period, RasterWindow[] windows,
-        CancellationToken token, StudyReference? relativeTo = null)
-    {
-        RasterLimits.ValidatePreview(windows);
-        var dataset = store.Find(key.ProjectId, key.DatasetId);
-        var result = new MapPreview[windows.Length];
-        VisitWithReference(dataset, relativeTo, windows, (index, input, basis) =>
-            result[index] = BuildPreview(dataset, period, input, windows[index], basis, token),
-            token, captureExclusions: true);
-        return result;
-    }
+        CancellationToken token, StudyReference? relativeTo = null) =>
+        ReadPreviews(key, period, windows, token, relativeTo, static data => data.Expand());
 
-    private static MapPreview BuildPreview(Dataset dataset, Period period, RasterSeries input,
-        RasterWindow window, RelativeSeries basis, CancellationToken token)
-    {
-        var data = basis.Apply(input, token);
-        return BuildPreview(dataset, period, input, window, data, token);
-    }
+    public PreviewTile[] PreviewTiles(DatasetKey key, Period period, RasterWindow[] windows,
+        CancellationToken token, StudyReference? relativeTo = null) =>
+        ReadPreviews(key, period, windows, token, relativeTo, static data => data.Pack());
 
-    private static MapPreview BuildPreview(Dataset dataset, Period period, RasterSeries input,
+    private static PreviewData ObserveTile(Dataset dataset, Period period, RasterSeries input,
         RasterWindow window, RasterSeries data, CancellationToken token)
     {
         var map = Displacement.Observe(data, period, token);
-        // A missing reference is causal only if the unadjusted fit actually had a value.
         var before = !ReferenceEquals(input, data) && map.Values.Any(double.IsNaN)
             ? Displacement.Observe(input, period, token).Values : null;
         var support = new CellSupport[map.Values.Length];
@@ -53,10 +39,38 @@ public sealed partial class Studies
             support[i] = DescribeCell(double.IsFinite(map.Values[i]), input.Exclusions?[i] ?? QualityExclusion.None,
                 input.Network[i], before is not null && double.IsFinite(before[i]), map.Samples[i] != 0);
         }
-        static double? Numeric(double value) => double.IsFinite(value) ? value : null;
-        return new(map.Summary, data.Grid, window, Array.ConvertAll(map.Values, Numeric), map.Samples,
-            map.FitRmseMm is null ? null : Array.ConvertAll(map.FitRmseMm, Numeric), data.Network, support,
+        return new(map.Summary, data.Grid, window, map.Values, map.Samples, map.FitRmseMm, data.Network, support,
             ExampleData.Matches(SourceDigest(dataset)));
+    }
+
+    private sealed record PreviewData(MapSummary? Summary, RasterGrid Grid, RasterWindow Window, double[] Values,
+        int[] Samples, double[]? FitRmseMm, NetworkStatus[] Network, CellSupport[] Support, bool IsExample)
+    {
+        public MapPreview Expand()
+        {
+            static double? Numeric(double value) => double.IsFinite(value) ? value : null;
+            return new(Summary, Grid, Window, Array.ConvertAll(Values, Numeric), Samples,
+                FitRmseMm is null ? null : Array.ConvertAll(FitRmseMm, Numeric), Network, Support, IsExample);
+        }
+
+        public PreviewTile Pack() => new(Window, IsExample, PreviewTile.Numbers(Values), PreviewTile.Counts(Samples),
+            FitRmseMm is null ? null : PreviewTile.Numbers(FitRmseMm),
+            PreviewTile.Codes(Network, static x => (byte)x), PreviewTile.Codes(Support, static x => checked((byte)x)));
+    }
+
+    private T[] ReadPreviews<T>(DatasetKey key, Period period, RasterWindow[] windows,
+        CancellationToken token, StudyReference? relativeTo, Func<PreviewData, T> convert)
+    {
+        RasterLimits.ValidatePreview(windows);
+        var dataset = store.Find(key.ProjectId, key.DatasetId);
+        var result = new T[windows.Length];
+        VisitWithReference(dataset, relativeTo, windows, (index, input, basis) =>
+        {
+            var data = ObserveTile(dataset, period, input, windows[index], basis.Apply(input, token), token);
+            token.ThrowIfCancellationRequested();
+            result[index] = convert(data);
+        }, token, captureExclusions: true);
+        return result;
     }
 
     public static CellSupport DescribeCell(bool observed, QualityExclusion excluded, NetworkStatus network,
