@@ -12,6 +12,7 @@ internal static class WorkflowChecks
             "Workflow.screen Workflow.ScreenBounds [Workflow.bin] #[propext, Quot.sound]",
             "Workflow.rerun Workflow.RetryOnly [Workflow.retry] #[propext, Quot.sound]",
             "Workflow.endpoint Workflow.UsedDay [Workflow.day] #[]",
+            "Workflow.samples Workflow.CountUsed [Workflow.usedSamples] #[propext, Quot.sound]",
             "Workflow.support Workflow.Movement [Workflow.includeCell] #[propext, Quot.sound, Classical.choice]",
             "Workflow.recoverable Workflow.Reversible [Workflow.transition, Workflow.run] #[]",
             "Workflow.rejection Workflow.FailClosed [Workflow.transition] #[propext]",
@@ -44,6 +45,10 @@ internal static class WorkflowChecks
             for (int b = 0; b < 2; b++)
                 for (int c = 0; c < 2; c++)
                     Check('D', a, b, c, (int)Studies.Role(a == 1, b == 1, c == 1));
+        double?[] values = [null, -1, 0, 1];
+        foreach (int available in new[] { 0, 1, 2, 3, 4, 65536, int.MaxValue })
+            for (int i = 0; i < values.Length; i++)
+                Check('U', available, i, Studies.UsedSamples(available, values[i]));
         foreach (var f in Enum.GetValues<SupportFilter>())
             foreach (var a in Enum.GetValues<CellSupport>())
                 foreach (var b in Enum.GetValues<CellSupport>())
@@ -57,13 +62,13 @@ internal static class WorkflowChecks
         long seed = 240418;
         foreach (bool keep in starts)
             Trace(keep, Enumerable.Range(0, 512).Select(_ => (int)((seed = seed * 48271 % 2147483647) % 7)).ToArray());
-        if (count != 4229) throw new InvalidDataException("Incomplete workflow replay.");
+        if (count != 4257) throw new InvalidDataException("Incomplete workflow replay.");
         for (int a = 0; a < 6; a++)
             for (int b = 0; b < 6; b++)
                 for (int c = 0; c < 6; c++) DraftTrace([a, b, c]);
         for (int i = 0; i < 8; i++)
             DraftTrace(Enumerable.Range(0, 128).Select(_ => (int)((seed = seed * 48271 % 2147483647) % 6)).ToArray());
-        if (count != 5901 || rows.ReadLine() != null) throw new InvalidDataException("Incomplete draft replay.");
+        if (count != 5929 || rows.ReadLine() != null) throw new InvalidDataException("Incomplete draft replay.");
         Console.WriteLine($"PASS · {expected.Length} workflow checks · {count} comparisons including 4754 workspace transitions");
 
         void DraftTrace(int[] actions)

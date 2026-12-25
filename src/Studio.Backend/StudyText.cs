@@ -43,7 +43,8 @@ public static class StudyText
         if (plan.Focus is { } focus)
         {
             var cell = focus.Series;
-            Line($"선택 지점  {Place(new(cell.Row, cell.Column))} · 실제 사용한 관측 {focus.Samples}개");
+            Line($"선택 지점  {Place(new(cell.Row, cell.Column))} · 전체 시계열에서 값이 있는 날 {cell.Millimetres.Count(v => v.HasValue)}일");
+            Line($"선택한 날짜 중 값이 있는 날 {focus.Samples}일 · 결과 계산에 쓴 날 {Studies.UsedSamples(focus.Samples, focus.Value)}일");
             if (focus.Value is double value)
             {
                 Line($"선택 지점의 {measure}  {Number(value)} {plan.Unit}");

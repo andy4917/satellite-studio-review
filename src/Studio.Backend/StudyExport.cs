@@ -23,6 +23,7 @@ public sealed partial class Studies
             string path = Path.Combine(context.Directory, ArchiveName);
             context.Progress(new("export", "Writing the reviewed data and checking every archive member.", 30));
             var description = StudyText.Describe(review.Plan) +
+                "map.csv의 samples와 map-samples.tif는 선택한 날짜 중 값이 있는 날을 셉니다. 결과가 빈 칸은 계산에 쓴 날이 0일입니다.\n" +
                 $"지도 작업 번호  {command.SourceJobId:D}\n내보내기 작업 번호  {command.JobId:D}\n";
             await StudyArchive.WriteAsync(jobs, source, path, description,
                 review.Plan.Period.Measure == Measure.Velocity, token);

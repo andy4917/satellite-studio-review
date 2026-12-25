@@ -65,6 +65,17 @@ async function verify() {
     const draft = { ...first, period: after, focus }
     const details = await q('analysis.reading', { ...first, period: after, point: focus })
     assert.deepEqual(details.observations.map(d => [d.millimetres, d.used]), [[0, true], [20, false], [0, false], [-50, true]])
+    const point = { row: 1, column: 1 }
+    for (const [period, used] of [[before, 0], [after, 2]]) {
+      const cell = await q('analysis.reading', { ...first, point, period })
+      const savedCell = (await q('study.plan', { ...first, focus: point, period })).focus
+      assert.equal(cell.availableCount, 2)
+      assert.equal(savedCell.samples, cell.availableCount)
+      assert.equal(savedCell.value, cell.value)
+      assert.equal(cell.value === null, used === 0)
+      assert.equal(cell.usedCount, used)
+      assert.equal(cell.observations.filter(d => d.used).length, used)
+    }
     assert.equal(details.network, 'unknown')
     const plan = await q('study.plan', draft)
     saved = { ...key, jobId: randomUUID() }

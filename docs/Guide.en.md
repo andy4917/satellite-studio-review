@@ -12,6 +12,8 @@ Review satellite measurements through time and compare them with field records. 
 
 Zero at the reference cell (row 0, column 0) is a measured value. Row 1, column 1 has both endpoints but only two observations. The default rate needs three. Cells with missing pairs or a disconnected observation network remain unavailable.
 
+The `samples` column of `map.csv` and the `map-samples.tif` raster count selected dates with a value. At row 1, column 1 both dates contribute to the change. The default rate is blank, so zero dates contribute to a reported rate.
+
 ## Work with your own data
 
 - Open a geocoded MintPy HDF5 time series with acquisition dates. A velocity product alone cannot provide displacement over a new interval.

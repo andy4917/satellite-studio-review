@@ -48,6 +48,18 @@ theorem endpoint : UsedDay := by
   intro a b c
   cases a <;> cases b <;> cases c <;> decide
 
+def usedSamples (available : Nat) (result : Option Int) : Nat :=
+  if result.isSome then available else 0
+
+def CountUsed : Prop := ∀ available result,
+  usedSamples available result ≤ available ∧
+  (usedSamples available result = 0 ↔ available = 0 ∨ result = none) ∧
+  (∀ value, result = some value → usedSamples available result = available)
+
+theorem samples : CountUsed := by
+  intro available result
+  cases result <;> simp [usedSamples]
+
 def includeCell (filter source target : Nat) : Bool :=
   match filter with
   | 0 => source != target
@@ -158,6 +170,7 @@ elab "checkWorkflow" : term => do
     (``screen, ``ScreenBounds, [``bin]),
     (``rerun, ``RetryOnly, [``retry]),
     (``endpoint, ``UsedDay, [``day]),
+    (``samples, ``CountUsed, [``usedSamples]),
     (``support, ``Movement, [``includeCell]),
     (``recoverable, ``Reversible, [``transition, ``run]),
     (``rejection, ``FailClosed, [``transition]),
@@ -210,6 +223,9 @@ def main : IO Unit := do
     IO.println s!"R {st} {lost.toNat} {(retry st lost).toNat}"
   for a in [false,true] do for b in [false,true] do for c in [false,true] do
     IO.println s!"D {a.toNat} {b.toNat} {c.toNat} {day a b c}"
+  for n in [0,1,2,3,4,65536,2147483647] do
+    for (v, i) in [none, some (-1), some 0, some 1].zipIdx do
+      IO.println s!"U {n} {i} {usedSamples n v}"
   for f in [:4] do for s in [:8] do for t in [:8] do
     IO.println s!"S {f} {s} {t} {(includeCell f s t).toNat}"
   for start in [Stage.fresh,.active] do for a in [:7] do for b in [:7] do for c in [:7] do

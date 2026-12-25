@@ -26,6 +26,8 @@ public sealed partial class Studies
         !inside ? DayRole.OutsidePeriod : selected ? DayRole.Selected :
             endpoints ? DayRole.BetweenEndpoints : DayRole.Excluded;
 
+    internal static int UsedSamples(int available, double? result) => result.HasValue ? available : 0;
+
     internal static ReadingDetails Explain(Dataset source, ReadingQuery query, CancellationToken token)
     {
         var point = query.Point;
@@ -43,7 +45,7 @@ public sealed partial class Studies
             var reading = Displacement.Sample(series, 0, 0);
             var days = new ObservationDay[source.Dates.Length];
             DateOnly? first = null, last = null;
-            int observed = 0, available = 0, used = 0;
+            int observed = 0, available = 0;
             for (int i = 0; i < days.Length; i++)
             {
                 if ((i & 1023) == 0) token.ThrowIfCancellationRequested();
@@ -58,7 +60,6 @@ public sealed partial class Studies
                 bool usedHere = eligible && preview.Values[0].HasValue;
                 if (usedHere)
                 {
-                    used++;
                     first ??= date;
                     last = date;
                 }
@@ -71,7 +72,8 @@ public sealed partial class Studies
                 new(native.Row + point.Row, native.Column + point.Column), reading.X, reading.Y, reading.Epsg,
                 reading.Component, reading.PositiveDirection, preview.IsExample, source.Reference, query.RelativeTo,
                 period, reading.Network, preview.Support[0], preview.Values[0], rate ? "mm/year" : "mm",
-                preview.FitRmseMm?[0], observed, selected.Count, available, used, last?.DayNumber - first?.DayNumber,
+                preview.FitRmseMm?[0], observed, selected.Count, available, UsedSamples(available, preview.Values[0]),
+                last?.DayNumber - first?.DayNumber,
                 rate ? 365.25 : null, days);
         }, token, captureExclusions: true);
         return answer ?? throw new InvalidDataException("The selected point could not be read.");
