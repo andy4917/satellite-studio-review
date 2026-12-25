@@ -149,23 +149,24 @@ public sealed partial class Jobs : IAsyncDisposable
             throw new InvalidDataException("Inconsistent job identity, status or output manifest.");
     }
 
-    public JobIndex List(Guid projectId)
+    public JobIndex List(Guid projectId, CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
         _workspace.Open(projectId);
-        string root = _workspace.JobsDirectory(projectId);
-        if (!Directory.Exists(root)) return new([], []);
         List<JobRecord> result = [];
         List<UnreadableJob> unreadable = [];
-        foreach (string folder in Directory.EnumerateDirectories(root))
+        foreach (var (id, _) in History(projectId, token))
         {
-            if (!Guid.TryParseExact(Path.GetFileName(folder), "N", out var id) || id == Guid.Empty) continue;
             try { result.Add(Get(projectId, id)); }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 unreadable.Add(new(id, Failure.From(ex)));
             }
         }
-        return new(result.OrderByDescending(r => r.CreatedUtc).ToArray(), unreadable.ToArray());
+        token.ThrowIfCancellationRequested();
+        var index = new JobIndex(result.OrderByDescending(r => r.CreatedUtc).ToArray(), unreadable.ToArray());
+        token.ThrowIfCancellationRequested();
+        return index;
     }
 
     public JobRecord Dismiss(Guid projectId, Guid jobId)

@@ -91,6 +91,72 @@ internal static class CatalogChecks
         LeanRunner.Cancellation.ThrowIfCancellationRequested();
     }
 
+    private static async Task CheckVisits(StringReader transcript)
+    {
+        int count = 0;
+        foreach (var kind in new[] { "saved", "draft", "cancelled" })
+        {
+            var root = Directory.CreateTempSubdirectory("satsonar-visits-");
+            try
+            {
+                using var workspace = new Workspace(root.FullName, draftProjects: kind == "draft");
+                await using var jobs = new Jobs(workspace);
+                var id = Guid.NewGuid();
+                workspace.Create(id, kind, preserveEmptyOnCancel: kind == "saved");
+                if (kind == "cancelled")
+                    workspace.CancelInitialAttachment(new(id, 1, Guid.NewGuid(), new("unused")));
+                string visit = Path.Combine(root.FullName, "projects", id.ToString("N"), "last-opened.json");
+
+                void Check(params int[] actions)
+                {
+                    if (File.Exists(visit)) File.Delete(visit);
+                    foreach (int action in actions)
+                    {
+                        LeanRunner.Cancellation.ThrowIfCancellationRequested();
+                        if (File.Exists(visit)) StudioJson.Save(visit, DateTimeOffset.UnixEpoch);
+                        var token = new CancellationToken(action >= 2);
+                        bool completed = false;
+                        try
+                        {
+                            if (action % 2 == 1) workspace.OpenForUser(id, token);
+                            else jobs.List(id, token);
+                            completed = true;
+                        }
+                        catch (OperationCanceledException e) when (token.IsCancellationRequested && e.CancellationToken == token) { }
+                        bool seen = File.Exists(visit);
+                        bool wrote = seen && StudioJson.Read<DateTimeOffset>(visit) != DateTimeOffset.UnixEpoch;
+                        var observed = $"V {action} {(completed ? 1 : 0)} {(wrote ? 1 : 0)} {(seen ? 1 : 0)}";
+                        if (transcript.ReadLine() != observed) throw new InvalidDataException($"visit_mismatch {kind} {count}: {observed}");
+                        count++;
+                    }
+                }
+
+                for (int a = 0; a < 4; a++)
+                {
+                    Check(a);
+                    for (int b = 0; b < 4; b++)
+                    {
+                        Check(a, b);
+                        for (int c = 0; c < 4; c++) Check(a, b, c);
+                    }
+                }
+                long seed = 4917;
+                for (int i = 0; i < 2; i++)
+                {
+                    int[] actions = new int[128];
+                    for (int j = 0; j < actions.Length; j++)
+                    {
+                        seed = seed * 48271 % 2147483647;
+                        actions[j] = (int)(seed / 4096 % 4);
+                    }
+                    Check(actions);
+                }
+            }
+            finally { root.Delete(recursive: true); }
+        }
+        if (count != 1452) throw new InvalidDataException("visit_trace_length");
+    }
+
     internal static async Task Run()
     {
         var (text, audit) = await LeanRunner.Run("Catalog.lean");
@@ -103,7 +169,8 @@ internal static class CatalogChecks
             "WorkspaceIndex.jobOnly WorkspaceIndex.KeepProjects WorkspaceIndex.publish WorkspaceIndex.refresh",
             "WorkspaceIndex.exact WorkspaceIndex.FullScan WorkspaceIndex.publish WorkspaceIndex.refresh",
             "WorkspaceIndex.reuse WorkspaceIndex.Current WorkspaceIndex.hit Classical.choice Quot.sound propext",
-            "WorkspaceIndex.repeatScan WorkspaceIndex.Idempotent WorkspaceIndex.refresh"
+            "WorkspaceIndex.repeatScan WorkspaceIndex.Idempotent WorkspaceIndex.refresh",
+            "WorkspaceIndex.recordCompletedOpen WorkspaceIndex.VisitPolicy WorkspaceIndex.finishRead"
         ];
         var proofs = audit.ReplaceLineEndings("\n").TrimEnd().Split('\n');
         if (proofs.Length != required.Length) throw new InvalidDataException("catalog_proof_count");
@@ -127,6 +194,7 @@ internal static class CatalogChecks
                     throw new InvalidDataException("catalog_lock_order");
             }
 
+        await CheckVisits(transcript);
         string root = Directory.CreateTempSubdirectory("satsonar-catalog-").FullName;
         string db = Path.Combine(root, WorkspaceCatalog.FileName);
         string[] files = ["", Path.Combine(root, "one.json"), Path.Combine(root, "two.json")];
@@ -223,6 +291,6 @@ internal static class CatalogChecks
             if (Directory.Exists(projects)) Directory.Delete(projects);
             Directory.Delete(root);
         }
-        Console.WriteLine($"PASS · {required.Length} catalog checks · {count} SQLite transitions, 918 history scans, 4 lock decisions and wait cancellation.");
+        Console.WriteLine($"PASS · {required.Length} catalog checks · {count} SQLite transitions, 918 history scans, 4 lock decisions, 1452 visit transitions and wait cancellation.");
     }
 }

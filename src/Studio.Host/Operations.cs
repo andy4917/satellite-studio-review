@@ -98,10 +98,10 @@ internal static class Operations
         Sync<RelinkDataset, Project>("dataset.relink", (s, p, t) => s.Datasets.Relink(p, t), reads: true);
         Sync<Empty, ProjectIndex>("project.list", (s, _, t) => s.Workspace.List(t));
         Sync<RecentQuery, RecentIndex>("project.recent", (s, p, t) => s.Jobs.Recent(p, t));
-        Sync<ProjectKey, ProjectDetail>("project.open", (s, p, _) =>
+        Sync<ProjectKey, ProjectDetail>("project.open", (s, p, t) =>
         {
-            var index = s.Jobs.List(p.ProjectId);
-            return new(s.Workspace.OpenForUser(p.ProjectId), index.Jobs, index.UnreadableJobs);
+            var index = s.Jobs.List(p.ProjectId, t);
+            return new(s.Workspace.OpenForUser(p.ProjectId, t), index.Jobs, index.UnreadableJobs);
         });
         Sync<InspectRaster, RasterInfo>("raster.inspect", (_, p, t) =>
             MintPyReader.Inspect(LocalPaths.Absolute(p.Path), p.Dataset, t, GeoRaster.CoordinateUnit), reads: true);
@@ -210,7 +210,7 @@ internal static class Operations
         Async<Sme2Window, SoilTile>("engine.sme2.window", (s, p, t) => s.Engines.WindowAsync(p, t), reads: true);
         Async<Sme2Export, JobRecord>("engine.sme2.export", (s, p, _) => s.Engines.StartAsync(p));
 
-        Sync<ProjectKey, JobIndex>("job.list", (s, p, _) => s.Jobs.List(p.ProjectId));
+        Sync<ProjectKey, JobIndex>("job.list", (s, p, t) => s.Jobs.List(p.ProjectId, t));
         Sync<JobKey, JobRecord>("job.status", (s, p, _) => s.Jobs.Get(p.ProjectId, p.JobId));
         Sync<JobKey, JobRecord>("job.dismiss", (s, p, _) => s.Jobs.Dismiss(p.ProjectId, p.JobId));
         Async<RetryJob, JobRecord>("job.retry", JobRetries.StartAsync);

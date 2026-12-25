@@ -146,12 +146,14 @@ public sealed partial class Workspace
         return state.View();
     }
 
-    public Project OpenForUser(Guid id)
+    public Project OpenForUser(Guid id, CancellationToken token = default)
     {
         lock (_writer)
         {
+            token.ThrowIfCancellationRequested();
             var project = ReadActive(id);
-            if (!project.CancelledImport && !_drafts.ContainsKey(id)) Remember(id);
+            token.ThrowIfCancellationRequested();
+            if (!project.CancelledImport && !_drafts.ContainsKey(id)) Remember(id, token);
             return project.View();
         }
     }

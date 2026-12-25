@@ -73,6 +73,19 @@ theorem repeatScan : Idempotent := by
   intro old fresh scope
   cases scope <;> rfl
 
+def finishRead (seen visible opening stopped : Bool) : Bool × Bool × Bool :=
+  if stopped then (false, false, seen)
+  else if visible && opening then (true, true, true)
+  else (true, false, seen)
+
+def VisitPolicy : Prop := ∀ seen visible opening stopped,
+  let r := finishRead seen visible opening stopped
+  r.1 = !stopped ∧ r.2.1 = (!stopped && opening && visible) ∧ r.2.2 = (seen || r.2.1)
+
+theorem recordCompletedOpen : VisitPolicy := by
+  intro seen visible opening stopped
+  cases seen <;> cases visible <;> cases opening <;> cases stopped <;> exact ⟨rfl, rfl, rfl⟩
+
 end WorkspaceIndex
 
 open Lean WorkspaceIndex in
@@ -87,7 +100,8 @@ elab "auditWorkspaceIndex" : term => do
     (``jobOnly, ``KeepProjects, [``publish, ``refresh]),
     (``exact, ``FullScan, [``publish, ``refresh]),
     (``reuse, ``Current, [``hit]),
-    (``repeatScan, ``Idempotent, [``refresh])]
+    (``repeatScan, ``Idempotent, [``refresh]),
+    (``recordCompletedOpen, ``VisitPolicy, [``finishRead])]
   for (proof, law, core) in required do
     let some (.thmInfo info) := env.checked.get.find? proof | throwError "missing proof {proof}"
     unless info.type == mkConst law do throwError "expected {proof} to prove {law}"
@@ -145,12 +159,33 @@ private def play (actions : List Nat) : IO Unit := do
     state := publish state pair scope (key == 8)
     IO.println s!"{key} {state.project} {state.job} {reused} {loaded}"
 
+private def visitCases (visible : Bool) : IO Unit := do
+  let check := fun (actions : List Nat) => do
+    let mut seen := false
+    for a in actions do
+      let (ok, wrote, next) := finishRead seen visible (a % 2 == 1) (a ≥ 2)
+      IO.println s!"V {a} {ok.toNat} {wrote.toNat} {next.toNat}"
+      seen := next
+  for a in [:4] do
+    check [a]
+    for b in [:4] do
+      check [a,b]
+      for c in [:4] do check [a,b,c]
+  let mut seed := 4917
+  for _ in [:2] do
+    let mut trace := []
+    for _ in [:128] do
+      seed := seed * 48271 % 2147483647
+      trace := (seed / 4096 % 4) :: trace
+    check trace.reverse
+
 def main : IO Unit := do
   IO.eprintln auditWorkspaceIndex
   historyCases
   for large in [false, true] do
     for writing in [false, true] do
       IO.println s!"{large.toNat} {writing.toNat} {(useIndex large writing).toNat}"
+  for visible in [true, false, false] do visitCases visible
   for a in [:9] do
     play [a]
     for b in [:9] do

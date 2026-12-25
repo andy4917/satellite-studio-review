@@ -14,11 +14,12 @@ public sealed partial class Workspace
 {
     private const string VisitFile = "last-opened.json";
 
-    private void Remember(Guid id)
+    private void Remember(Guid id, CancellationToken token)
     {
-        try { StudioJson.Save(Path.Combine(ProjectDirectory(id), VisitFile), DateTimeOffset.UtcNow); }
+        try { StudioJson.Save(Path.Combine(ProjectDirectory(id), VisitFile), DateTimeOffset.UtcNow, token: token); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
+            token.ThrowIfCancellationRequested();
             Console.Error.WriteLine("recent_update_unavailable");
         }
     }
