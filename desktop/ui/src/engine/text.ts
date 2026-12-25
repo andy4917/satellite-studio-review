@@ -1,4 +1,4 @@
-import type { JobRecord, PixelSeries, StudyPlan } from './contract'
+import type { JobRecord, PixelSeries, ReadingDetails, StudyPlan } from './contract'
 import type { EngineError } from './client'
 
 type Network = PixelSeries['network']
@@ -55,7 +55,7 @@ export const NETWORKS: Record<Network, { name: string; detail: string; usable: b
 export const SUPPORT_ORDER = [
   'observed', 'maskExcluded', 'coherenceExcluded', 'networkMissing', 'networkDisconnected', 'referenceUnavailable', 'noObservation', 'insufficientObservations'
 ] as const
-export type Support = (typeof SUPPORT_ORDER)[number]
+type Support = (typeof SUPPORT_ORDER)[number]
 export const NETWORK_ORDER: Network[] = ['unknown', 'connected', 'missing', 'disconnected', 'notApplicable']
 
 export const SUPPORTS: Record<Support, { name: string; detail: string }> = {
@@ -67,6 +67,17 @@ export const SUPPORTS: Record<Support, { name: string; detail: string }> = {
   referenceUnavailable: { name: '기준값 없음', detail: '새로 고른 기준점이나 기준일에 관측이 없어 계산할 수 없습니다. 원래 기준으로는 값이 있습니다.' },
   noObservation: { name: '관측 없음', detail: '고른 기간에 쓸 수 있는 관측이 하나도 없습니다.' },
   insufficientObservations: { name: '관측 수 부족', detail: '관측은 있지만 계산하기에는 수가 모자랍니다.' }
+}
+
+type Day = ReadingDetails['observations'][number]
+const USES: Record<Day['role'], string> = { selected: '못 씀', excluded: '뺌', betweenEndpoints: '사이 날', outsidePeriod: '기간 밖' }
+export const dayUse = ({ role, used }: Pick<Day, 'role' | 'used'>) => used ? '씀' : USES[role]
+export function absence({ support, period, observations, availableCount }: Pick<ReadingDetails, 'support' | 'period' | 'observations' | 'availableCount'>): string {
+  const gaps = observations.filter((day) => day.role === 'selected' && day.millimetres === null)
+  if (!gaps.length || !['noObservation', 'insufficientObservations', 'referenceUnavailable'].includes(support)) return SUPPORTS[support].detail
+  if (period.measure === 'velocity') return availableCount ? `쓸 수 있는 관측이 ${availableCount}일입니다. ${period.minimumSamples ?? 3}일부터 계산할 수 있습니다.` : SUPPORTS[support].detail
+  const none = gaps.every((day) => day.support === 'referenceUnavailable') ? '기준점의 관측이' : '관측이'
+  return period.measure === 'epoch' ? `${gaps[0]!.date}에 ${none} 없습니다.` : gaps.length > 1 ? `시작일과 종료일에 모두 ${none} 없습니다.` : `${gaps[0]!.date === observations.find((day) => day.role === 'selected')!.date ? '시작일' : '종료일'} ${gaps[0]!.date}에 ${none} 없습니다.`
 }
 
 export function missingReference(plan: Pick<StudyPlan, 'origin' | 'relativeTo'>): { title: string; detail: string } {

@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import { asError, call, isAbort, type EngineError } from '../engine/client'
 import { calm, morph } from '../ui/morph'
-import type { Dataset, FieldReport, GeoBounds, JobIndex, JobRecord, Methods, PixelSeries, PlateReport, Project, StudyDraft, StudyExport, StudyPlan, StudyReview, StudyRun } from '../engine/contract'
+import type { Dataset, FieldReport, GeoBounds, JobIndex, JobRecord, Methods, PlateReport, Project, ReadingDetails, StudyDraft, StudyExport, StudyPlan, StudyReview, StudyRun } from '../engine/contract'
 import type { Labels } from '../map/renderer'
-import { count, explain, isActive, MEASURES, place, PROCESSES, type Measure, type Support } from '../engine/text'
+import { count, explain, isActive, MEASURES, place, PROCESSES, type Measure } from '../engine/text'
 import { go, markOpened, onConnected, toast, updateSettings, useApp } from './app'
 
 export interface Cell { row: number; column: number }
@@ -26,11 +26,7 @@ export type Loadable<T> = { state: 'idle' } | { state: 'loading' } | { state: 'r
 export interface PointReading {
   cell: Cell
   conditions: Conditions
-  series: PixelSeries | null
-  value: number | null
-  samples: number
-  fitRmseMm: number | null
-  support: Support
+  details: ReadingDetails
 }
 export interface Box { row: number; column: number; height: number; width: number }
 export interface Overlay {
@@ -38,6 +34,7 @@ export interface Overlay {
   ends?: [Cell, Cell]
   survey?: Array<{ id: string; cell: Cell }>
   bounds?: Box | null
+  reference?: Cell | null
 }
 export type Tool = 'compare' | 'slope' | 'regions' | 'decompose' | 'jobs'
 export interface Picking { prompt: string; mode: 'cell' | 'box'; pick: (cell: Cell, box?: Box) => void }
@@ -71,14 +68,16 @@ interface StudyStore {
   seen: Conditions | null
   damaged: string[]
   zipping: boolean
+  asking: 'reference' | 'direction' | null
 }
 const empty: StudyStore = {
   project: null, opening: null, openError: null, jobs: [], unreadable: [], datasetId: null, bounds: null, conditions: null, past: [], point: null, pins: [], reading: { state: 'idle' },
-  reviews: {}, saving: null, layer: 'value', example: null, panel: null, overlay: {}, labels: {}, comparison: null, surveyPath: '', picking: null, refused: null, opened: null, seen: null, damaged: [], zipping: false
+  reviews: {}, saving: null, layer: 'value', example: null, panel: null, overlay: {}, labels: {}, comparison: null, surveyPath: '', picking: null, refused: null, opened: null, seen: null, damaged: [], zipping: false, asking: null
 }
 export const useStudy = create<StudyStore>(() => empty)
 const { getState: get, setState: set } = useStudy
 export const setStudy = set
+export const ask = (asking: StudyStore['asking']) => { if (useApp.getState().settings.merged) updateSettings({ merged: false }); set({ asking }) }
 export const dataset = (state = get()): Dataset | null => state.project?.datasets.find((item) => item.id === state.datasetId) ?? null
 
 /** 원본이 등록한 뒤 바뀌었으면 읽기 오류의 내용보다 그 사실이 진짜 이유다. 엔진에 원본을 확인시켜 가려낸다. */
@@ -197,15 +196,8 @@ function refreshReading() {
     set({ reading: { state: 'loading' } })
     const key = { projectId: project.id, datasetId: conditions.datasetId }
     try {
-      const relativeTo = relativeOf(conditions)
-      const history = call('dataset.profiles', { ...key, points: [point], relativeTo }, { signal }).then(([series]) => series)
-      history.catch(() => {})
-      const cell = await call('analysis.preview', { ...key, period: periodOf(conditions), window: { ...point, height: 1, width: 1 }, relativeTo }, { signal })
-      const value: PointReading = { cell: point, conditions, series: null, value: cell.values[0] ?? null, samples: cell.samples[0] ?? 0, fitRmseMm: cell.fitRmseMm?.[0] ?? null, support: cell.support[0]! }
-      if (!signal.aborted) set({ reading: { state: 'ready', value } })
-      const series = await history
-      if (!series) throw new Error('고른 칸의 날짜별 값을 읽지 못했습니다.')
-      if (!signal.aborted) set({ reading: { state: 'ready', value: { ...value, series } } })
+      const details = await call('analysis.reading', { ...key, point, period: periodOf(conditions), relativeTo: relativeOf(conditions) }, { signal })
+      if (!signal.aborted) set({ reading: { state: 'ready', value: { cell: point, conditions, details } } })
     } catch (reason) {
       const error = await trueCause(reason, key)
       if (!isAbort(error) && !signal.aborted) set({ reading: { state: 'error', error: asError(error) } })
@@ -325,6 +317,10 @@ export async function retry(job: JobRecord) {
 function onDatasetOf(job: JobRecord) {
   const { regionJobId } = job.parameters as { regionJobId?: string }, { datasetId } = (get().jobs.find((entry) => entry.id === regionJobId) ?? job).parameters as { datasetId?: string }
   if (datasetId && datasetId !== get().datasetId) chooseDataset(datasetId)
+}
+export function platesOf(jobs: JobRecord[], datasetId: string): JobRecord | null {
+  const regions = new Set(jobs.filter((job) => job.process === 'analysis.regions' && (job.parameters as { datasetId: string }).datasetId === datasetId).map(({ id }) => id))
+  return jobs.find((job) => job.process === 'analysis.plates' && job.status === 'successful' && regions.has((job.parameters as { regionJobId: string }).regionJobId)) ?? null
 }
 export function openJob(job: JobRecord) {
   const conditions = jobConditions(job)

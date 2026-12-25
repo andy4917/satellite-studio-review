@@ -3,12 +3,10 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { check, clean, finish, plan, folder, launch, sleep } from './app.mjs'
 import { testInput } from './assemble.mjs'
-import { hands } from './hands.mjs'
+import { comparisonMetrics, hands } from './hands.mjs'
 
 const inputs = testInput('실측 대조/수직.h5', '실측 대조/침하.csv', '실측 대조/침하.xlsx', '실측 대조/중복.xlsx', '실측 대조/단위충돌.csv', '실측 대조/좌표계누락.h5', '실측 대조/등간격.h5', '실측 대조/상행.h5', '실측 대조/하행.h5', '실측 대조/방향중복.h5', '품질/timeseries.h5', '품질/flags.h5', '품질/weights.h5'), survey = (name) => join(inputs, '실측 대조', name), quality = (name) => join(inputs, '품질', name)
-// 1행의 칸마다 엔진이 다른 이유로 값을 내지 않는다. 화면의 큰 글자와 설명을 열 순서대로 적는다.
-// 문장 전체가 아니라 그 이유를 가리키는 말만 본다. 첫 칸은 0이라 이유도 방향도 말하면 안 된다.
-const QUALITY = [['값이 0', /^0\.0 (?!.*(값 없음|멀어|가까|움직이지 않))/], ['관측이 없음', /^값 없음.*관측이 하나도/], ['마스크로 뺌', /^값 없음.*마스크/], ['일관성이 낮음', /^값 없음.*일관성/], ['간섭쌍이 없음', /^값 없음.*간섭쌍/], ['관측망이 끊김', /^값 없음.*이어지지/], ['관측 수가 모자람', /^값 없음.*수가 모자/]]
+const QUALITY = [['값이 0', /^0\.0 (?!.*(값 없음|멀어|가까|움직이지 않))/], ['관측이 없음', /^값 없음.*관측이 하나도/], ['마스크로 뺌', /^값 없음.*마스크/], ['일관성이 낮음', /^값 없음.*일관성/], ['간섭쌍이 없음', /^값 없음.*간섭쌍/], ['관측망이 끊김', /^값 없음.*이어지지/], ['관측 수가 모자람', /(?:관측|날짜).*?\b2\s*일.*?\b3\s*일/]]
 const REFUSED = [['중복.xlsx', /중복/], ['단위충돌.csv', /단위/]]
 plan([
   '좌표계가 없는 자료를 이유와 함께 거절',
@@ -24,6 +22,9 @@ plan([
   '기준점 1행 2열 기준 −5.8',
   '저장된 결과도 같은 기준의 −5.8',
   '방향이 같은 두 자료는 분해를 거절',
+  '분해: 뺄 가장자리에 놓인 기준점은 계산하기 전에 막음',
+  '분해: 고른 기준점과 날짜가 결과에 보임',
+  '분해: 연 지도의 기준점이 분해에 쓴 칸과 같음',
   '동서 성분의 2행 3열 변화',
   '수직 성분의 2행 3열 변화',
   ...QUALITY.map(([why], i) => `1행 ${i + 2}열: ${why}`),
@@ -54,11 +55,15 @@ try {
       await record.fill(survey(file)); await page.waitForFunction((pattern) => new RegExp(pattern).test(document.querySelector('.summary .trouble')?.innerText ?? ''), words.source, { timeout: 15_000 }); const text = await flat(summary.locator('.trouble')); await app.shot(`현장-${file}`)
       check(`${file} 거절, 위치를 알려줌`, words.test(text) && /행/.test(text) && h.plain(text), text); check(`${file}로는 대조를 시작할 수 없음`, await go.getAttribute('aria-disabled') === 'true')
     }
-    const compare = async () => { await go.click(); await button('CSV로 내보내기').waitFor({ timeout: 40_000 }); await sleep(400); return flat(summary) }, exact = (text) => text.includes('0.00 mm 차이(RMSE)') && /날짜별 값 4일/.test(text)
-    await record.fill(survey('침하.csv')); await summary.getByText('직접 잰 값 4건을 씁니다').waitFor({ timeout: 15_000 }); let text = await compare(); check('CSV 대조, 잔차 0', exact(text), text.slice(0, 120))
+    const compare = async () => { await go.click(); await button('CSV로 내보내기').waitFor({ timeout: 40_000 }); await sleep(400); return flat(summary) }
+    const zeroResidual = async () => {
+      const { rmse, count } = await comparisonMetrics(summary)
+      return rmse === 0 && count === 4
+    }
+    await record.fill(survey('침하.csv')); await summary.getByText('직접 잰 값 4건을 씁니다').waitFor({ timeout: 15_000 }); let text = await compare(); check('CSV 대조, 잔차 0', await zeroResidual(), text.slice(0, 120))
     await button('조건 바꾸기').click(); await record.fill(survey('침하.xlsx')); await summary.getByText('직접 잰 값 4건을 씁니다').waitFor({ timeout: 15_000 }); text = await flat(summary); check('위치가 없는 엑셀은 좌표 표를 요구', text.includes('위치를 모르는 측점이 1곳') && await go.getAttribute('data-tip') === '측점 좌표를 고르세요.', text.slice(0, 200))
     const table = join(data, '측점 좌표.csv'); writeFileSync(table, 'gauge_id,lon,lat\nP1,126.035,36.975\n'); await input('측점 좌표 (CSV)').fill(table); await page.waitForFunction(() => !document.querySelector('.summary').innerText.includes('위치를 모르는'), null, { timeout: 15_000 }); await page.waitForFunction(() => document.querySelector('.summary').innerText.includes('직접 잰 값 4건'), null, { timeout: 15_000 })
-    check('방향이 적히지 않은 엑셀은 양수 방향을 묻기', await go.getAttribute('data-tip') === '현장값의 + 방향을 고르세요.' && await page.getByRole('radiogroup', { name: '현장값에서 +는' }).isVisible()); await radio('내려간 양').click(); await sleep(700); text = await compare(); check('엑셀 cm 대조, 잔차 0', exact(text), text.slice(0, 120))
+    check('방향이 적히지 않은 엑셀은 양수 방향을 묻기', await go.getAttribute('data-tip') === '현장값의 + 방향을 고르세요.' && await page.getByRole('radiogroup', { name: '현장값에서 +는' }).isVisible()); await radio('내려간 양').click(); await sleep(700); text = await compare(); check('엑셀 cm 대조, 잔차 0', await zeroResidual(), text.slice(0, 120))
   })
   await step('기준과 기간', async () => {
     await register(survey('등간격.h5')); let value = await cell(2, 3); check('전체 기간 속도 −3.8', value.startsWith('−3.8 mm/년'), value); const end = page.getByRole('slider', { name: '종료일' })
@@ -75,11 +80,13 @@ try {
       await page.getByRole('button', { name: /^기준점 / }).click(); await pickCell(1, 1); await page.getByRole('checkbox', { name: /남북으로는/ }).check(); await summary.locator('.line', { hasText: '0으로 볼 날짜' }).click(); await page.getByRole('dialog', { name: '조건' }).getByRole('combobox').selectOption('2019-12-31'); await page.keyboard.press('Escape')
     }
     await fill('방향중복.h5', 90); await button('동서와 수직으로 나누기').click(); const wrong = summary.locator('.trouble'); await wrong.waitFor({ timeout: 20_000 }); const text = await flat(wrong); await app.shot('방향-중복'); check('방향이 같은 두 자료는 분해를 거절', /방향|궤도/.test(text) && h.plain(text), text)
-    await add(survey('하행.h5')); await nav('방향 나누기'); await fill('하행.h5', -90); await button('동서와 수직으로 나누기').click(); await button('동서 방향 지도 열기').waitFor({ timeout: 30_000 }); await app.shot('방향-분해')
+    await add(survey('하행.h5')); await nav('방향 나누기'); await fill('하행.h5', -90); const go = button('동서와 수직으로 나누기'), point = page.getByRole('button', { name: /^기준점 / }); await point.click(); await pickCell(0, 2); const edge = await go.getAttribute('data-tip'); check('분해: 뺄 가장자리에 놓인 기준점은 계산하기 전에 막음', await go.getAttribute('aria-disabled') === 'true' && /가장자리/.test(edge), edge); await point.click(); await pickCell(1, 1)
+    await go.click(); await button('동서 방향 지도 열기').waitFor({ timeout: 30_000 }); await sleep(400); const used = await flat(summary.locator('.line', { hasText: '기준점' })); check('분해: 고른 기준점과 날짜가 결과에 보임', used === '기준점 1행 1열, 2019-12-31', used); const own = []; await app.shot('방향-분해')
     for (const [name, title, expected] of [['동서 방향', '동서', '+5.0 mm'], ['수직 방향', '수직', '−10.0 mm']]) {
-      await nav('기록'); await page.locator('.records button', { hasText: '방향 나누기' }).first().click(); await button(`${name} 지도 열기`).click(); await page.locator('.which-file', { hasText: name === '동서 방향' ? 'east.h5' : 'up.h5' }).waitFor({ timeout: 20_000 }); await h.settled(); await nav('지도'); await radio('기간 변화').click(); await h.settled()
+      await nav('기록'); await page.locator('.records button', { hasText: '방향 나누기' }).first().click(); await button(`${name} 지도 열기`).click(); await page.locator('.which-file', { hasText: name === '동서 방향' ? 'east.h5' : 'up.h5' }).waitFor({ timeout: 20_000 }); await h.settled(); await nav('지도'); own.push(await line('기준점')); await radio('기간 변화').click(); await h.settled()
       const value = await cell(2, 3); check(`${title} 성분의 2행 3열 변화`, value.startsWith(expected), value)
     }
+    check('분해: 연 지도의 기준점이 분해에 쓴 칸과 같음', own.length === 2 && own.every((text) => text.startsWith('1행 1열')), own.join())
   })
   await step('품질', async () => {
     const conditions = (window) => async () => {
@@ -88,7 +95,11 @@ try {
       await page.keyboard.press('Escape')
     }
     await register(quality('timeseries.h5'), conditions())
-    for (const [i, [why, says]] of QUALITY.entries()) { const value = await cell(1, i + 2); check(`1행 ${i + 2}열: ${why}`, says.test(value), value) }
+    for (const [i, [why, says]] of QUALITY.entries()) {
+      const value = await cell(1, i + 2)
+      const blank = await summary.locator('.reading .big.void').isVisible()
+      check(`1행 ${i + 2}열: ${why}`, blank === (i > 0) && says.test(value), value)
+    }
     const measured = await cell(1, 9); check('1행 9열: 관측된 값', /^[+−]?[\d.,]+ mm/.test(measured), measured); await app.shot('품질')
     const names = ['마스크로 뺌', '일관성 부족', '간섭쌍 없음', '관측망 끊김', '관측 없음', '관측 수 부족'], why = await h.popup(controls.locator('.line', { hasText: '값 없는 칸' }), '값이 없는 이유'); check('값이 없는 이유마다 칸 수를 보여줌', names.every((name) => new RegExp(`${name} \\d+`).test(why)), why)
     await button('표로 보기').click(); await radio('위치 순').click(); const table = await flat(page.getByRole('table')); check('표에서도 같은 이유를 말함', names.every((name) => table.includes(name)) && /1행 2열 0\.00/.test(table), table.slice(0, 200)); await button('지도로 보기').click()

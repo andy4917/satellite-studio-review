@@ -31,7 +31,7 @@ function mark(before?: Map<string, { says: string; at: string }>) {
     const tree = before && element.closest('.tree'), known = names.get(element)
     if (tree && (tree.matches('.leaving') || !known || !before.has(known))) { if (known) still.push(known); continue }
     const { width, height, top, bottom, left, right } = element.getBoundingClientRect()
-    if (!width || !height || element.role === 'status' || bottom < 0 || top > innerHeight || right < 0 || left > innerWidth || seen.has(element) || element.closest('.leaving')) continue
+    if (!width || !height || !element.checkVisibility({ visibilityProperty: true }) || element.role === 'status' || bottom < 0 || top > innerHeight || right < 0 || left > innerWidth || seen.has(element) || element.closest('.leaving')) continue
     seen.add(element)
     if (loading && element.parentElement!.closest('.card')) continue
     let name = element === answer ? 'answer' : element.dataset.part ?? names.get(element)

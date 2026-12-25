@@ -153,13 +153,13 @@ export class Camera {
     if (this.reduced) this.zoom.jump(target)
     this.onView()
   }
-  reveal(cell: Cell) {
+  reveal(cell: Cell, instant = false) {
     if (this.fitted) return
     const k = Math.exp(this.zoom.target), [wx, wy] = [cell.column + 0.5, (cell.row + 0.5) * this.shape.aspect]
     const now = this.project(wx, wy, this.heightAt(wx, wy) ?? 0), settled = this.flat ? { x: (wx - this.x.target) * k, y: (wy - this.y.target) * k } : now
     const room = this.clear, edge = Math.min(48, room.w / 6, room.h / 6), off = (at: number, from: number, to: number) => at < from ? at - from : at > to ? at - to : 0
     const move = this.back(off(settled.x, room.x + edge, room.x + room.w - edge) / k, off(settled.y, room.y + edge, room.y + room.h - edge) / k)
-    if (move.x || move.y) this.moveTo(this.zoom.target, this.x.target + move.x, this.y.target + move.y)
+    if (move.x || move.y) this.moveTo(this.zoom.target, this.x.target + move.x, this.y.target + move.y, instant)
   }
   drag(dx: number, dy: number) {
     this.anchor = this.glide = null

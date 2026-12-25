@@ -8,7 +8,7 @@ import { MapRenderer, type History, type Hover, type Labels, type Opening, type 
 import type { GridSource } from './source'
 import type { Fault } from './surface'
 
-export interface MapHandle { fit: () => void; zoom: (factor: number) => void; turn: (angle: number) => void; north: () => void; focus: () => void; snapshot: (longest: number) => Snapshot | null; place: () => Opening }
+export interface MapHandle { fit: () => void; follow: () => void; zoom: (factor: number) => void; turn: (angle: number) => void; north: () => void; focus: () => void; snapshot: (longest: number) => Snapshot | null; place: () => Opening }
 interface Props {
   ref?: Ref<MapHandle>
   source: GridSource | null
@@ -31,6 +31,7 @@ interface Props {
   labels?: Labels
   history?: History | null
   mode?: 'pan' | 'cell' | 'box'
+  covered?: boolean
   faded?: boolean
   label: string
   describe: string
@@ -50,7 +51,7 @@ const NOTHING = () => {}
 const SLACK = 4
 const TURN = Math.PI / 12
 
-export function MapCanvas({ ref, source, same, rows, columns, aspect, layer, scale, selected, pins = NO_PINS, reference = null, insets, placeholder = null, land = null, times = 1, awaiting = false, opening = null, overlay = NONE, labels = NO_LABELS, history = null, mode = 'pan', faded = false, label, describe, onSelect, onMove, onBox, onHover, onView, onTurn, onFault, onEscape }: Props) {
+export function MapCanvas({ ref, source, same, rows, columns, aspect, layer, scale, selected, pins = NO_PINS, reference = null, insets, placeholder = null, land = null, times = 1, awaiting = false, opening = null, overlay = NONE, labels = NO_LABELS, history = null, mode = 'pan', covered = false, faded = false, label, describe, onSelect, onMove, onBox, onHover, onView, onTurn, onFault, onEscape }: Props) {
   const frame = useRef<HTMLDivElement>(null)
   const over = useRef<HTMLCanvasElement>(null)
   const renderer = useRef<MapRenderer>(null)
@@ -95,7 +96,7 @@ export function MapCanvas({ ref, source, same, rows, columns, aspect, layer, sca
   useEffect(() => { renderer.current!.setHistory(history) }, [history])
   useEffect(() => { Object.assign(renderer.current!, { onBox: onBox ?? NOTHING, onHover: onHover ?? NOTHING, onView: onView ?? NOTHING, onTurn: onTurn ?? NOTHING, onFault: onFault ?? NOTHING }) })
   useImperativeHandle(ref, () => ({
-    fit: () => renderer.current!.fit(), zoom: (factor) => renderer.current!.zoomBy(factor), turn: (angle) => renderer.current!.turnBy(angle), north: () => renderer.current!.north(), focus: () => frame.current!.focus(), snapshot: (longest) => renderer.current!.snapshot(longest),
+    fit: () => renderer.current!.fit(), follow: () => renderer.current!.follow(), zoom: (factor) => renderer.current!.zoomBy(factor), turn: (angle) => renderer.current!.turnBy(angle), north: () => renderer.current!.north(), focus: () => frame.current!.focus(), snapshot: (longest) => renderer.current!.snapshot(longest),
     place: () => { const { left, top } = frame.current!.getBoundingClientRect(), { x, y, width, height } = renderer.current!.place(); return { x: x + left, y: y + top, width, height } }
   }), [])
 
@@ -148,7 +149,7 @@ export function MapCanvas({ ref, source, same, rows, columns, aspect, layer, sca
     event.preventDefault()
   }
   return (
-    <div ref={frame} className={cx('map-canvas', mode !== 'pan' && 'picking')} tabIndex={0} role="application" aria-roledescription="지도" aria-label={label} aria-description={describe}
+    <div ref={frame} className={cx('map-canvas', mode !== 'pan' && 'picking')} tabIndex={0} inert={covered} role="application" aria-roledescription="지도" aria-label={label} aria-description={describe}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { press.current = null }} onPointerLeave={() => renderer.current!.leave()} onContextMenu={(event) => { if (land) event.preventDefault() }} onKeyDown={key}>
       <canvas ref={over} />
     </div>

@@ -1,8 +1,8 @@
 import { ArrowLeft, Check as Tick, Crosshair, FileCheck2, FileOutput, FolderOpen, MapPin, Plus, RotateCcw, RotateCw, Save as Disk, Undo2, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Dataset, Project } from '../engine/contract'
+import type { Dataset, Project, ReadingDetails } from '../engine/contract'
 import { host } from '../engine/host'
-import { bytes, component, count, direction, fileName, MEASURES, missingReference, NOTES, num, place, signed, SUPPORTS, type Measure } from '../engine/text'
+import { absence, bytes, component, count, dayUse, direction, fileName, MEASURES, missingReference, NOTES, num, place, signed, SUPPORTS, type Measure } from '../engine/text'
 import type { Scheme } from '../map/colour'
 import { aspectOf, coordinates, isGeographic } from '../map/grid'
 import type { Hover } from '../map/renderer'
@@ -99,9 +99,9 @@ function Sheet({ item }: { item: Dataset }) {
   }, [past, included.join()])
   const aspect = aspectOf(grid)
   const native = useMemo(() => nativeOf(item), [item])
-  const reference = conditions.referencePoint ? { cell: conditions.referencePoint, changed: true } : native && native !== 'outside' ? { cell: native, changed: false } : null
+  const reference = state.overlay.reference ? { cell: state.overlay.reference, changed: true } : conditions.referencePoint ? { cell: conditions.referencePoint, changed: true } : native && native !== 'outside' ? { cell: native, changed: false } : null
   const surveyed = useMemo(() => panel === 'compare' && comparison ? { survey: comparison.report.stations.map((entry) => ({ id: entry.id, cell: entry })) } : null, [panel, comparison?.jobId])
-  const several = project!.datasets.length > 1, { merged, plot, dock, roomy } = useLayout(), taken = useDock((state) => state.taken), dated = item.dates.length > 1
+  const several = project!.datasets.length > 1, { merged, plot, dock } = useLayout(), taken = useDock((state) => state.taken), dated = item.dates.length > 1
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || (event.target as Element).closest?.('input')) return
@@ -125,13 +125,13 @@ function Sheet({ item }: { item: Dataset }) {
           {!panel && <>{!merged && <div className="lines">
             <Missing source={source} layer={active} onLayer={(next) => morph(() => setStudy({ layer: next }))} before={before?.missing} />
             <Reference item={item} conditions={conditions} native={native} point={point} />
-            <Popover className="line" label="측정 방향" trigger={<><span>측정 방향</span><b>{names.name}</b></>}>{() => <div className="prose">{item.component === 'los' ? <LineOfSight split={several} /> : <p>{names.positive}쪽으로 움직이면 +입니다.</p>}</div>}</Popover>
+            <Direction item={item} split={several} />
           </div>}
           <Save conditions={conditions} broken={broken} hollow={current && missing === grid.height * grid.width} /></>}
         </Card>
         <Card className="summary" shows={panel ? `${panel} ${comparison?.jobId ?? ''}` : pins.length ? `비교 ${pins.map(place).join()}` : point ? place(point) : ''} label={panel ? TOOLS[panel] : pins.length ? '칸 비교' : point ? '고른 칸' : '요약'}>
           <Guard key={panel ?? 'map'} instead={(again) => <Trouble error={NOT_DRAWN}><Button label="닫기" icon={<X size={16} />} onClick={() => { show(null); select(null); again() }} /></Trouble>}>{panel === 'compare' ? <ComparePanel item={item} conditions={conditions} /> : panel === 'slope' ? <SlopePanel item={item} conditions={conditions} /> : panel === 'regions' ? <RegionsPanel item={item} conditions={conditions} drawn={made} /> : panel === 'decompose' ? <DecomposePanel item={item} conditions={conditions} /> : panel === 'jobs' ? <JobsPanel />
-            : pins.length ? <Compared item={item} conditions={conditions} /> : point ? <Point item={item} conditions={conditions} point={point} source={current ? source : null} /> : <><Overview source={source} names={names} invite="칸을 누르면 움직임을 읽습니다." onSelect={(cell) => morph(() => select(cell))} />{!plot && roomy && dated && <TopPlot item={item} drawn={made} />}</>}</Guard>
+            : pins.length ? <Compared item={item} conditions={conditions} /> : point ? <Point item={item} conditions={conditions} point={point} source={current ? source : null} /> : <><Overview source={source} names={names} invite="칸을 누르면 움직임을 읽습니다." onSelect={(cell) => morph(() => select(cell))} />{!plot && dated && <TopPlot item={item} drawn={made} />}</>}</Guard>
         </Card>
         {plot > 0 && dated && !taken && !pins.length && (point ? panel && <PointPlot item={item} conditions={conditions} point={point} source={current ? source : null} /> : <TopPlot item={item} drawn={made} />)}
       </>} />
@@ -162,27 +162,34 @@ function Title({ item }: { item: Dataset }) {
 const MEANINGS: Record<Measure, string> = { velocity: '관측값에 맞춘 직선의 기울기', change: '종료일 값에서 시작일 값을 뺀 것', epoch: '고른 날까지 쌓인 움직임' }
 
 function Point(props: { item: Dataset; conditions: Conditions; point: Cell; source: GridSource | null }) {
-  const { item, conditions, point } = props, { shown, stale, series, error } = usePoint(props)
+  const { item, conditions, point } = props, { shown, stale, details, error } = usePoint(props), why = shown && shown.value === null ? shown.details ? absence(shown.details) : SUPPORTS[shown.support].detail : null
   if (error) return <Readout><Head point={point} /><Trouble error={error} /></Readout>
   return <>
-    <Readout><Head point={point} at={series && coordinates(series.x, series.y, isGeographic(item.grid))} epsg={item.grid.epsg} />
-    <Said>{shown && !stale && [place(point), shown.value === null ? SUPPORTS[shown.support].detail : `${signed(shown.value, 1)} ${shown.conditions.measure === 'velocity' ? 'mm/년' : 'mm'}`, shown.value !== null && direction(item.component, shown.conditions.measure, shown.value)]}</Said>
+    <Readout><Head point={point} at={details && coordinates(details.x, details.y, isGeographic(item.grid))} epsg={item.grid.epsg} />
+    <Said>{shown && !stale && [place(point), why ?? `${signed(shown.value!, 1)} ${shown.conditions.measure === 'velocity' ? 'mm/년' : 'mm'}`, shown.value !== null && direction(item.component, shown.conditions.measure, shown.value)]}</Said>
     <div className={cx('reading', stale && 'stale')}>
       {!shown ? <p className="big void" aria-busy><strong>&nbsp;</strong></p> : shown.value !== null ? <>
         <p className={cx('big', shown.value < 0 ? 'less' : shown.value > 0 && 'more')}><strong>{signed(shown.value, 1)}</strong><span>{shown.conditions.measure === 'velocity' ? 'mm/년' : 'mm'}</span></p>
         <p>{direction(item.component, shown.conditions.measure, shown.value)}</p>
-      </> : <><p className="big void"><strong>값 없음</strong></p><p>{SUPPORTS[shown.support].detail}</p></>}
+      </> : <><p className="big void"><strong>값 없음</strong></p><p>{why}</p></>}
     </div>
-    {conditions.measure === 'velocity' && shown && shown.value !== null && <p className="note">{shown.samples === 2 ? '관측일 2개를 이은 직선이라 얼마나 잘 맞는지 확인할 수 없습니다.' : `관측일 ${shown.samples}개에 맞춘 직선입니다.${shown.fitRmseMm === null ? '' : ` 관측값은 직선에서 ${num(shown.fitRmseMm, 2)} mm쯤 벗어납니다.`}`}</p>}</Readout>
+    {conditions.measure === 'velocity' && shown && shown.value !== null && <p className="note">{shown.samples === 2 ? '관측일 2개를 이은 직선이라 얼마나 잘 맞는지 확인할 수 없습니다.' : shown.fitRmseMm === null ? null : `관측값은 직선에서 ${num(shown.fitRmseMm, 2)} mm쯤 벗어납니다.`}</p>}
+    {item.dates.length > 1 && <Used details={details} />}</Readout>
     <PointPlot {...props} />
   </>
+}
+const RULES: Record<Measure, string> = { velocity: '쓴 날의 값에 맞춘 직선의 기울기입니다. 직선에서 벗어난 정도(RMSE)는 측정이 정확한 정도와 다릅니다.', change: '종료일 값에서 시작일 값을 뺐습니다. 사이 날의 값은 쓰지 않습니다.', epoch: '고른 날 하루의 값입니다.' }
+function Used({ details }: { details: ReadingDetails | null }) {
+  return <div className="lines"><Popover wide className="line" label="계산에 쓴 날" trigger={<><span>계산에 쓴 날</span><b>{details && `${details.observations.length}일 중 ${details.usedCount}일`}</b></>}>{() => details && <><p>{RULES[details.period.measure]}</p>
+    <table aria-label="날짜별 값과 쓰임"><thead><tr><th>날짜</th><th>변위 (mm)</th><th>계산</th></tr></thead>
+      <tbody>{details.observations.map((day) => <tr key={day.date} className={cx(!day.used && 'unused')}><th>{day.date}</th><td>{day.millimetres === null ? SUPPORTS[day.support].name : signed(day.millimetres)}</td><td>{dayUse(day)}</td></tr>)}</tbody></table></>}</Popover></div>
 }
 const Head = ({ point, at, epsg }: { point: Cell; at?: string | null; epsg?: number }) => <header><h2>{place(point)}{at && <small data-tip={`칸 가운데의 좌표, EPSG ${epsg}`}>{at}</small>}<Height cell={point} /></h2>
   <Button kind="quiet" label="다른 칸과 비교" icon={<Plus size={16} />} onClick={() => morph(addPin)} /><Button kind="quiet" label="고른 칸 닫기" icon={<X size={16} />} onClick={() => morph(() => select(null))} /></header>
 
 function Reference({ item, conditions: c, native, point }: { item: Dataset; conditions: Conditions; native: ReturnType<typeof nativeOf>; point: Cell | null }) {
   const own = native === 'outside' ? null : native, now = c.referencePoint ?? own
-  return <Popover className="line" label="기준" trigger={<><span>기준점</span><b>{now ? place(now) : native ? '연 영역 밖' : '원본에 없음'}{c.referenceDate && `, ${c.referenceDate}`}</b></>}>{(close) => <>
+  return <Popover className="line" label="기준" {...useAsked('reference')} trigger={<><span>기준점</span><b>{now ? place(now) : native ? '연 영역 밖' : '원본에 없음'}{c.referenceDate && `, ${c.referenceDate}`}</b></>}>{(close) => <>
     <p>멈춰 있다고 보고 나머지를 잰 곳입니다.{c.referencePoint ? ' 지금은 직접 고른 기준점입니다.' : native ? ' 지금은 원본에 적힌 기준점입니다.' : ''}</p>
     <div className="icons">
       <Button label="지도에서 기준점 고르기" icon={<Crosshair size={16} />} onClick={() => { close(); morph(() => setStudy({ picking: { prompt: '기준점으로 삼을 칸을 누르세요', mode: 'cell', pick: (cell) => morph(() => { setStudy({ picking: null }); edit({ referencePoint: own && sameCell(cell, own) ? null : cell }) }) } })) }} />
@@ -193,8 +200,13 @@ function Reference({ item, conditions: c, native, point }: { item: Dataset; cond
   </>}</Popover>
 }
 
+const useAsked = (what: 'reference' | 'direction') => ({ begin: useStudy((state) => state.asking === what), onOpen: () => setStudy({ asking: null }) })
+function Direction({ item, split }: { item: Dataset; split: boolean }) {
+  const { name, positive } = component(item.component)
+  return <Popover className="line" label="측정 방향" {...useAsked('direction')} trigger={<><span>측정 방향</span><b>{name}</b></>}>{() => <div className="prose">{item.component === 'los' ? <LineOfSight split={split} /> : <p>{positive}쪽으로 움직이면 +입니다.</p>}</div>}</Popover>
+}
 function LineOfSight({ split }: { split: boolean }) {
-  return <><p>위성과 땅 사이의 거리가 변한 양입니다. <strong>가까워지면 +</strong>입니다. 땅이 옆으로 움직여도 값이 바뀌므로 땅이 가라앉은 양과는 다릅니다.</p>{!split && <p>다른 궤도의 자료를 더하면 동서와 수직으로 나눌 수 있습니다.</p>}</>
+  return <><p>위성과 땅 사이의 거리(LOS)가 변한 양입니다. <strong>가까워지면 +</strong>입니다. 땅이 옆으로 움직여도 값이 바뀌므로 땅이 가라앉은 양과는 다릅니다.</p>{!split && <p>다른 궤도의 자료를 더하면 동서와 수직으로 나눌 수 있습니다.</p>}</>
 }
 
 function Save({ conditions, broken, hollow }: { conditions: Conditions; broken: boolean; hollow: boolean }) {

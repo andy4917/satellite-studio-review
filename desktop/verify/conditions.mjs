@@ -52,9 +52,9 @@ try {
     await open('일부 영역'); await listen(); const { page } = app, own = await h.flat(line('기준점')); check('일부 영역: 원본의 기준점을 연 영역의 칸 번호로 보임', own.includes(OWN), own)
     const same = `${NATIVE.row}행 ${NATIVE.column}열`; await h.cell(NATIVE.row, NATIVE.column); await page.evaluate(() => { window.__asked = [] }); await line('기준점').click(); await h.button(`고른 칸 ${same}을 기준점으로`).click({ timeout: 5000 }); await h.settled(); const now = await h.flat(line('기준점')), value = await h.flat(h.summary.locator('.big'))
     check('일부 영역: 원본 번호와 같은 숫자의 칸도 기준점으로 고를 수 있음', now.includes(same) && /^0\.0 /.test(value), `${now}, 기준점의 값 ${value}`)
-    await h.cell(400, 60); await sleep(500); const { sent, heard } = await page.evaluate(() => ({ sent: window.__asked, heard: window.__heard })), reads = sent.filter(({ method }) => method === 'dataset.profiles'), last = reads.at(-1), plans = sent.filter(({ method }) => method === 'study.plan')
-    check('기준을 바꾼 날짜별 변위를 읽느라 지도 전체를 계산하지 않음', reads.length > 0 && reads.every(({ params }) => params.relativeTo?.point?.row === NATIVE.row) && plans.length === 0, `dataset.profiles ${reads.length}번, study.plan ${plans.length}번`)
-    asked = last && { params: last.params, series: heard[last.id][0] }
+    await h.cell(400, 60); await sleep(500); const { sent, heard } = await page.evaluate(() => ({ sent: window.__asked, heard: window.__heard })), reads = sent.filter(({ method }) => method === 'analysis.reading'), last = reads.at(-1), plans = sent.filter(({ method }) => method === 'study.plan')
+    check('기준을 바꾼 날짜별 변위를 읽느라 지도 전체를 계산하지 않음', reads.length > 0 && reads.every(({ params }) => params.relativeTo?.point?.row === NATIVE.row) && plans.length === 0, `analysis.reading ${reads.length}번, study.plan ${plans.length}번`)
+    asked = last && { params: last.params, series: { ...heard[last.id].point, millimetres: heard[last.id].observations.map(({ millimetres }) => millimetres) } }
     await line('기준점').click(); await page.getByRole('button', { name: `원래 기준점 ${OWN}로` }).click(); await h.settled()
     await h.nav('방향 나누기'); await sleep(500); const pick = await h.summary.getByRole('button', { name: /^기준점 / }).getAttribute('aria-label'); check('일부 영역: 방향 나누기의 기준점도 연 영역의 칸 번호로 시작', pick.includes(OWN), pick)
   })

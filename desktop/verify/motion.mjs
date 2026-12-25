@@ -60,8 +60,8 @@ try {
     check('내보내기와 저장의 그림이 서로 다르고, 내보내기는 화면마다 같은 그림', disk !== file && again === file)
   })
   await h.step('고르기', async () => {
-    await h.nav('비탈면'); await sleep(700); await pair('고르는 중 막대', '.picking-bar', () => page.getByRole('button', { name: /^A / }).click(), () => h.button('그만두기').click()); await sleep(500)
-    await page.getByRole('button', { name: /^A / }).click(); await page.locator('.picking-bar').waitFor(); await sleep(700); const named = page.locator('.pane > .name'), away = !await named.isVisible(); await h.button('그만두기').click(); const bar = page.locator('.picking-bar.leaving'), quiet = await bar.count() ? await bar.evaluate((e) => e.inert && getComputedStyle(e.querySelector('button')).pointerEvents === 'none') : null
+    await h.nav('비탈면'); await sleep(700); await pair('고르는 중 막대', '.picking-bar', () => page.getByRole('button', { name: /^위쪽 A / }).click(), () => h.button('그만두기').click()); await sleep(500)
+    await page.getByRole('button', { name: /^위쪽 A / }).click(); await page.locator('.picking-bar').waitFor(); await sleep(700); const named = page.locator('.pane > .name'), away = !await named.isVisible(); await h.button('그만두기').click(); const bar = page.locator('.picking-bar.leaving'), quiet = await bar.count() ? await bar.evaluate((e) => e.inert && getComputedStyle(e.querySelector('button')).pointerEvents === 'none') : null
     check('사라지는 중인 것은 눌리지 않고 읽히지 않음', quiet === true, `${quiet}`); await h.nav('지도'); await sleep(700); check('고르는 동안 지도 이름이 막대에 자리를 내주고, 끝나면 돌아옴', away && await named.evaluate((e) => e.checkVisibility({ visibilityProperty: true }) && getComputedStyle(e).opacity === '1'))
   })
   await h.step('메뉴 가지', async () => {

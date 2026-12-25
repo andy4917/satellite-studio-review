@@ -14,22 +14,23 @@ import { Series } from './Series'
 interface PointProps { item: Dataset; conditions: Conditions; point: Cell; source: GridSource | null }
 export function usePoint({ conditions, point, source }: PointProps) {
   const reading = useStudy((state) => state.reading), last = useRef<PointReading | null>(null)
-  if (reading.state === 'ready' && (reading.value.series || !sameCell(last.current?.cell, point))) last.current = reading.value
+  if (reading.state === 'ready') last.current = reading.value
+  const read = (from: PointReading) => ({ value: from.details.value, support: from.details.support, fitRmseMm: from.details.fitRmseMm, samples: from.details.availableCount, conditions: from.conditions, details: from.details })
   const ready = reading.state === 'ready' && sameCell(reading.value.cell, point) && sameConditions(reading.value.conditions, conditions) ? reading.value : null
   const known = !ready && source?.has('value', point.row, point.column) && source.has('support', point.row, point.column) ? {
-    value: source.at('value', point.row, point.column), support: SUPPORT_ORDER[source.at('support', point.row, point.column) ?? 0]!, fitRmseMm: source.at('rmse', point.row, point.column), samples: source.at('samples', point.row, point.column) ?? 0, conditions
+    value: source.at('value', point.row, point.column), support: SUPPORT_ORDER[source.at('support', point.row, point.column) ?? 0]!, fitRmseMm: source.at('rmse', point.row, point.column), samples: source.at('samples', point.row, point.column) ?? 0, conditions, details: null
   } : null
-  const before = sameCell(last.current?.cell, point) ? last.current : null, series = ready?.series ?? before?.series ?? null
-  return { ready, shown: ready ?? known ?? before, stale: !ready && !known && !!before, series, busy: reading.state !== 'ready' && reading.state !== 'error', error: reading.state === 'error' ? reading.error : null }
+  const before = sameCell(last.current?.cell, point) ? last.current : null
+  return { ready: ready?.details ?? null, shown: ready ? read(ready) : known ?? (before && read(before)), stale: !ready && !known && !!before, details: ready?.details ?? before?.details ?? null, busy: reading.state !== 'ready' && reading.state !== 'error', error: reading.state === 'error' ? reading.error : null }
 }
 
 export function PointPlot(props: PointProps) {
-  const { item, conditions, point } = props, { ready, series, busy, error } = usePoint(props), slow = useLate(busy, 400), { measure } = conditions
+  const { item, conditions, point } = props, { ready, details, busy, error } = usePoint(props), slow = useLate(busy, 400), { measure } = conditions
   if (error || item.dates.length < 2) return null
-  const included = new Set(includedDates(conditions, item.dates)), readings = series?.dates.map((date, index) => ({ date, value: series.millimetres[index] ?? null, used: included.has(date) })) ?? []
+  const included = new Set(includedDates(conditions, item.dates)), readings = details?.observations.map(({ date, millimetres, used }) => ({ date, value: millimetres, used: ready ? used : included.has(date) })) ?? []
   const used = readings.filter((entry) => entry.used && entry.value !== null), empty = readings.length > 0 && readings.every((entry) => entry.value === null)
   let fit: ComponentProps<typeof Series>['fit'] = null
-  if (ready?.series && ready.value !== null && used.length > 1) {
+  if (ready && ready.value !== null && used.length > 1) {
     const way = ready.value < 0 ? 'less' as const : ready.value > 0 ? 'more' as const : '' as const
     if (measure === 'velocity') {
       const year = (date: string) => ms(date) / 864e5 / 365.25, x = used.reduce((sum, entry) => sum + year(entry.date), 0) / used.length, y = used.reduce((sum, entry) => sum + entry.value!, 0) / used.length

@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { alive, check, children, clean, dist, finish, launch, plan, sleep } from './app.mjs'
 import { engine as direct } from './engine.mjs'
-import { hands } from './hands.mjs'
+import { comparisonMetrics, hands } from './hands.mjs'
 import { observeSource, savedMap } from './changed-source.mjs'
 
 plan([
@@ -51,7 +51,8 @@ try {
   await step('현장 대조', async () => {
     await nav('현장 대조'); const go = button('대조하기'); await go.waitFor(); const why = await go.getAttribute('data-tip'); check('빠진 입력의 이유를 알려줌', await go.getAttribute('aria-disabled') === 'true' && /현장 기록/.test(why), why)
     await button('예제 현장 기록 쓰기').click(); await page.getByLabel('위성 입사각').waitFor(); await go.click(); await button('CSV로 내보내기').waitFor({ timeout: 30_000 }); await sleep(400)
-    shown.compare = await flat(summary); check('현장 대조의 RMSE와 날짜 수', shown.compare.includes('1.29 mm 차이(RMSE)') && /날짜별 값 3일/.test(shown.compare), shown.compare)
+    shown.compare = await comparisonMetrics(summary)
+    check('현장 대조의 RMSE와 날짜 수', shown.compare.rmse === 1.29 && shown.compare.count === 3, JSON.stringify(shown.compare))
     const pairs = await h.popup(summary.locator('.line', { hasText: '날짜별 값' }), '날짜별 내려간 양'); await button('조건 바꾸기').click(); await page.getByLabel('위성 입사각').waitFor(); await sleep(400); const again = [await page.getByLabel('위성 입사각').inputValue(), await page.getByRole('checkbox', { name: /옆으로는/ }).isChecked(), await go.getAttribute('aria-disabled')]; check('현장 대조: 같은 파일에 답한 것을 다시 묻지 않음', again.join() === '60,true,', again.join()); check('보간값을 뺀 사실을 표시', /직접 재지 않고 계산해 채운 값 1건은 쓰지 않았습니다/.test(pairs), pairs.slice(-60))
   })
   await step('비탈면', async () => {
@@ -83,7 +84,10 @@ await step('저장된 결과와 대조', async () => {
     const map = of('study.run'), files = await call('job.results', base(map)), tif = files.products.find((item) => item.artifact.name === 'map.tif').path, value = (await call('geotiff.window', { path: tif, window: { row: 0, column: 3, height: 1, width: 1 } })).values[0]
     original = await savedMap(join(data, 'workspace'), call, map, jobs)
     check('저장된 지도의 값이 화면과 같음', shown.velocity.startsWith(`−${Math.abs(value).toFixed(1)}`), value)
-    const survey = await call('result.comparison', base(of('study.compare'))), station = survey.stations[0]; check('저장된 대조가 화면과 같음', shown.compare.includes(`${station.rmseMm.toFixed(2)} mm 차이(RMSE)`) && shown.compare.includes(`${station.pairs.length}일`), station.rmseMm)
+    const survey = await call('result.comparison', base(of('study.compare'))), station = survey.stations[0]
+    const rms = Math.sqrt(station.pairs.reduce((sum, pair) => sum + (pair.satelliteDownMm - pair.measuredDownMm) ** 2, 0) / station.pairs.length)
+    check('저장된 대조가 화면과 같음', Math.abs(rms - station.rmseMm) < 1e-8 &&
+      shown.compare.rmse === Number(station.rmseMm.toFixed(2)) && shown.compare.count === station.pairs.length, JSON.stringify({ ...shown.compare, rms }))
     const slope = await call('result.slope', base(of('analysis.slope'))), change = slope.result.strips[0].epochs.at(-1).metrics.heightChangeMeters * 1000; check('저장된 비탈면이 화면과 같음', change < 0 && shown.slope.startsWith(`−${Math.abs(change).toFixed(1)} mm`), change)
     const regions = await call('result.regions', base(of('analysis.regions', (job) => job.parameters.k))), sizes = regions.selected.blocks.flatMap((block) => block.groupSizes); check('저장된 구역이 화면과 같음', shown.regions.includes(`${regions.validCells}칸을 ${regions.selected.k}구역으로 나눴습니다`) && shown.regions.includes(`최소 ${Math.min(...sizes)}, 최대 ${Math.max(...sizes)}`), JSON.stringify(sizes))
     const { scores } = regions, [head, tail] = [scores[0], scores.at(-1)], below = scores.map(({ k, sse }) => head.sse + (tail.sse - head.sse) * (k - head.k) / (tail.k - head.k || 1) - sse), bend = scores[below.indexOf(Math.max(...below))].k; check('구역: 그래프가 꺾이는 곳으로 바로 나눔', Number(shown.split) === bend && regions.selected.k === bend, `${shown.split}구역, 직선 아래 ${below.map((value) => value.toFixed(2)).join()}`)

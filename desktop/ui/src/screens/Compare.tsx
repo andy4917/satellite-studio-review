@@ -11,7 +11,7 @@ import { morph } from '../ui/morph'
 import { DatePlot, Readout } from './DatePlot'
 import { Saving } from './Saving'
 import { Series, TRIANGLE } from './Series'
-import { Running } from './Tools'
+import { Running, Upright } from './Tools'
 
 const EXCLUDED: Record<string, string> = { missing_or_outside_grid: '위치가 없거나 자료 영역 밖', insufficient_observed_readings: '직접 잰 값이 모자람', insufficient_common_observations: '위성과 같은 날 잰 값이 모자람' }
 
@@ -117,13 +117,14 @@ function Compared() {
   const left = station.unpairedReadings, interpolated = report.source?.interpolatedSkipped ?? 0
   return <>
     {report.stations.length > 1 && <div className="lines"><Popover className="line" label="측점" trigger={<><span>측점</span><b>{station.id}</b></>}>{(close) => <ul className="maps">{report.stations.map((entry) => <li key={entry.id}><button type="button" aria-pressed={entry.id === station.id} onClick={() => { choose(entry.id); close() }}><strong>{entry.id}</strong><span>{num(entry.rmseMm, 2)} mm</span></button></li>)}</ul>}</Popover></div>}
-    <Readout><div className="reading"><p className="big"><strong>{num(station.rmseMm, 2)}</strong><span>mm 차이(RMSE)</span></p><p>{bias ? <>위성으로 보면 {station.id}에서 직접 잰 것보다 평균 {num(Math.abs(bias), 2)} mm {bias > 0 ? '더' : '덜'} 내려갔습니다</> : <>{station.id}에서 위성과 현장의 평균이 같습니다</>}</p></div></Readout>
+    <Readout><div className="reading"><p className="big"><strong>{num(station.rmseMm, 2)}</strong><span data-tip="날짜마다의 차이를 제곱해 평균한 뒤 제곱근을 구한 값">mm 현장과의 차이(RMSE)</span></p><p>{bias ? <>위성으로 보면 {station.id}에서 직접 잰 것보다 평균 {num(Math.abs(bias), 2)} mm {bias > 0 ? '더' : '덜'} 내려갔습니다</> : <>{station.id}에서 위성과 현장의 평균이 같습니다</>}</p></div></Readout>
     <DatePlot taking title="내려간 양 (mm)" marks={<><span><svg viewBox="-8 -9 16 14" aria-hidden><path className="field-mark" d={TRIANGLE} /></svg>현장</span><span><svg viewBox="-6 -6 12 12" aria-hidden><circle className="sample" r="3.4" /></svg>위성</span></>}>{(frame) => <Series label={`${station.id}의 내려간 양, 현장과 위성 ${station.pairs.length}쌍, 단위 mm`} pairs={station.pairs.map((pair) => ({ date: pair.date, field: pair.measuredDownMm, satellite: pair.satelliteDownMm }))} down height={148} {...frame} />}</DatePlot>
     <div className="lines">
-      {station.sourceComponent === 'los' && <Popover className="line" label="수직으로 바꾼 방법" trigger={<><span>수직으로 바꿈</span><b>입사각 {num(angle ?? 0, 0)}°</b></>}>{() => <div className="prose"><p>지도의 {seen?.value != null && <>{signed(seen.value)} {unit(seen.conditions.measure === 'velocity' ? 'mm/year' : 'mm')}</>} 값은 위성 방향으로 잰 것입니다.</p><p>땅이 옆으로 움직이지 않았다고 보고 입사각의 코사인으로 나눴습니다.</p></div>}</Popover>}
+      {station.sourceComponent === 'los' && <Upright incidence={angle ?? 0}><p>지도의 {seen?.details.value != null && <>{signed(seen.details.value)} {unit(seen.conditions.measure === 'velocity' ? 'mm/year' : 'mm')}</>} 값은 위성 방향으로 잰 것입니다.</p></Upright>}
       <Popover wide className="line" label="날짜별 내려간 양" trigger={<><span>날짜별 값</span><b>{count(station.pairs.length)}일</b></>}>{() => <>
         <table aria-label="날짜별 내려간 양"><thead><tr><th>날짜</th><th>현장</th><th>위성</th><th>차이</th></tr></thead>
           <tbody>{station.pairs.map((pair) => <tr key={pair.date}><th>{pair.date}</th><td>{num(pair.measuredDownMm)}</td><td>{num(pair.satelliteDownMm)}</td><td>{signed(pair.residualMm)}</td></tr>)}</tbody></table>
+        <p className="note">{station.pairs[0]!.date}의 현장값과 위성값을 모두 0으로 놓고 비교했습니다.</p>
         {(left > 0 || interpolated > 0) && <p className="note">{left > 0 && `같은 날 위성 관측이 없는 현장값 ${count(left)}건은 뺐습니다. `}{interpolated > 0 && `직접 재지 않고 계산해 채운 값 ${count(interpolated)}건은 쓰지 않았습니다.`}</p>}</>}</Popover>
       {report.excluded.length > 0 && <Popover className="line" label="뺀 측점" trigger={<><span>뺀 측점</span><b>{count(report.excluded.length)}</b></>}>{() => <ul className="reasons">{report.excluded.map((entry) => <li key={entry.station}><strong>{entry.station}</strong><p>{EXCLUDED[entry.reason] ?? entry.reason}</p></li>)}</ul>}</Popover>}
     </div>

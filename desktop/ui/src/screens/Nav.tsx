@@ -23,10 +23,10 @@ const ICONS = { compare: Triangle, slope: TriangleRight, regions: Hexagon, decom
 
 export function Nav({ onFind }: { onFind: () => void }) {
   const { page, engine, settings, full } = useApp(), entries = useEntries(), project = useStudy((state) => state.project), panel = useStudy((state) => state.panel), velocity = useOpen((state) => state.velocity)
-  const { narrow } = useLayout(), [peek, setPeek] = useState(false), open = narrow ? peek : !settings.folded, scheme = useScheme()
+  const { tight } = useLayout(), [peek, setPeek] = useState(false), open = tight ? peek : !settings.folded, scheme = useScheme()
   const [shut, setShut] = useState(false)
   useKept()
-  useEffect(() => setPeek(false), [page, panel, narrow])
+  useEffect(() => setPeek(false), [page, panel, tight])
   const here = page.name === 'project' ? page.id : page.name === 'velocity' && velocity ? `file:${velocity.path}` : null
   useEffect(() => setShut(false), [here, panel])
   const order = useRef<string[]>([])
@@ -35,9 +35,9 @@ export function Nav({ onFind }: { onFind: () => void }) {
   if (here && entries && !recent.some((entry) => entry.key === here)) { const missing = entries.find((entry) => entry.key === here); if (missing) recent.splice(-1, 1, missing) }
   const tools = (Object.keys(ICONS) as Array<keyof typeof ICONS>).filter((tool) => tool !== 'decompose' || (project?.datasets.filter((item) => item.component === 'los').length ?? 0) > 1)
   return (
-    <nav className={cx('nav', !open && 'folded', narrow && peek && 'over')} aria-label="메뉴">
+    <nav className={cx('nav', !open && 'folded', tight && peek && 'over')} aria-label="메뉴">
       <header><span className="brand"><Mark /><b>SatSonar</b></span>
-        <button type="button" className="fold-nav" aria-label={open ? '메뉴 접기' : '메뉴 펼치기'} data-tip={open ? '메뉴 접기' : '메뉴 펼치기'} aria-expanded={open} onClick={() => narrow ? setPeek(!peek) : updateSettings({ folded: open })}><PanelLeft size={18} aria-hidden /></button></header>
+        <button type="button" className="fold-nav" aria-label={open ? '메뉴 접기' : '메뉴 펼치기'} data-tip={open ? '메뉴 접기' : '메뉴 펼치기'} aria-expanded={open} onClick={() => tight ? setPeek(!peek) : updateSettings({ folded: open })}><PanelLeft size={18} aria-hidden /></button></header>
       <Item icon={<Plus size={18} />} label="자료 열기" folded={!open} hint="Ctrl+O" disabled={engine.kind !== 'ready'} onClick={() => void browse()} />
       <Item icon={<Search size={18} />} label="검색" folded={!open} hint="Ctrl+K" onClick={onFind} />
       <Item icon={<LayoutGrid size={18} />} label="모든 지도" folded={!open} current={page.name === 'home'} onClick={() => here ? goHome(here) : go({ name: 'home' })} />

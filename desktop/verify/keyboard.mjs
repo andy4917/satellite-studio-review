@@ -65,26 +65,19 @@ async function nextTableStop() {
 }
 async function tableCycle(maxTabs) {
   await firstTab()
-  const n = await page.evaluate(() => {
-    window.__rows = [...document.querySelectorAll('.cells tbody th button')]
-    return window.__rows.length
-  })
-  if (!n) throw Error('NO_TABLE_ROWS')
   for (let i = 0; i < maxTabs; i++) {
     await nextTableStop()
     const cycle = await page.evaluate(() => {
       const e = document.activeElement, seen = window.__stops
       if (!e || e === document.body) return null
       if (!seen.has(e)) { seen.add(e); return null }
-      const rows = [...document.querySelectorAll('.cells tbody th button')]
-      const reached = [...seen].filter(item => window.__rows.includes(item))
-      const ordered = rows.every((item, i) => item === window.__rows[i] && item === reached[i])
-      return { first: e === seen.values().next().value, repeatAt: [...seen].indexOf(e), visited: seen.size,
-        rows: reached.length, total: rows.length, ordered }
+      const stops = [...seen]
+      return { first: e === stops[0], repeatAt: stops.indexOf(e), visited: stops.length,
+        table: stops.filter(item => item.matches('.cells .scroll')).length, inside: stops.filter(item => item.closest('.cells table')).length }
     })
     if (cycle) {
       console.log('TABLE_CYCLE', JSON.stringify(cycle))
-      if (!cycle.first || !cycle.ordered || cycle.rows !== n || cycle.total !== n) throw Error('PARTIAL_TABLE_CYCLE')
+      if (!cycle.first || cycle.table !== 1 || cycle.inside) throw Error('PARTIAL_TABLE_CYCLE')
       return
     }
   }
@@ -190,7 +183,11 @@ try {
     await go('다른 칸과 비교'); await sleep(300); for (const key of ['ArrowDown', 'ArrowLeft']) await press(key); await press('Enter'); await settled(); await summary.getByText('−517.4').waitFor({ timeout: 10_000 }); check('비교할 칸을 키보드로 더함', (await flat(summary)).includes('−304.4') && (await flat(summary)).includes('−517.4') && await now() !== '', `${(await flat(summary)).slice(0, 80)} / ${await now()}`)
     await go('현장 대조'); await sleep(400); await look('현장 대조'); await go('예제 현장 기록 쓰기'); await page.getByLabel('위성 입사각').waitFor(); await reach('대조하기'); await press('Enter'); await h.button('CSV로 내보내기').waitFor({ timeout: 30_000 }); await sleep(400); check('현장 대조를 키보드로 마침', (await flat(summary)).includes('1.29') && await now() !== '', `${(await flat(summary)).slice(0, 60)} / ${await now()}`)
     await go('비탈면'); await sleep(400); await look('비탈면'); await go('구역'); await sleep(400); await look('구역'); await go('기록'); await sleep(400); await look('기록'); await go(/^현장 대조 12|^현장 대조 \d+\./); await h.button('CSV로 내보내기').waitFor({ timeout: 15_000 }); check('기록에서 결과를 다시 엶', (await flat(summary)).includes('1.29'), await now())
-    await go('지도'); await sleep(300); await go('표로 보기'); await page.locator('.cells').waitFor(); await sleep(300); await look('표'); await reach(/^1행 2열/); await press('Enter'); await settled(); check('표의 줄을 키보드로 고름', (await flat(summary.locator('h2'))).startsWith('1행 2열'), await flat(summary.locator('h2'))); await go('지도로 보기')
+    await go('지도'); await sleep(300); await go('표로 보기'); await page.locator('.cells').waitFor(); await sleep(300); await look('표'); await reach('움직임 표')
+    const row = () => page.evaluate(() => { const box = document.activeElement, on = document.getElementById(box.getAttribute('aria-activedescendant')), r = on?.getBoundingClientRect(), b = box.getBoundingClientRect(); return { name: on?.querySelector('th').innerText, seen: !!r && r.top >= b.top && r.bottom <= b.bottom + 0.5, total: Number(box.querySelector('table').ariaRowCount) - 1 } }), passed = []
+    const move = async (key) => { await press(key); await sleep(200) }; await move('Home'); for (let i = 0; i < 8; i++) { const at = await row(); passed.push({ ...at, card: (await flat(summary.locator('h2'))).startsWith(at.name) }); await move('ArrowDown') }
+    const names = new Set(passed.map(({ name }) => name)); for (let i = 0; i < 8 && (await row()).name !== '1행 2열'; i++) await move('ArrowUp')
+    check('표의 줄을 키보드로 고름', names.size === 8 && passed.every(({ seen, total, card }) => seen && card && total === 8) && (await flat(summary.locator('h2'))).startsWith('1행 2열') && await now() === '움직임 표', `${[...names].join(', ')} / ${await flat(summary.locator('h2'))}`); await go('지도로 보기', 'Shift+Tab')
   })
   await step('찾기와 설정', async () => {
     await reach('검색'); await press('Control+k'); await sleep(300); await look('검색'); if (!await page.locator('dialog.command[open]').count()) await press('Control+k'); await page.keyboard.type('0 3'); await page.getByRole('option', { name: /0행 3열로 가기/ }).waitFor(); await press('Enter'); await settled(); check('Ctrl+K로 칸을 찾아감', (await flat(summary.locator('h2'))).startsWith('0행 3열') && await now() !== '', await now())

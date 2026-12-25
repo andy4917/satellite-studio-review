@@ -2,6 +2,17 @@
 import { answer } from './dialogs.mjs'
 import { check, sleep } from './app.mjs'
 
+export async function comparisonMetrics(summary) {
+  const main = summary.locator('.reading .big')
+  const value = (await main.locator('strong').innerText()).trim().replaceAll(',', '')
+  const detail = await main.innerText()
+  const days = (await summary.locator('.line b').allInnerTexts()).map(t => /^\s*([\d,]+)\s*일\s*$/.exec(t)?.[1]).filter(Boolean)
+  return {
+    rmse: /^\d+(?:\.\d+)?$/.test(value) && /\bmm\b/.test(detail) && /RMSE/i.test(detail) ? Number(value) : NaN,
+    count: days.length === 1 ? Number(days[0].replaceAll(',', '')) : NaN
+  }
+}
+
 export function hands(app) {
   const { page } = app
   const button = (name, scope = page) => scope.getByRole('button', { name, exact: true })
@@ -9,7 +20,7 @@ export function hands(app) {
   const menu = page.getByRole('navigation', { name: '메뉴' })
   const nav = async (name) => {
     const target = button(name, menu)
-    const matches = await target.evaluateAll((nodes) => nodes.map((item) => {
+    const matches = await target.evaluateAll((nodes) => nodes.filter((item) => item.isConnected).map((item) => {
       const tree = item.closest('.tree')
       const r = item.getBoundingClientRect()
       return {
@@ -84,7 +95,7 @@ export function hands(app) {
   /** 지도에서 그 자리를 고르게 한다. 앞의 것을 골라 이미 묻고 있으면 단추를 다시 누르지 않는다. press를 주면 그것으로 누른다. */
   const pick = async (name, at, press = async () => page.mouse.click(...await spot(...at, 2, 4))) => {
     const bar = page.locator('.picking-bar'), asked = await bar.count() ? await bar.innerText() : ''
-    if (!asked.includes(`${name}를`)) await page.getByRole('button', { name: new RegExp(`^${name} `) }).click()
+    if (!asked.includes(`${name}를`)) await page.getByRole('button', { name: new RegExp(`^(위쪽 |아래쪽 )?${name} `) }).click()
     await bar.waitFor(); const before = await bar.innerText(); await press(...at); await page.waitForFunction((before) => document.querySelector('.picking-bar')?.innerText !== before, before, { timeout: 10_000 })
   }
   /** 자료를 열기 전의 조건 조건을 편다. */

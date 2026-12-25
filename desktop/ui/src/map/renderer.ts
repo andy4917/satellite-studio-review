@@ -238,6 +238,7 @@ export class MapRenderer {
   ring() { this.marks.ring() }
 
   fit() { this.camera.fit(); this.invalidate() }
+  follow() { if (this.marks.selected) this.camera.reveal(this.marks.selected, true); this.invalidate() }
   zoomBy(factor: number, sx?: number, sy?: number) { this.camera.zoomBy(factor, sx, sy); this.invalidate() }
   turnBy(angle: number) { this.camera.turnBy(angle); this.invalidate() }
   north() { this.camera.north(); this.invalidate() }

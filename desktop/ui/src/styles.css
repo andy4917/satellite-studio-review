@@ -220,6 +220,7 @@ progress:indeterminate { background: linear-gradient(90deg, var(--fill-2) 0 30%,
 :root:not([data-keys]) .card:focus-visible { outline: none; }
 .map-canvas:focus-visible { outline: none; }
 [data-keys] .map-canvas:focus-visible::after { content: ''; position: absolute; inset: 3px calc(var(--right) + 3px) 3px 3px; border: 2px solid var(--ink); border-radius: 8px; pointer-events: none; }
+.map-canvas[inert] { visibility: hidden; }
 .map-canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .name { position: absolute; top: 12px; left: 18px; right: calc(var(--free) + 56px); height: 36px; display: flex; align-items: center; gap: 10px; pointer-events: none; transition: opacity .18s, visibility .18s; }
 .pane:has(> .picking-bar:not(.leaving)) > .name { opacity: 0; visibility: hidden; }
@@ -238,11 +239,12 @@ progress:indeterminate { background: linear-gradient(90deg, var(--fill-2) 0 30%,
 .cells > p { grid-row: 1 / -1; place-self: center; }
 .cells .segmented { width: 220px; }
 .scroll { min-height: 0; overflow: auto; }
-.scroll > .button { margin: 12px 0; }
+.scroll:focus-visible { outline-offset: -2px; }
 .scroll table { min-width: 100%; }
 .scroll thead th { position: sticky; top: 0; z-index: 1; background: var(--pane); }
-.scroll th, .scroll td { padding: 0 10px; height: 34px; white-space: nowrap; }
-.scroll th button { padding: 0; font-weight: 500; }
+.scroll th, .scroll td { padding: 0 10px; height: var(--row); white-space: nowrap; }
+.scroll tbody th { font-weight: 500; }
+.scroll tfoot tr { visibility: collapse; }
 .scroll tbody tr { cursor: pointer; }
 .scroll tbody tr:hover, .scroll [aria-selected=true] { background: var(--fill); }
 .on-map { position: absolute; left: calc((100% - var(--free)) / 2); top: 44%; translate: -50% -50%; width: min(380px, 60%); padding: 18px; }
@@ -319,7 +321,8 @@ button.line:hover { background: var(--fill); }
 :is(.summary, .readout) header { display: flex; align-items: center; margin: -4px -6px -6px 0; }
 :is(.summary, .readout) h2 { flex: 1; min-width: 0; font-size: 15px; }
 :is(.summary, .readout) h2 small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-2); }
-.reading { transition: opacity .15s; }
+.reading { min-width: 0; transition: opacity .15s; }
+.reading > .series { width: 100%; min-width: 0; }
 .reading.stale { opacity: .45; }
 .big { display: flex; align-items: baseline; gap: 6px; }
 .big strong { font-size: 38px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em; }
@@ -377,6 +380,7 @@ button.line:hover { background: var(--fill); }
 .records li > .swap > div > button:only-child { width: 100%; padding: 7px 12px; border-radius: 18px; display: grid; }
 .records li > .swap > div > button:only-child:hover { background: var(--fill); }
 .records span { color: var(--ink-2); }
+.records .unlike { color: var(--ink); overflow-wrap: anywhere; }
 .records li > .swap > div > .button { margin-top: 4px; }
 .axis-name { display: flex; align-items: center; gap: 12px; font-size: 13px; }
 .axis-name strong { flex: 1; }
@@ -387,6 +391,7 @@ th, td { padding: 5px 0; font-weight: 400; text-align: right; }
 thead th { color: var(--ink-2); font-size: 13px; }
 tr > :first-child { text-align: left; }
 tbody tr + tr { border-top: 1px solid var(--line); }
+tr.unused > * { color: var(--ink-2); }
 
 .period { position: absolute; left: 12px; right: calc(var(--right) + 12px); bottom: 12px; display: flex; flex-direction: column; justify-content: flex-end; overflow: clip; overflow-clip-margin: 1px; }
 .period .reach { flex: none; display: flex; align-items: center; gap: 24px; height: 60px; padding: 0 12px 0 20px; }
@@ -420,8 +425,9 @@ tbody tr + tr { border-top: 1px solid var(--line); }
 .dock .dock-plot { flex: none; display: block; padding: 10px 0 0; }
 .readout-slot.card { padding: 14px; }
 .readout-slot > .readout { padding: 0; }
-.merged.charted:not(:has(> .readout-slot:empty)) .period { left: 304px; }
-.merged.charted .readout-slot:not(:empty) { display: block; position: absolute; left: 12px; bottom: 12px; width: 280px; height: var(--rise); overflow: hidden auto; }
+.merged.charted { --slot: clamp(208px, 36vw - 152px, 280px); }
+.merged.charted:not(:has(> .readout-slot:empty)) .period { left: calc(var(--slot) + 24px); }
+.merged.charted .readout-slot:not(:empty) { display: block; position: absolute; left: 12px; bottom: 12px; width: var(--slot); height: var(--rise); overflow: hidden auto; }
 .dock-plot .axis-name { height: 32px; margin: 0 52px 8px 20px; font-size: 14px; }
 .dock-plot .axis-name strong { flex: none; }
 .dock-plot .series { margin: 0 52px 0 56px; overflow: visible; }
@@ -622,14 +628,14 @@ dialog[open]::backdrop { opacity: 1; }
 @keyframes from-side { from { opacity: 0; transform: translateX(40px); } }
 @keyframes from-below { from { opacity: 0; transform: translateY(40px); } }
 
-@media (max-width: 1000px) {
+@media (max-width: 1199px) {
   .nav { width: 56px; }
-  .period .reach { gap: 18px; padding: 0 8px 0 14px; }
-  .merged.charted:not(:has(> .readout-slot:empty)) .period { left: 232px; }
-  .merged.charted .readout-slot:not(:empty) { width: 208px; padding: 12px; }
-  .gallery { padding: 14px 18px 20px; }
   .segmented button { font-size: 13px; }
   .line { gap: 8px; font-size: 13px; }
+}
+@media (max-width: 1000px) {
+  .period .reach { gap: 18px; padding: 0 8px 0 14px; }
+  .gallery { padding: 14px 18px 20px; }
   .sources { grid-template-columns: minmax(0, 1fr); }
   .sources button { grid-template-columns: 120px minmax(0, 1fr); align-content: center; gap: 4px 14px; padding: 10px; }
   .sources .picture { grid-row: 1 / 3; height: clamp(84px, 20vh, 150px); margin: 0; }

@@ -42,6 +42,17 @@ string[] Dates(int count, int step) => [.. Enumerable.Range(0, count).Select(i =
     attributes["FILE_TYPE"] = "timeseries"; attributes["UNIT"] = "m"; attributes["REF_Y"] = 940; attributes["REF_X"] = 80; attributes["REF_DATE"] = "20220103";
     new H5File { Attributes = attributes, ["date"] = Dates(days, 12), ["timeseries"] = new H5Dataset(values, [1, 256, 256]) }.Write(Path.Combine(root, "넓은 시계열.h5"));
 }
+// 표의 한 쪽(200칸)에 다 들어가지 않는 작은 시계열. 마지막 칸이 둘째 쪽 끝에 있고, 한 칸은 끝 날의 관측이 없다.
+{
+    const int days = 6, side = 20;
+    var values = new float[days, side, side];
+    for (int t = 1; t < days; t++) for (int r = 0; r < side; r++) for (int c = 0; c < side; c++)
+        values[t, r, c] = t == days - 1 && r == 3 && c == 4 ? float.NaN : (float)(t * (-0.0012 + 0.00011 * r - 0.00004 * c) + 0.0004 * Math.Sin(t * 2 + r + c));
+    var attributes = Grid();
+    attributes["FILE_TYPE"] = "timeseries"; attributes["UNIT"] = "m"; attributes["REF_Y"] = 0; attributes["REF_X"] = 0; attributes["REF_DATE"] = "20220103";
+    for (int t = 0; t < days; t++) values[t, 0, 0] = 0;
+    new H5File { Attributes = attributes, ["date"] = Dates(days, 12), ["timeseries"] = new H5Dataset(values, [1, side, side]) }.Write(Path.Combine(root, "작은 시계열.h5"));
+}
 // 이미 계산된 속도 지도. 시간축이 없다.
 {
     var values = new float[30, 40];

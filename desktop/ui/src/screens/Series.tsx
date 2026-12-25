@@ -30,7 +30,7 @@ export function Series({ label, readings = [], pairs = [], fit, period, down, he
     <div ref={box} className="series" style={{ height: HEIGHT }} role="img" aria-label={label} onPointerMove={point} onPointerLeave={() => setHovered(null)}>
       {width > 0 && <svg width={width} height={HEIGHT}>
         {period && <rect className="chosen-period" x={X(period[0]) - 6} y={TOP - 6} width={Math.max(12, X(period[1]) - X(period[0]) + 12)} height={FLOOR - TOP + 12} rx={8} />}
-        {ticks(low, high, HEIGHT > 190 ? 4 : 3).map((value) => <g key={value} className={cx('grid', value === 0 && 'zero')}><line x1={gutter} x2={width} y1={Y(value)} y2={Y(value)} /><text x={gutter - (whole ? 14 : 7)} y={Y(value)} textAnchor="end" dominantBaseline="central">{num(value, Math.max(Math.abs(low), Math.abs(high)) < 5 ? 1 : 0)}</text></g>)}
+        {ticks(low, high, HEIGHT < 130 ? 2 : HEIGHT > 190 ? 4 : 3).map((value) => <g key={value} className={cx('grid', value === 0 && 'zero')}><line x1={gutter} x2={width} y1={Y(value)} y2={Y(value)} /><text x={gutter - (whole ? 14 : 7)} y={Y(value)} textAnchor="end" dominantBaseline="central">{num(value, Math.max(Math.abs(low), Math.abs(high)) < 5 ? 1 : 0)}</text></g>)}
         {shown && <line className="here" x1={X(shown)} x2={X(shown)} y1={TOP - 6} y2={FLOOR + 6} />}
         <path className="history" d={line(readings.map((entry) => entry.value === null ? null : [X(entry.date), Y(entry.value)]))} />
         {fit && <line className={cx('fit', fit.way)} x1={X(fit.from[0])} y1={Y(fit.from[1])} x2={X(fit.to[0])} y2={Y(fit.to[1])} />}

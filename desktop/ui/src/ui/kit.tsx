@@ -35,7 +35,7 @@ export function Button({ kind = 'plain', blocked, busy, onClick, children, icon,
   )
 }
 
-export function Popover({ trigger, icon, label, className, tip, wide, begin, children }: { trigger?: ReactNode; icon?: ReactElement; begin?: boolean; label: string; className?: string; tip?: string; wide?: boolean; children: (close: () => void) => ReactNode }) {
+export function Popover({ trigger, icon, label, className, tip, wide, begin, onOpen, children }: { trigger?: ReactNode; icon?: ReactElement; begin?: boolean; onOpen?: () => void; label: string; className?: string; tip?: string; wide?: boolean; children: (close: () => void) => ReactNode }) {
   const id = useId(), panel = useRef<HTMLDivElement>(null), opener = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
@@ -45,7 +45,7 @@ export function Popover({ trigger, icon, label, className, tip, wide, begin, chi
     return () => clearTimeout(timer)
   }, [open])
   useEffect(() => { if (mounted && open) panel.current!.querySelector<HTMLElement>('[aria-pressed=true], button, input, select')?.focus() }, [mounted])
-  useEffect(() => { if (begin) panel.current!.showPopover({ source: opener.current! }) }, [])
+  useEffect(() => { if (begin && !panel.current!.matches(':popover-open')) panel.current!.showPopover({ source: opener.current! }) }, [begin])
   const arrows = (event: KeyboardEvent) => {
     const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
     if (!step || !(event.target instanceof HTMLButtonElement)) return
@@ -56,7 +56,7 @@ export function Popover({ trigger, icon, label, className, tip, wide, begin, chi
   return <>
     <button ref={opener} type="button" className={cx('opener', icon && 'only', className)} popoverTarget={id} aria-haspopup="dialog" aria-expanded={open} aria-label={icon && label} data-tip={tip ?? (icon && label)}>{icon ?? <>{trigger}<ChevronDown size={15} aria-hidden /></>}</button>
     <div ref={panel} id={id} popover="auto" role="dialog" aria-label={label} className={cx('popover', wide && 'wide')} onKeyDown={arrows}
-      onToggle={(event) => setOpen(event.newState === 'open')}>{mounted && children(() => panel.current?.hidePopover())}</div>
+      onToggle={(event) => { const next = event.newState === 'open'; setOpen(next); if (next) onOpen?.() }}>{mounted && children(() => panel.current?.hidePopover())}</div>
   </>
 }
 
