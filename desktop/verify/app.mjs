@@ -54,6 +54,8 @@ export async function launch({ data = folder(), env = {}, args = [], exe = join(
   const watch = await browser.newBrowserCDPSession()
   watch.on('Target.targetCrashed', ({ status, errorCode }) => errors.push(`화면이 무너짐 (${status}, ${errorCode})`))
   await watch.send('Target.setDiscoverTargets', { discover: true })
+  const metrics = () => page.evaluate(() => [innerWidth, innerHeight, devicePixelRatio])
+  let emulated = false
   const app = {
     page, data, out, pid: child.pid, errors, browser,
     /** 창 오른쪽 위 닫기 단추와 Alt+F4가 보내는 것과 같은 신호(WM_SYSCOMMAND, SC_CLOSE)를 실제 창에 보낸다. */
@@ -63,11 +65,32 @@ export async function launch({ data = folder(), env = {}, args = [], exe = join(
     kill() { child.kill() },
     /** 이 PC의 사용자 폴더가 적힌 곳은 회색으로 덮어 찍는다. 화면의 글은 바꾸지 않는다. */
     async shot(name) {
+      const before = emulated ? await metrics() : null
       await page.evaluate(() => { const own = /[A-Za-z]:\\Users\\/i; for (const e of document.querySelectorAll('body *')) if (own.test(e.value ?? '') || [...e.childNodes].some((node) => node.nodeType === 3 && own.test(node.data))) e.setAttribute('data-private', '') })
-      try { return await page.screenshot({ path: join(shots, `${name}.png`), mask: [page.locator('[data-private]')], maskColor: '#c8c8c8' }) } finally { await page.evaluate(() => document.querySelectorAll('[data-private]').forEach((e) => e.removeAttribute('data-private'))).catch(() => {}) }
+      const path = join(shots, `${name}.png`), mask = page.locator('[data-private]')
+      try {
+        if (!emulated || await mask.count()) return await page.screenshot({ path, mask: [mask], maskColor: '#c8c8c8' })
+        // A different CDP session can reset WebView2 to the monitor's native scale.
+        const { data } = await this.session.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })
+        const frame = Buffer.from(data, 'base64')
+        mkdirSync(shots, { recursive: true })
+        writeFileSync(path, frame)
+        return frame
+      } finally {
+        await page.evaluate(() => document.querySelectorAll('[data-private]').forEach((e) => e.removeAttribute('data-private')))
+        if (before) {
+          const [w, h, scale] = before, after = await metrics()
+          if (after[0] !== w || after[1] !== h) throw new Error('SCREENSHOT_SIZE_CHANGED')
+          if (after[2] !== scale) {
+            await this.session.send('Emulation.clearDeviceMetricsOverride')
+            await this.view(w, h, scale)
+            if ((await metrics()).some((value, i) => value !== before[i])) throw new Error('SCREENSHOT_SCALE_CHANGED')
+          }
+        }
+      }
     },
     /** 창 크기와 배율을 흉내 낸다. */
-    async view(width, height, scale = 1) { const session = this.session ??= await page.context().newCDPSession(page); await session.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false }) }
+    async view(width, height, scale = 1) { const session = this.session ??= await page.context().newCDPSession(page); await session.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile: false }); emulated = true }
   }
   return app
 }
