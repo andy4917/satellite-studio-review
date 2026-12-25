@@ -15,11 +15,12 @@ interface TerrainStore {
   id: string | null
   land: Land | null
   file: HeightFile | null
+  pending: HeightFile | null
   busy: boolean
   ask: 'file' | 'unit' | null
   error: EngineError | null
 }
-const EMPTY: TerrainStore = { id: null, land: null, file: null, busy: false, ask: null, error: null }
+const EMPTY: TerrainStore = { id: null, land: null, file: null, pending: null, busy: false, ask: null, error: null }
 const KEPT_FILES = 8
 export const useTerrain = create<TerrainStore>(() => EMPTY)
 const { getState: get, setState: set } = useTerrain
@@ -41,7 +42,7 @@ async function raiseWith(id: string, grid: AnyGrid, files: HeightFile[]) {
   reading?.abort()
   const { signal } = reading = new AbortController()
   last = { id, grid, files }
-  set({ ...(get().id === id ? get() : EMPTY), id, busy: true, ask: null, error: null })
+  set({ ...(get().id === id ? get() : EMPTY), id, busy: true, ask: null, pending: null, error: null })
   let failure: { file: HeightFile; error: EngineError } | null = null
   for (const file of files) {
     try {
@@ -58,23 +59,27 @@ async function raiseWith(id: string, grid: AnyGrid, files: HeightFile[]) {
       if (!failure || failure.error.code === 'terrain_no_overlap') failure = { file, error }
     }
   }
-  const unit = failure?.error.code === 'terrain_unit_required'
-  set({ busy: false, ask: unit ? 'unit' : 'file', file: unit ? failure!.file : get().land ? get().file : null, error: unit ? null : failure?.error ?? null })
+  const pending = failure?.error.code === 'terrain_unit_required' ? failure.file : null
+  set({ busy: false, ask: pending ? 'unit' : 'file', pending, error: pending ? null : failure?.error ?? null })
 }
 export function raise(id: string, grid: AnyGrid) {
   const { files, raised } = useApp.getState().settings.terrain
   return raiseWith(id, grid, files.toSorted((a, b) => Number(b.path === raised[id]) - Number(a.path === raised[id])))
 }
 export async function chooseHeights(id: string, grid: AnyGrid) {
+  const before = get()
   const paths = await host('dialog.open', { title: '높이 파일', filter: FILTERS.height })
-  if (paths?.[0]) await raiseWith(id, grid, [{ path: paths[0], unit: 'auto' }])
+  if (paths?.[0] && get() === before) await raiseWith(id, grid, [{ path: paths[0], unit: 'auto' }])
 }
-export const nameUnit = (id: string, grid: AnyGrid, unit: ElevationUnit) => raiseWith(id, grid, [{ path: get().file!.path, unit }])
+export async function nameUnit(id: string, grid: AnyGrid, unit: ElevationUnit) {
+  const { id: owner, pending } = get()
+  if (id === owner && pending) await raiseWith(id, grid, [{ path: pending.path, unit }])
+}
 export function lower(id: string) {
   leave()
   const { terrain } = useApp.getState().settings, { [id]: _, ...raised } = terrain.raised
   updateSettings({ terrain: { ...terrain, raised } })
 }
-export const stopAsking = () => set({ ask: null, error: null })
+export const stopAsking = () => set({ ask: null, pending: null, error: null })
 export function leave() { reading?.abort(); last = null; set(EMPTY, true) }
 onConnected(() => { if (last && get().busy) void raiseWith(last.id, last.grid, last.files) })

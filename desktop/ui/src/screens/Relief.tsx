@@ -32,7 +32,7 @@ export function Orbit({ id, grid, map, needle }: { id: string; grid: AnyGrid; ma
 }
 
 export function AskHeights({ id, grid }: { id: string; grid: AnyGrid }) {
-  const { ask, error, file } = useTerrain(), [unit, setUnit] = useState<ElevationUnit>('metres')
+  const { ask, error, pending: file } = useTerrain(), [unit, setUnit] = useState<ElevationUnit>('metres')
   return <Fade className="ask-heights card">{ask && <section aria-label="높이 파일">
     {ask === 'unit' ? <><h2>{fileName(file!.path)}</h2><p>파일에 높이의 단위가 적혀 있지 않습니다.</p><Field label="단위"><select value={unit} onChange={(event) => setUnit(event.target.value as ElevationUnit)}>{UNITS.map(([value, name]) => <option key={value} value={value}>{name}</option>)}</select></Field></>
       : <>{error ? <Trouble error={error} /> : <><h2>높이 파일을 골라 주세요</h2><p>고른 파일로 땅의 모양을 보여 줍니다.</p></>}<p className="note">Copernicus DEM이나 SRTM의 GeoTIFF를 쓸 수 있습니다.</p></>}
