@@ -76,9 +76,11 @@ try {
         const range = document.createRange()
         range.selectNodeContents(number)
         const lines = new Set([...range.getClientRects()].map(r => Math.round(r.top))).size
-        return { lines, width: number.clientWidth, content: number.scrollWidth }
+        const style = getComputedStyle(number)
+        const verticalBar = number.offsetWidth - number.clientWidth - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth)
+        return { lines, width: number.clientWidth, content: number.scrollWidth, verticalBar }
       })
-      check('좁은 창에서도 현장 대조 수치가 한 줄에 들어감', fit.lines === 1 && fit.width > 0 && fit.content <= fit.width + 1 && await zeroResidual(), JSON.stringify(fit))
+      check('좁은 창에서도 현장 대조 수치가 한 줄에 들어감', fit.lines === 1 && fit.verticalBar < 1 && fit.width > 0 && fit.content <= fit.width + 1 && await zeroResidual(), JSON.stringify(fit))
     } finally { await app.view(...original) }
     await button('조건 바꾸기').click(); await record.fill(survey('침하.xlsx'))
     const coordinates = input('측점 좌표 (CSV)')

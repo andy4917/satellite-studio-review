@@ -345,9 +345,6 @@ button.line:hover { background: var(--fill); }
 .reading > .series { width: 100%; min-width: 0; }
 .big { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; white-space: nowrap; }
 .big strong { font-size: 38px; line-height: 1.15; font-weight: 600; letter-spacing: -.02em; }
-.big:not(.void) { flex-wrap: wrap; overflow-wrap: normal; }
-.big:not(.void) strong { flex: none; max-width: 100%; white-space: nowrap; overflow-x: auto; }
-.big:not(.void) span { flex: 1 1 min-content; }
 .big.void strong { font-size: 22px; line-height: 43.7px; letter-spacing: 0; }
 .big span { color: var(--ink-2); }
 .series { min-width: 0; overflow: hidden; }
