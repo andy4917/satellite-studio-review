@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { closeSync, openSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { check, clean, finish, folder, launch, plan, sleep } from './app.mjs'
 import { discard } from './assemble.mjs'
@@ -16,7 +16,8 @@ const rules = [
 ]
 plan(rules)
 const { work, folder: dir } = inputs(), data = folder(), first = join(dir, '높이.h5'), next = join(dir, '단위 없는 높이.h5')
-const saved = () => JSON.parse(readFileSync(join(data, 'SatSonar.settings.json'), 'utf8').replace(/^\uFEFF/, '')).terrain
+const file = join(data, 'SatSonar.settings.json')
+const saved = (source = file) => JSON.parse(readFileSync(source, 'utf8').replace(/^\uFEFF/, '')).terrain
 const matches = (settings, source, unit) => settings?.files[0]?.path === source && settings.files[0].unit === unit &&
   Object.values(settings.raised).length === 1 && Object.values(settings.raised)[0] === source
 async function written(source, unit) {
@@ -90,12 +91,22 @@ try {
   await unit.waitFor()
   await hide()
   await unit.selectOption('feet')
-  await h.button('이 단위로 보기', ask).click()
-  const updated = await written(next, 'feet')
+  const reader = openSync(file, 'r')
+  let updated, previous
+  try {
+    await h.button('이 단위로 보기', ask).click()
+    updated = await written(next, 'feet')
+    previous = saved(reader)
+  } finally { closeSync(reader) }
   await h.settled()
   const after = await height()
-  check(rules[4], await show() === next && Math.abs(before * 0.3048 - after) < 1 &&
-    matches(updated, next, 'feet') && await value() === motion, before + ' → ' + after)
+  const applied = {
+    path: await show() === next, converted: Math.abs(before * 0.3048 - after) < 1,
+    stored: matches(updated, next, 'feet'), sameMotion: await value() === motion,
+    oldReader: JSON.stringify(previous) === JSON.stringify(original),
+    clean: !readdirSync(data).some(name => name.startsWith('SatSonar.settings.json.') && name.endsWith('.partial'))
+  }
+  check(rules[4], Object.values(applied).every(Boolean), JSON.stringify({ before, after, ...applied }))
   errors.push(...app.errors)
   await app.close()
   app = await launch({ data })
@@ -104,7 +115,11 @@ try {
   await app.page.locator('.tile:not(.add)').first().click()
   await h.button('북쪽을 위로').waitFor()
   await h.cell(420, 560)
-  check(rules[5], await show() === next && await height() === after && matches(saved(), next, 'feet') && await value() === motion)
+  const restored = {
+    path: await show() === next, metres: await height(), stored: matches(saved(), next, 'feet'),
+    sameMotion: await value() === motion
+  }
+  check(rules[5], restored.path && restored.metres === after && restored.stored && restored.sameMotion, JSON.stringify(restored))
   errors.push(...app.errors)
   check(rules[6], !errors.length, errors.join(' | ').slice(0, 300))
 } finally {

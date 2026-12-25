@@ -116,8 +116,14 @@ internal sealed class AppFiles(string data)
 
     public void SaveSettings(JsonNode settings)
     {
-        string partial = SettingsPath + ".partial";
-        File.WriteAllText(partial, settings.ToJsonString(new() { WriteIndented = true }));
-        File.Move(partial, SettingsPath, overwrite: true);
+        string path = SettingsPath;
+        string partial = $"{path}.{Guid.NewGuid():N}.partial";
+        try
+        {
+            File.WriteAllText(partial, settings.ToJsonString(new() { WriteIndented = true }));
+            if (File.Exists(path)) File.Replace(partial, path, null);
+            else File.Move(partial, path);
+        }
+        finally { File.Delete(partial); }
     }
 }
