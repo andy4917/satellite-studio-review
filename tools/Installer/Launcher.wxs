@@ -4,7 +4,7 @@
   <Bundle Name="SatSonar" Manufacturer="SatSonar" Version="$(var.Version)" UpgradeCode="A0285249-1D3F-4AA5-BF69-120965C27F21"
           IconSourceFile="$(var.Icon)" Compressed="yes">
     <BootstrapperApplication>
-      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLicense" LicenseUrl="" SuppressOptionsUI="yes"
+      <bal:WixStandardBootstrapperApplication Theme="hyperlinkLargeLicense" LicenseUrl="" SuppressOptionsUI="yes"
           LocalizationFile="$(var.Locale)" LogoFile="$(var.Logo)"
           LaunchTarget="[LocalAppDataFolder]Programs\SatSonar\SatSonar.exe"
           LaunchWorkingFolder="[LocalAppDataFolder]Programs\SatSonar" />
