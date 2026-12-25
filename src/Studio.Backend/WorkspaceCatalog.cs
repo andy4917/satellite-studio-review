@@ -190,15 +190,19 @@ internal sealed class WorkspaceCatalog : IDisposable
 
 public sealed partial class Workspace
 {
-    private readonly Lock _catalogGate = new();
+    private readonly SemaphoreSlim _catalogGate = new(1, 1);
     private bool _catalogUnavailable;
     internal const int ProjectIndexThreshold = 64;
     internal const int JobIndexThreshold = 256;
 
+    // An indexed scan may take the writer lock. Never acquire those two in reverse order.
+    internal static bool UseIndex(bool large, bool writing) => large && !writing;
+
     internal T Indexed<T>(IndexScope scope, bool large, CancellationToken token, Func<WorkspaceCatalog?, T> scan)
     {
-        if (!OperatingSystem.IsWindows() || !large) return scan(null);
-        lock (_catalogGate)
+        if (!OperatingSystem.IsWindows() || !UseIndex(large, _writer.IsHeldByCurrentThread)) return scan(null);
+        _catalogGate.Wait(token);
+        try
         {
             token.ThrowIfCancellationRequested();
             if (!_catalogUnavailable)
@@ -219,6 +223,7 @@ public sealed partial class Workspace
                 }
             }
         }
+        finally { _catalogGate.Release(); }
         return scan(null);
     }
 }

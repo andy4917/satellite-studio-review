@@ -24,6 +24,7 @@ async function session(name, test, options = []) {
   const child = spawn(exe, ['--offline', '--workspace', join(dir, name), ...options], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] })
   const closed = once(child, 'close')
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+  let stalled = false
   async function ask(method, params = {}, error) {
     const id = randomUUID()
     child.stdin.write(JSON.stringify({ id, version: 1, method, params }) + '\n')
@@ -35,10 +36,28 @@ async function session(name, test, options = []) {
     if (error) assert.equal(response.error.code, error)
     return response.result
   }
-  try { await test(ask) }
+  async function together(requests) {
+    const pending = new Map(requests.map(([method, params]) => [randomUUID(), { method, params }]))
+    const timeout = setTimeout(() => { stalled = true; child.kill() }, 30000)
+    try {
+      for (const [id, message] of pending)
+        child.stdin.write(JSON.stringify({ id, version: 1, ...message }) + '\n')
+      while (pending.size) {
+        const { value, done } = await lines.next()
+        assert.equal(done, false, 'catalog_parallel_incomplete')
+        const reply = JSON.parse(value)
+        assert.equal(reply.method, pending.get(reply.id)?.method)
+        assert.equal(reply.ok, true, reply.error?.code)
+        assert.ok(pending.delete(reply.id))
+      }
+    } finally { clearTimeout(timeout) }
+  }
+  try { await test(ask, together) }
   finally {
     child.stdin.end()
-    assert.deepEqual(await closed, [0, null])
+    const status = await closed
+    assert.ok(!stalled, 'catalog_parallel_timeout')
+    assert.deepEqual(status, [0, null])
   }
 }
 
@@ -246,16 +265,36 @@ async function verify() {
     assert.deepEqual((await q('project.list')).unreadable, [key.projectId])
   }, ['--draft-projects'])
 
-  const path = join(dir, 'source.h5')
-  let maskPath = join(dir, 'numInvIfgram.h5')
+  const legacy = join(dir, 'legacy')
+  mkdirSync(legacy)
+  const path = join(legacy, 'source.h5')
+  const maskPath = join(legacy, 'numInvIfgram.h5')
   copyFileSync(sample, path)
   copyFileSync(join(dirname(sample), 'maskTempCoh.h5'), maskPath)
-  const manifest = join(dir, 'project.json')
+  const manifest = join(legacy, 'project.json')
   writeFileSync(manifest, JSON.stringify({
     schema_version: 1, id: randomUUID(), name: 'V11', module: 'insar', insar_settings: {},
     datasets: [{ id: randomUUID(), location: { scope: 'project', path: 'source.h5' } }], results: [], runs: []
   }))
   const version = digest(manifest)
+  await session('parallel-import', async (q, together) => {
+    for (let i = 0; i < 64; i++) await q('project.create', { projectId: randomUUID(), name: 'P' + i })
+    const { entries, projectVersion } = await q('project.inspectV11', { path: manifest })
+    const { key, series } = entries[0]
+    const pick = () => ({
+      path: manifest, projectVersion, projectId: randomUUID(), name: 'Imported',
+      selections: [{ key, datasetId: randomUUID(), sourceVersion: series.sourceVersion }]
+    })
+    const request = pick()
+    assert.equal((await q('project.list')).projects.length, 64)
+    await together([['project.list', {}], ['project.importV11', request], ['project.recent', {}]])
+    await q('project.importV11', pick(), 'v11_name_conflict')
+    const result = await q('project.list')
+    assert.equal(result.projects.length, 65)
+    assert.deepEqual(result.unreadable, [])
+    assert.equal(result.projects.find(p => p.id === request.projectId)?.datasetCount, 1)
+  })
+  console.log('PASS simultaneous V11 import, project list and recent activity')
   await session('legacy-read', async q => {
     const inspected = await q('project.inspectV11', { path: manifest })
     assert.equal(inspected.entries[0].series.readNetwork, false)
@@ -267,7 +306,7 @@ async function verify() {
     assert.equal(plan.evidence.maskSha256, digest(maskPath))
     assert.equal(plan.evidence.observationCountsSha256, null)
     assert.equal(plan.evidence.stackSha256, null)
-    const moved = join(dir, 'mask.h5')
+    const moved = join(legacy, 'mask.h5')
     renameSync(maskPath, moved)
     await q('dataset.relink', { ...opt, expectedRevision: data.revision, path, maskPath: moved })
     assert.equal((await q('study.plan', draft)).planId, plan.planId)

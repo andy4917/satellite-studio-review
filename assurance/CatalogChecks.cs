@@ -4,11 +4,39 @@ using Studio.Backend;
 
 internal static class CatalogChecks
 {
+    private static void CheckWaiting(Workspace workspace)
+    {
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(LeanRunner.Cancellation);
+        Task? waiting = null;
+        try
+        {
+            workspace.Indexed(IndexScope.All, true, LeanRunner.Cancellation, held =>
+            {
+                if (held is null) throw new InvalidOperationException("catalog_not_acquired");
+                waiting = Task.Run(() =>
+                {
+                    try
+                    {
+                        stop.CancelAfter(50);
+                        workspace.Indexed(IndexScope.Projects, true, stop.Token, _ => true);
+                        throw new InvalidOperationException("catalog_wait_ignored");
+                    }
+                    catch (OperationCanceledException e) when (e.CancellationToken == stop.Token) { }
+                });
+                if (!waiting.Wait(TimeSpan.FromSeconds(10))) throw new TimeoutException("catalog_wait_stalled");
+                return true;
+            });
+        }
+        finally { waiting?.GetAwaiter().GetResult(); }
+        LeanRunner.Cancellation.ThrowIfCancellationRequested();
+    }
+
     internal static async Task Run()
     {
         var (text, audit) = await LeanRunner.Run("Catalog.lean");
         string[] required =
         [
+            "WorkspaceIndex.noInversion WorkspaceIndex.Ordered WorkspaceIndex.useIndex",
             "WorkspaceIndex.rollback WorkspaceIndex.NoCommit WorkspaceIndex.publish",
             "WorkspaceIndex.projectOnly WorkspaceIndex.KeepJobs WorkspaceIndex.publish WorkspaceIndex.refresh",
             "WorkspaceIndex.jobOnly WorkspaceIndex.KeepProjects WorkspaceIndex.publish WorkspaceIndex.refresh",
@@ -33,11 +61,19 @@ internal static class CatalogChecks
         string[] files = ["", Path.Combine(root, "one.json"), Path.Combine(root, "two.json")];
         Guid project = Guid.NewGuid(), job = Guid.NewGuid();
         using var transcript = LeanRunner.Replay(text);
+        foreach (var large in new[] { false, true })
+            foreach (var writing in new[] { false, true })
+            {
+                var use = Workspace.UseIndex(large, writing);
+                if (transcript.ReadLine() != $"{(large ? 1 : 0)} {(writing ? 1 : 0)} {(use ? 1 : 0)}")
+                    throw new InvalidDataException("catalog_lock_order");
+            }
         int count = 0;
         try
         {
             File.WriteAllText(files[1], "1");
             File.WriteAllText(files[2], "2");
+            using (var workspace = new Workspace(root)) CheckWaiting(workspace);
             using (var initial = WorkspaceCatalog.Open(root)) initial.Finish(IndexScope.All);
             using var reader = new SqliteConnection(new SqliteConnectionStringBuilder
             {
@@ -119,8 +155,11 @@ internal static class CatalogChecks
             File.Delete(files[1]);
             File.Delete(files[2]);
             File.Delete(db);
+            File.Delete(Path.Combine(root, ".studio.lock"));
+            string projects = Path.Combine(root, "projects");
+            if (Directory.Exists(projects)) Directory.Delete(projects);
             Directory.Delete(root);
         }
-        Console.WriteLine($"PASS · {required.Length} catalog checks · {count} SQLite transitions and read effects.");
+        Console.WriteLine($"PASS · {required.Length} catalog checks · {count} SQLite transitions, 4 lock decisions and wait cancellation.");
     }
 }

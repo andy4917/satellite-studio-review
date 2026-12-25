@@ -19,6 +19,13 @@ def publish (old fresh : Rows) (scope : Scope) (abort : Bool) :=
 
 def hit (old fresh : Nat) := old != 0 && old == fresh
 
+def useIndex (large writing : Bool) := large && !writing
+
+def Ordered : Prop := ∀ large writing, useIndex large writing = true ↔ large = true ∧ writing = false
+theorem noInversion : Ordered := by
+  intro large writing
+  cases large <;> cases writing <;> decide
+
 def NoCommit : Prop := ∀ old fresh scope, publish old fresh scope true = old
 theorem rollback : NoCommit := by intro old fresh scope; rfl
 
@@ -50,6 +57,7 @@ elab "auditWorkspaceIndex" : term => do
   let env ← getEnv
   let mut findings := #[]
   let required := [
+    (``noInversion, ``Ordered, [``useIndex]),
     (``rollback, ``NoCommit, [``publish]),
     (``projectOnly, ``KeepJobs, [``publish, ``refresh]),
     (``jobOnly, ``KeepProjects, [``publish, ``refresh]),
@@ -92,6 +100,9 @@ private def play (actions : List Nat) : IO Unit := do
 
 def main : IO Unit := do
   IO.eprintln auditWorkspaceIndex
+  for large in [false, true] do
+    for writing in [false, true] do
+      IO.println s!"{large.toNat} {writing.toNat} {(useIndex large writing).toNat}"
   for a in [:9] do
     play [a]
     for b in [:9] do

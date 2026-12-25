@@ -130,7 +130,7 @@ public sealed partial class Workspace
             if (Directory.Exists(ProjectDirectory(request.ProjectId)))
                 throw new DomainException("id_conflict", "This project identifier is already in use.");
             string name = request.Name.Normalize();
-            if (List().Projects.Any(p => string.Equals(p.Name.Normalize(), name, StringComparison.OrdinalIgnoreCase)))
+            if (List(token).Projects.Any(p => string.Equals(p.Name.Normalize(), name, StringComparison.OrdinalIgnoreCase)))
                 throw new DomainException("v11_name_conflict", "Choose a different project name.");
             var state = new ProjectState(1, request.ProjectId, request.Name, DateTimeOffset.UtcNow, 1, datasets);
             PublishNew(state, token);

@@ -47,7 +47,11 @@ public sealed partial class Workspace : IDisposable
         catch { _lease.Dispose(); throw; }
     }
 
-    public void Dispose() => _lease.Dispose();
+    public void Dispose()
+    {
+        _catalogGate.Dispose();
+        _lease.Dispose();
+    }
 
     private static void ValidateName(string name)
     {
