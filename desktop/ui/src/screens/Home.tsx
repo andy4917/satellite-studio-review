@@ -6,10 +6,11 @@ import { loadProjects, startEngine, useApp } from '../state/app'
 import { middle } from '../state/choose'
 import { addSeries, browse, closeOpen, FILTERS, startExample, useOpen, type SeriesInput } from '../state/open'
 import { lookOf, readThumb } from '../state/thumbs'
-import { useLate, useScheme, useSize } from '../ui/env'
+import { useScheme, useSize } from '../ui/env'
 import { land, unfold, useFolding } from '../ui/flight'
 import { Button, Check, Fade, Field, NumberInput, PathInput, Popover, Reveal, Swap, Trouble } from '../ui/kit'
 import { morph } from '../ui/morph'
+import { Loading } from '../ui/Tide'
 import { useEntries, type Entry } from './Nav'
 
 const GAP = 20, LEAST = { width: 230, height: 232 }, CAPTION = 56, RAIL = 220
@@ -33,29 +34,28 @@ function useStill<T>(value: T, still = false): T {
   if (!gone && !still) last.current = value
   return last.current
 }
-const Example = ({ busy }: { busy: boolean }) => <Button icon={<FlaskConical size={17} />} busy={busy} blocked={busy ? '가상 자료를 열고 있습니다.' : null} onClick={() => void startExample()}>가상 자료로 해 보기</Button>
+const Example = ({ busy }: { busy: boolean }) => <Button icon={<FlaskConical size={17} />} busy={busy} blocked={busy ? '예제를 열고 있습니다.' : null} onClick={() => void startExample()}>예제 열기</Button>
 
 function Unreadable() {
   const lost = useApp((state) => state.projects?.unreadable), workspace = useApp((state) => state.workspace)
   if (!lost?.length) return null
   return <Popover label="읽지 못한 지도" trigger={<><TriangleAlert size={16} aria-hidden />읽지 못한 지도 {count(lost.length)}개</>}>{() => <>
-    <p>지도의 기록 파일이 손상됐거나 다른 프로그램이 쓰고 있습니다. 결과 파일은 그대로 있습니다.</p>
+    <p>기록 파일이 손상됐거나 사용 중입니다.</p>
     <div className="icons">{lost.map((id, index) => <Button key={id} label={lost.length === 1 ? '폴더 열기' : `폴더 ${index + 1} 열기`} icon={<FolderOpen size={16} />} onClick={() => void host('file.reveal', { path: `${workspace}\\projects\\${id.replaceAll('-', '')}` })}>{lost.length > 1 && index + 1}</Button>)}
       <Button label="다시 읽기" icon={<RotateCw size={16} />} onClick={() => void loadProjects()} /></div></>}</Popover>
 }
 
 export function Home() {
   const engine = useApp((state) => state.engine), failed = useApp((state) => state.projectsError), { stage, error, path, info } = useStill(useOpen()), trying = stage === 'adding' && !info, entries = useStill(useEntries(), trying)
-  const slow = useLate(engine.kind === 'starting', 600)
   if (engine.kind === 'missing' || engine.kind === 'stopped') return <main className="pane alone"><div className="ask">
-    {engine.kind === 'missing' ? <><h1>계산 엔진을 찾을 수 없습니다</h1><p>SatSonar.exe 옆의 engine 폴더가 필요합니다. 압축을 푼 폴더에서 일부만 옮겼다면 폴더 전체를 함께 옮기세요.</p><div className="row"><Button kind="primary" label="다시 찾기" icon={<RotateCw size={16} />} onClick={() => void startEngine()} /></div></>
+    {engine.kind === 'missing' ? <><h1>계산 엔진을 찾을 수 없습니다</h1><p>SatSonar.exe 옆에 engine 폴더가 없습니다.</p><div className="row"><Button kind="primary" label="다시 찾기" icon={<RotateCw size={16} />} onClick={() => void startEngine()} /></div></>
       : <Trouble error={engine.error}><Button kind="primary" label="다시 연결" icon={<RotateCw size={16} />} onClick={() => void startEngine()} /></Trouble>}</div></main>
   if (stage === 'series' || stage === 'adding' && info) return <main className="pane alone"><Opened /></main>
   const refused = error && <div className="ask"><p className="which">{fileName(path)}</p><Trouble error={error}><Button label="닫기" icon={<X size={16} />} onClick={closeOpen} /></Trouble></div>
   if (!entries && failed) return <main className="pane alone"><div className="ask"><Trouble error={failed}><Button kind="primary" label="다시 읽기" icon={<RotateCw size={16} />} onClick={() => void loadProjects()} /></Trouble></div></main>
-  if (!entries) return <main className="pane alone">{slow && <p role="status">계산 엔진을 연결하고 있습니다</p>}</main>
+  if (!entries) return <Loading>계산 엔진을 연결하고 있습니다</Loading>
   if (!entries.length) return <main className="pane alone first"><Echo /><div className="welcome">
-    {refused || <><h1>땅이 얼마나 움직였는지 봅니다</h1><p>위성으로 잰 InSAR 시계열이나 속도 지도를 이 창에 놓으세요.</p></>}
+    {refused || <><h1>InSAR 시계열과 속도 지도</h1><p>HDF5, GeoTIFF, ZIP</p></>}
     <div className="row"><Button kind="primary" icon={<FileUp size={17} />} busy={stage === 'reading'} blocked={stage === 'reading' ? '파일을 읽고 있습니다.' : null} onClick={() => void browse()}>자료 열기</Button><Example busy={trying} /></div>
     <Unreadable />
   </div></main>
@@ -74,7 +74,7 @@ function Gallery({ entries, refused, trying }: { entries: Entry[]; refused: Reac
       <header><h1>모든 지도</h1><Unreadable /><span className="grow" /><Fade className="busy" role="status">{stage === 'reading' && <>파일을 읽고 있습니다<progress /></>}</Fade><Example busy={trying} /></header>
       {refused}
       {room.width > 0 && <div className="cards" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))${rail ? ` ${RAIL}px` : ''}`, gridTemplateRows: `repeat(${rows}, minmax(${LEAST.height}px, 1fr))` }}>{shown.map((entry) => <Tile key={entry.key} entry={entry} />)}
-        <button type="button" className="tile add" style={rail ? { gridArea: `1 / ${columns + 1} / -1` } : { gridColumn: `span ${Math.max(1, columns * rows - shown.length)}` }} onClick={() => void browse()}><span className="picture"><span><Plus size={22} aria-hidden /><strong>자료 열기</strong><small>파일을 여기에 놓아도 됩니다</small></span></span></button></div>}
+        <button type="button" className="tile add" style={rail ? { gridArea: `1 / ${columns + 1} / -1` } : { gridColumn: `span ${Math.max(1, columns * rows - shown.length)}` }} onClick={() => void browse()}><span className="picture"><span><Plus size={26} strokeWidth={1.75} aria-hidden /></span></span><strong>자료 열기</strong><span className="said"><small>HDF5, GeoTIFF, ZIP</small></span></button></div>}
       {more > 0 && <Button label={`이전 지도 ${count(more)}개 더 보기`} icon={<ChevronDown size={16} />} onClick={() => morph(() => setAll(true))} />}
     </main>
   )
@@ -87,7 +87,7 @@ function Tile({ entry: { key, name, open } }: { entry: Entry }) {
     <button type="button" className="tile" onClick={() => { if (picture.current) unfold(key, picture.current); open() }}>
       <span className="picture"><span>{thumb ? <img ref={picture} src={src} decoding="sync" alt="" className={lookOf(thumb)} style={{ aspectRatio: 1 / thumb.shape, width: `min(100cqw, ${100 / thumb.shape}cqh)`, visibility: folding ? 'hidden' : undefined }} /> : <i className="hatch" />}</span></span>
       <strong>{name}</strong>
-      <small>{thumb ? <>{component(thumb.component).short} {MEASURES[thumb.measure].name}{thumb.example && ', 가상 자료'}</> : '\u00a0'}</small>
+      <span className="said"><small>{thumb ? <>{component(thumb.component).short} {MEASURES[thumb.measure].name}{thumb.example && ', 가상 자료'}</> : '\u00a0'}</small>{thumb?.start && thumb.end && <small>{thumb.start} – {thumb.end}</small>}</span>
     </button>
   )
 }
@@ -101,7 +101,7 @@ function Opened() {
   useEffect(() => { useOpen.setState({ error: null }) }, [input, part, box])
   const { dates, grid } = info!, ready = input.coherencePath ? input.coherenceThreshold != null : true, large = grid.height * grid.width > most, some = part || large
   const { row, column, height, width } = box, whole = row !== null && column !== null && height !== null && width !== null, window = some && whole ? { row, column, height, width } : null
-  const wrong = !some ? null : !window ? '열 영역의 네 값을 적으세요.' : window.row + window.height > grid.height || window.column + window.width > grid.width ? '영역이 자료 밖으로 나갑니다.' : window.height * window.width > most ? `${count(most)}칸까지 열 수 있습니다.` : null
+  const wrong = !some ? null : !window ? '영역의 네 값을 입력하세요.' : window.row + window.height > grid.height || window.column + window.width > grid.width ? '영역이 자료 밖으로 나갑니다.' : window.height * window.width > most ? `${count(most)}칸까지 열 수 있습니다.` : null
   const cells = window ? window.height * window.width : some ? 0 : grid.height * grid.width
   const side = (label: string, key: keyof typeof box, min: number, max: number) => <Field label={label}><NumberInput step={1} min={min} max={max} value={box[key]} onChange={(value) => setBox({ ...box, [key]: value })} /></Field>
   const area = <div className="pair">{side('시작 행', 'row', 0, grid.height - 1)}{side('시작 열', 'column', 0, grid.width - 1)}{side('행 수', 'height', 1, grid.height)}{side('열 수', 'width', 1, grid.width)}</div>
@@ -110,17 +110,17 @@ function Opened() {
       <h1>{fileName(path)}</h1>
       <dl className="facts"><div><dt>측정 방향</dt><dd>{component(info!.component).name}</dd></div><div><dt>관측 {count(dates.length)}일</dt><dd>{dates.length > 1 ? `${dates[0]} – ${dates.at(-1)}` : dates[0]}</dd></div><div><dt>크기</dt><dd>{count(grid.height)}행 {count(grid.width)}열</dd></div></dl>
       {info!.datasets.length > 1 && <Field label="파일 안의 자료"><select value={input.dataset} onChange={(event) => setInput({ ...input, dataset: event.target.value })}>{info!.datasets.map((name) => <option key={name}>{name}</option>)}</select></Field>}
-      {into && <p><strong>{into.name}</strong> 지도에 더합니다.</p>}
-      <div className="lines"><Popover wide className="line" label="조건" trigger={<><span>조건</span><b>{[input.maskPath && '마스크', input.coherencePath && '일관성', part && !large && '일부 영역'].filter(Boolean).join(', ') || '전체'}</b></>}>{() => <>
-      <Field label="마스크 파일 (있으면)"><PathInput value={input.maskPath ?? ''} onChange={(maskPath) => setInput({ ...input, maskPath })} title="마스크" filter={FILTERS.raster} /></Field>
-      <Field label="일관성 파일 (있으면)"><PathInput value={input.coherencePath ?? ''} onChange={(coherencePath) => setInput({ ...input, coherencePath })} title="일관성 파일" filter={FILTERS.raster} /></Field>
-      <Reveal>{input.coherencePath && <Field label="이 값보다 낮은 칸 빼기"><NumberInput value={input.coherenceThreshold ?? null} min={0} max={1} onChange={(coherenceThreshold) => setInput({ ...input, coherenceThreshold })} /></Field>}</Reveal>
-      {!large && <><Check checked={part} onChange={setPart}>일부 영역만 엽니다.</Check><Reveal>{part && area}</Reveal></>}</>}</Popover></div>
-      {large && <><p>한 번에 {count(most)}칸까지 열 수 있어 가운데 영역을 잡았습니다.</p>{area}</>}
-      {cells > slow && cells <= most && <p>연간 속도 지도는 {count(slow)}칸까지 저장할 수 있습니다.</p>}
+      {into && <dl className="facts"><div><dt>추가할 지도</dt><dd>{into.name}</dd></div></dl>}
+      <div className="lines"><Popover wide className="line" label="조건" trigger={<><span>조건</span><b>{[input.maskPath && '마스크', input.coherencePath && '긴밀도', part && !large && '일부 영역'].filter(Boolean).join(', ') || '전체'}</b></>}>{() => <>
+      <Field label="마스크 파일 (선택)"><PathInput value={input.maskPath ?? ''} onChange={(maskPath) => setInput({ ...input, maskPath })} title="마스크" filter={FILTERS.raster} /></Field>
+      <Field label="긴밀도 파일 (선택)"><PathInput value={input.coherencePath ?? ''} onChange={(coherencePath) => setInput({ ...input, coherencePath })} title="긴밀도 파일" filter={FILTERS.raster} /></Field>
+      <Reveal>{input.coherencePath && <Field label="최소 긴밀도"><NumberInput value={input.coherenceThreshold ?? null} min={0} max={1} onChange={(coherenceThreshold) => setInput({ ...input, coherenceThreshold })} /></Field>}</Reveal>
+      {!large && <><Check checked={part} onChange={setPart}>일부 영역만 열기</Check><Reveal>{part && area}</Reveal></>}</>}</Popover></div>
+      {large && <><p>한 번에 {count(most)}칸까지 열 수 있습니다.</p>{area}</>}
+      {cells > slow && cells <= most && <p>연평균 속도 지도는 {count(slow)}칸까지 저장할 수 있습니다.</p>}
       <Reveal>{error && <Trouble error={error} />}</Reveal>
       <Swap id={adding ? 'busy' : 'idle'}>{adding ? <div className="save busy" role="status"><span>원본을 확인하고 있습니다</span><progress /><Button label="취소" icon={<X size={16} />} onClick={closeOpen} /></div> : <div className="row">
-        <Button kind="primary" label={into ? '자료 더하기' : '지도 열기'} icon={into ? <Plus size={16} /> : <ArrowRight size={16} />} blocked={!ready ? '일관성 기준을 0에서 1 사이로 적으세요.' : wrong} onClick={() => void addSeries({ path, window, dataset: input.dataset, maskPath: input.maskPath || null, coherencePath: input.coherencePath || null, coherenceThreshold: input.coherencePath ? input.coherenceThreshold : null })} />
+        <Button kind="primary" label={into ? '자료 추가' : '지도 열기'} icon={into ? <Plus size={16} /> : <ArrowRight size={16} />} blocked={!ready ? '긴밀도 기준을 0에서 1 사이로 입력하세요.' : wrong} onClick={() => void addSeries({ path, window, dataset: input.dataset, maskPath: input.maskPath || null, coherencePath: input.coherencePath || null, coherenceThreshold: input.coherencePath ? input.coherenceThreshold : null })} />
         <Button label="닫기" icon={<X size={16} />} onClick={closeOpen} />
       </div>}</Swap>
     </div>

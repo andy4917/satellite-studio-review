@@ -6,7 +6,7 @@ import { hands } from './hands.mjs'
 import { inputs } from './inputs.mjs'
 
 const rules = [
-  '기준 높이와 적용 파일의 경로가 저장됨',
+  '기준 높이와 적용 파일의 경로가 저장 완료',
   '단위 확인 중에는 후보와 적용 파일이 구분됨',
   '닫으면 적용 경로와 높이, 움직임, 저장값을 보존함',
   '범위가 다른 파일도 적용 경로와 측정값을 바꾸지 않음',
@@ -37,7 +37,7 @@ const height = async () => {
 const value = () => h.flat(h.summary.locator('.reading'))
 const pop = () => h.button('다른 높이 파일 고르기')
 async function show() {
-  if (!await pop().isVisible()) await h.button('높낮이').click()
+  if (!await pop().isVisible()) await h.button('땅의 높이').click()
   await pop().waitFor()
   return app.page.locator('.facts dd[data-tip]:visible').getAttribute('data-tip')
 }
@@ -94,7 +94,7 @@ try {
   const reader = openSync(file, 'r')
   let updated, previous
   try {
-    await h.button('이 단위로 보기', ask).click()
+    await h.button('적용하기', ask).click()
     updated = await written(next, 'feet')
     previous = saved(reader)
   } finally { closeSync(reader) }
@@ -115,11 +115,7 @@ try {
   await app.page.locator('.tile:not(.add)').first().click()
   await h.button('북쪽을 위로').waitFor()
   await h.cell(420, 560)
-  const restored = {
-    path: await show() === next, metres: await height(), stored: matches(saved(), next, 'feet'),
-    sameMotion: await value() === motion
-  }
-  check(rules[5], restored.path && restored.metres === after && restored.stored && restored.sameMotion, JSON.stringify(restored))
+  check(rules[5], await show() === next && await height() === after && matches(saved(), next, 'feet') && await value() === motion)
   errors.push(...app.errors)
   check(rules[6], !errors.length, errors.join(' | ').slice(0, 300))
 } finally {

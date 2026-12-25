@@ -64,7 +64,17 @@ export async function launch({ data = folder(), env = {}, args = [], flags = '',
     /** 창 오른쪽 위 닫기 단추와 Alt+F4가 보내는 것과 같은 신호(WM_SYSCOMMAND, SC_CLOSE)를 실제 창에 보낸다. */
     closeWindow() { execFileSync('powershell', ['-NoProfile', '-Command', `$p = Get-Process -Id ${child.pid} -ErrorAction SilentlyContinue; if ($p) { Add-Type -Name W -Namespace S -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);'; [void][S.W]::PostMessage($p.MainWindowHandle, 0x112, [IntPtr]0xF060, [IntPtr]::Zero) }`]) },
     async ended(ms = 20000) { for (let t = 0; t < ms; t += 100) { if (over()) return true; await sleep(100) } return false },
-    async close() { if (!over()) { this.closeWindow(); if (!await this.ended()) child.kill() } await browser.close().catch(() => {}) },
+    async close() {
+      try {
+        if (over()) return
+        await page.evaluate(() => window.chrome.webview.postMessage(JSON.stringify({ id: -1, name: 'app.exit', args: {} })))
+        if (!await this.ended()) throw new Error('APP_EXIT_TIMEOUT')
+        if (child.exitCode !== 0) throw new Error('APP_EXIT_FAILED ' + (child.exitCode ?? child.signalCode))
+      } finally {
+        if (!over()) child.kill()
+        await browser.close().catch(() => {})
+      }
+    },
     kill() { child.kill() },
     /** 이 PC의 사용자 폴더가 적힌 곳은 회색으로 덮어 찍는다. 화면의 글은 바꾸지 않는다. */
     async shot(name) {

@@ -12,7 +12,7 @@ function Stamps({ low, high, room, start, end, dates }: { low: number; high: num
   return <>{from > gap && <span className="stamp faint" style={{ left: 0 }}>{dates[0]}</span>}{start && <span className="stamp" style={{ left: from }}>{start}</span>}<span className="stamp" style={{ left: to }}>{end}</span>{to < room - gap && <span className="stamp faint" style={{ left: room }}>{dates.at(-1)}</span>}</>
 }
 
-export function Period({ item, conditions: c }: { item: Dataset; conditions: Conditions }) {
+export function Period({ item, conditions: c, still }: { item: Dataset; conditions: Conditions; still: boolean }) {
   const { dates } = item, [track, { width: room }] = useSize<HTMLDivElement>(), fresh = useRef(true), single = c.measure === 'epoch', { plot, dock } = useLayout()
   const chart = useCallback((element: HTMLElement | null) => useDock.setState({ chart: element, dates: [dates[0]!, dates.at(-1)!] }), [item.id]), readout = useCallback((element: HTMLElement | null) => useDock.setState({ readout: element }), [])
   const [pull, setPull] = useState<{ side: 'start' | 'end'; at: number } | null>(null)
@@ -39,14 +39,14 @@ export function Period({ item, conditions: c }: { item: Dataset; conditions: Con
   if (dates.length < 2) return <section className="period card" aria-label="기간"><div className="reach only-date">{dates[0]}</div></section>
   return <>
     <div ref={readout} className="readout-slot card" />
-    <section className={cx('period card', plot > 0 && 'dock')} style={{ height: dock }} aria-label="기간">
+    <section className={cx('period card', plot > 0 && 'dock')} style={{ height: dock }} inert={still} aria-label="기간">
       <div ref={chart} className="dock-plot" data-part="chart" />
       <div className="reach">
         {!plot && <strong>{single ? c.end : c.start}</strong>}
         <div ref={track} className={cx('days', room / dates.length < 26 && 'dense', room / dates.length < 8 && 'packed')}>
           <span className="rail" />{!single && <span className={cx('rail used', !pull && 'settled')} style={{ left: `${low}%`, right: `${100 - high}%` }} />}
           {dates.map((date) => <button key={date} type="button" tabIndex={-1} aria-hidden className={cx('day', included.has(date) ? 'on' : inside(date) && 'left-out')} style={{ left: `${at(date)}%` }} onClick={() => tap(date)}
-            data-tip={c.measure === 'velocity' && date > c.start && date < c.end ? `${date}, 눌러서 계산${c.exclude.includes(date) ? '에 넣기' : '에서 빼기'}` : date} />)}
+            data-tip={c.measure === 'velocity' && date > c.start && date < c.end ? `${date}, ${c.exclude.includes(date) ? '제외한 날' : '사용한 날'}` : date} />)}
           {(single ? ['end'] as const : ['start', 'end'] as const).map((side) => <Thumb key={side} at={where(side)} label={single ? '날짜' : side === 'start' ? '시작일' : '종료일'} now={dates.indexOf(c[side])} min={0} max={dates.length - 1} text={c[side]} bubble={c[side]} held={pull?.side === side}
             onHold={() => { fresh.current = true; setPull({ side, at: at(c[side]) }) }} onMove={drag(side)} onStep={step(side)} onDrop={() => setPull(null)} />)}
           {plot > 0 && room > 0 && <Stamps low={low / 100 * room} high={high / 100 * room} room={room} start={single ? null : c.start} end={c.end} dates={dates} />}
@@ -62,14 +62,14 @@ function Dates({ item: { dates }, conditions: c }: { item: Dataset; conditions: 
   const options = (allowed: (date: string) => boolean) => dates.filter(allowed).map((date) => <option key={date}>{date}</option>)
   const between = dates.filter((date) => date > c.start && date < c.end)
   return (
-    <Popover label="기간과 날짜" tip="날짜로 정하기" icon={<CalendarRange size={18} />}>{() => <>
+    <Popover label="기간과 날짜" tip="날짜 고르기" icon={<CalendarRange size={18} />}>{() => <>
       <div className="pair">
         {c.measure !== 'epoch' && <Field label="시작"><select value={c.start} onChange={(event) => edit({ start: event.target.value })}>{options((date) => date < dates.at(-1)!)}</select></Field>}
         <Field label={c.measure === 'epoch' ? '날짜' : '끝'}><select value={c.end} onChange={(event) => edit({ end: event.target.value })}>{options((date) => c.measure === 'epoch' || date > dates[0]!)}</select></Field>
       </div>
       {c.measure === 'velocity' && <>
-        <Field label="최소 관측일"><NumberInput value={c.minimumSamples} min={2} max={includedDates(c, dates).length} step={1} unit="개" onChange={(value) => { if (value) edit({ minimumSamples: value }) }} /></Field>
-        {between.length > 0 && <fieldset className="dates"><legend>쓸 날짜</legend>{between.map((date) => <Check key={date} checked={!c.exclude.includes(date)} onChange={(on) => edit({ exclude: on ? c.exclude.filter((other) => other !== date) : [...c.exclude, date] })}>{date}</Check>)}</fieldset>}
+        <Field label="최소 관측일 수"><NumberInput value={c.minimumSamples} min={2} max={includedDates(c, dates).length} step={1} unit="일" onChange={(value) => { if (value) edit({ minimumSamples: value }) }} /></Field>
+        {between.length > 0 && <fieldset className="dates"><legend>사용할 관측일</legend>{between.map((date) => <Check key={date} checked={!c.exclude.includes(date)} onChange={(on) => edit({ exclude: on ? c.exclude.filter((other) => other !== date) : [...c.exclude, date] })}>{date}</Check>)}</fieldset>}
       </>}
     </>}</Popover>
   )

@@ -1,4 +1,4 @@
-// GPU가 그린 지도의 색을 앱의 색 규칙과 견주고, 높이 파일로 땅을 세우고 돌리고 되돌리는 동안 칸과 값이 어긋나지 않는지 본다. 땅은 가상 자료이고 높이의 답은 엔진에 직접 물어 얻는다.
+// GPU가 그린 지도의 색을 앱의 색 규칙과 견주고, 높이 파일로 땅을 세우고 돌리고 되돌리는 동안 칸과 값이 어긋나지 않는지 본다. 땅은 가상 예제이고 높이의 답은 엔진에 직접 물어 얻는다.
 import { randomUUID } from 'node:crypto'
 import { explain, signed } from '../ui/src/engine/text.ts'
 import { join } from 'node:path'
@@ -14,9 +14,9 @@ plan([
   '평면: 선택 지점의 값과 결측이 엔진과 일치함',
   '평면: 지도의 색이 누른 칸의 값을 색 규칙에 넣은 색과 같음', '평면: 값을 어긋나게 읽으면 다르다고 판정함 (대조군)', '평면: 가리킨 자리의 표시가 누른 자리에 놓임',
   '높이 파일이 없으면 먼저 묻고 지도는 그대로', '다른 곳의 높이 파일은 적용하지 않고 원래 칸과 값을 유지함', '단위가 없는 파일은 단위를 묻고 땅을 세우지 않음', '단위를 고르면 땅이 서고 돌리는 단추가 나옴', '고른 칸의 높이가 엔진 값과 같음', '입체로 봐도 고른 칸의 값이 그대로', '입체: 칸마다 제 값의 색으로 칠해짐', '작은 지도도 입체에서 칸마다 제 값의 색으로 칠해짐', '작은 지도: 칸의 표시를 누르면 그 칸이 골라짐',
-  '입체: 칸의 표시를 누르면 그 칸이 골라짐', '돌린 입체: 칸의 표시를 누르면 그 칸이 골라짐', '대괄호로 돌리고 북쪽 단추로 되돌림', '높낮이 강조를 바꾸면 땅의 모양이 달라짐', 'GPU가 그림을 잃어도 같은 그림으로 돌아옴',
+  '입체: 칸의 표시를 누르면 그 칸이 골라짐', '돌린 입체: 칸의 표시를 누르면 그 칸이 골라짐', '대괄호로 돌리고 북쪽 단추로 되돌림', '높이 강조를 바꾸면 땅의 모양이 달라짐', 'GPU가 그림을 잃어도 같은 그림으로 돌아옴',
   '창 크기를 바꿔도 복귀한 평면이 유지됨', '작은 지도도 다시 켜면 입체로 복원됨',
-  '처음 화면의 그림도 입체', '다시 열면 묻지 않고 입체로 열림', '평면으로 되돌리면 처음과 같은 그림', '평면으로 되돌린 지도는 다시 열어도 평면', '다시 켜도 입체로 보던 지도는 입체로 열림',
+  '처음 화면의 그림도 입체', '처음 화면의 입체 그림에 잰 곳과 둘레가 다 담김', '다시 열면 묻지 않고 입체로 열림', '평면으로 되돌리면 처음과 같은 그림', '평면으로 되돌린 지도는 다시 열어도 평면', '다시 켜도 입체로 보던 지도는 입체로 열림',
   '움직임 줄이기: 땅이 바로 섬', '색 범위를 끄는 동안 장면이 끊기지 않음', '입체를 돌리는 동안 장면이 끊기지 않음', '화면 오류 없음', '그릴 수 없는 PC에서는 까닭을 말하고 표를 권함', '그릴 수 없는 PC에서도 표로 값을 읽음'
 ])
 const { work, folder: files } = inputs(), file = (name) => join(files, name), box = fresh('satsonar 높이 대조 '), direct = engine(join(box, 'w'))
@@ -122,8 +122,8 @@ try {
     const preserved = await button('북쪽을 위로').count() === 0 && await button('입체로 보기').getAttribute('aria-pressed') === 'false' &&
       await button('높이 파일 고르기').isEnabled() && (await here()).every((v, i) => v === CELL[i]) && await h.flat(h.summary.locator('.reading')) === previous
     check('다른 곳의 높이 파일은 적용하지 않고 원래 칸과 값을 유지함', correct && preserved, JSON.stringify({ outside, away, preserved }))
-    await h.dialog(() => button('높이 파일 고르기').click(), file('단위 없는 높이.h5')); await button('이 단위로 보기').waitFor(); const unit = await text(); check('단위가 없는 파일은 단위를 묻고 땅을 세우지 않음', await ask.getByRole('combobox').isVisible() && await button('이 단위로 보기').isEnabled() && await h.flat(h.summary.locator('.reading')) === previous && await button('북쪽을 위로').count() === 0, unit)
-    value = await h.cell(...CELL); await button('이 단위로 보기').click(); await button('북쪽을 위로').waitFor(); await calm(); check('단위를 고르면 땅이 서고 돌리는 단추가 나옴', await button('평면으로 보기').getAttribute('aria-pressed') === 'true' && apart(flatPicture, await keep()) > 60); await app.shot('입체')
+    await h.dialog(() => button('높이 파일 고르기').click(), file('단위 없는 높이.h5')); await button('적용하기').waitFor(); const unit = await text(); check('단위가 없는 파일은 단위를 묻고 땅을 세우지 않음', await ask.getByRole('combobox').isVisible() && await button('적용하기').isEnabled() && await h.flat(h.summary.locator('.reading')) === previous && await button('북쪽을 위로').count() === 0, unit)
+    value = await h.cell(...CELL); await button('적용하기').click(); await button('북쪽을 위로').waitFor(); await calm(); check('단위를 고르면 땅이 서고 돌리는 단추가 나옴', await button('평면으로 보기').getAttribute('aria-pressed') === 'true' && apart(flatPicture, await keep()) > 60); await app.shot('입체')
     const elevation = await h.summary.locator('h2 small').filter({ hasText: /[\d,.]\s*m$/ }).innerText()
     const height = number(elevation.match(/[+−-]?\d[\d,.]*(?=\s*m$)/)?.[0] ?? '')
     check('고른 칸의 높이가 엔진 값과 같음', Number.isFinite(height) && Number.isFinite(truth) && Math.abs(height - truth) <= 2, `화면 ${height} m, 엔진 ${truth.toFixed(1)} m`); check('입체로 봐도 고른 칸의 값이 그대로', await h.flat(h.summary.locator('.reading')) === value, value); const off = await shaded([CELL, [500, 640], [700, 1240], [300, 300]]); check('입체: 칸마다 제 값의 색으로 칠해짐', !off.length, off.join(' / '))
@@ -132,8 +132,8 @@ try {
     const { page } = app, again = async (name) => { const wrong = []; for (const cell of [CELL, [700, 1160], [300, 300], [900, 1400]]) { await h.cell(...cell); await calm(); const at = await ringed(); await h.cell(...cell.map((n) => n - 60)); await page.mouse.click(...at); await sleep(400); const got = await here(); if (!near(got, cell)) wrong.push(`${cell} → ${got}`) } check(name, !wrong.length, wrong.join(' / ')) }
     await again('입체: 칸의 표시를 누르면 그 칸이 골라짐'); await button('오른쪽으로 돌리기 (])').click(); await button('오른쪽으로 돌리기 (])').click(); await calm(); await again('돌린 입체: 칸의 표시를 누르면 그 칸이 골라짐'); await app.shot('입체-돌림')
     const turned = () => button('북쪽을 위로').locator('span').evaluate((e) => Math.round(parseFloat(e.style.rotate || '0') * 180 / Math.PI)); const first = await turned(); await page.locator('.map-canvas').focus(); await page.keyboard.press(']'); await calm(); const second = await turned(); await button('북쪽을 위로').click(); await calm(); const third = await turned(); check('대괄호로 돌리고 북쪽 단추로 되돌림', Math.abs(first) === 60 && Math.abs(second) > Math.abs(first) && third === 0, `${first}° → ${second}° → ${third}°`)
-    await page.mouse.move(2, 2); const before = await keep(); await button('높낮이').click(); const field = page.getByLabel('높낮이 강조'), automatic = await field.inputValue(), named = await field.evaluate((e) => e.selectedOptions[0].textContent)
-    const [chosen] = await field.selectOption('1'); await page.keyboard.press('Escape'); await calm(); const plainLand = await keep(); check('높낮이 강조를 바꾸면 땅의 모양이 달라짐', automatic === '0' && chosen === '1' && /[1-9]\d*/.test(named) && apart(before, plainLand) > 40, named); await button('높낮이').click(); await field.selectOption('0'); await page.keyboard.press('Escape'); await calm()
+    await page.mouse.move(2, 2); const before = await keep(); await button('땅의 높이').click(); const field = page.getByLabel('높이 강조'), automatic = await field.inputValue(), named = await field.evaluate((e) => e.selectedOptions[0].textContent)
+    const [chosen] = await field.selectOption('1'); await page.keyboard.press('Escape'); await calm(); const plainLand = await keep(); check('높이 강조를 바꾸면 땅의 모양이 달라짐', automatic === '0' && chosen === '1' && /[1-9]\d*/.test(named) && apart(before, plainLand) > 40, named); await button('땅의 높이').click(); await field.selectOption('0'); await page.keyboard.press('Escape'); await calm()
     const held = await keep(); await page.evaluate(async () => { const more = document.querySelector('.map-canvas canvas').getContext('webgl2').getExtension('WEBGL_lose_context'); more.loseContext(); await new Promise((done) => setTimeout(done, 400)); more.restoreContext() }); await sleep(600); await calm(); const gap = apart(held, await keep()); check('GPU가 그림을 잃어도 같은 그림으로 돌아옴', gap < 6, `차이 ${gap}`)
   })
   await step('빠르기', async () => {
@@ -141,8 +141,8 @@ try {
     const area = await page.locator('.map-canvas').boundingBox(), [cx, cy] = [area.x + area.width * 0.4, area.y + area.height * 0.5]; await page.mouse.move(cx, cy); await page.mouse.down({ button: 'right' }); const turn = await pace(async () => { for (let i = 0; i < 60; i++) { await page.mouse.move(cx + i * 4, cy + Math.sin(i / 10) * 30); await sleep(16) } }); await page.mouse.up({ button: 'right' }); check('입체를 돌리는 동안 장면이 끊기지 않음', turn.n > 30 && turn.middle < 25 && turn.late < 50, say(turn)); await button('화면에 맞추기').click(); await button('북쪽을 위로').click(); await calm()
   })
   await step('처음 화면과 다시 열기', async () => {
-    const { page } = app; await sleep(900); const tile = page.locator('.tile:not(.add)').first(), shape = async () => { await sleep(500); return tile.locator('img').evaluate((img) => { const c = Object.assign(document.createElement('canvas'), { width: 60, height: 40 }), g = c.getContext('2d'); g.drawImage(img, 0, 0, 60, 40); const at = (x, y) => g.getImageData(x, y, 1, 1).data[3]; return { corner: at(0, 0), middle: at(30, 20) } }) }
-    await h.nav('모든 지도'); const raised = await shape(); check('처음 화면의 그림도 입체', raised.corner < 40 && raised.middle > 200, JSON.stringify(raised)); await app.shot('입체-처음'); await tile.click(); await button('북쪽을 위로').waitFor({ timeout: 15_000 }); await calm(); check('다시 열면 묻지 않고 입체로 열림', await page.getByRole('region', { name: '높이 파일' }).count() === 0 && await button('평면으로 보기').isVisible())
+    const { page } = app; await sleep(900); const tile = page.locator('.tile:not(.add)').first(), shape = async () => { await sleep(500); return tile.locator('img').evaluate((img) => { const c = Object.assign(document.createElement('canvas'), { width: 60, height: 40 }), g = c.getContext('2d'); g.drawImage(img, 0, 0, 60, 40); const { data } = g.getImageData(0, 0, 60, 40), at = (x, y) => data[(y * 60 + x) * 4 + 3], tinted = [...Array(2400).keys()].filter((i) => { const [r, g, b, a] = data.subarray(i * 4, i * 4 + 4); return a > 200 && Math.max(r, g, b) - Math.min(r, g, b) > 40 }), xs = tinted.map((i) => i % 60), ys = tinted.map((i) => Math.floor(i / 60)); return { corner: at(0, 0), middle: at(30, 20), tinted: tinted.length, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] } }) }
+    await h.nav('모든 지도'); const raised = await shape(); check('처음 화면의 그림도 입체', raised.corner < 40 && raised.middle > 200, JSON.stringify(raised)); check('처음 화면의 입체 그림에 잰 곳과 둘레가 다 담김', raised.tinted > 40 && raised.box[0] >= 3 && raised.box[2] <= 56 && raised.box[1] >= 1 && raised.box[3] <= 37, JSON.stringify(raised)); await app.shot('입체-처음'); await tile.click(); await button('북쪽을 위로').waitFor({ timeout: 15_000 }); await calm(); check('다시 열면 묻지 않고 입체로 열림', await page.getByRole('region', { name: '높이 파일' }).count() === 0 && await button('평면으로 보기').isVisible())
     if (await button('고른 칸 닫기').count()) await button('고른 칸 닫기').click()
     await button('평면으로 보기').click()
     await page.mouse.move(2, 2)

@@ -35,7 +35,7 @@ const press = async (row, column) => page.mouse.click(...await h.spot(row, colum
 
 try {
   await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 }); await app.view(1440, 900, 1); await page.emulateMedia({ colorScheme: 'light' })
-  await button('가상 자료로 해 보기').click(); await h.settled(); await h.cell(0, 3); await rest('처음')
+  await button('예제 열기').click(); await h.settled(); await h.cell(0, 3); await rest('처음')
   await step('늦은 장면', async () => {
     // 장면이 들고 오는 시각만 늦춘다. 바쁜 화면에서 실제로 벌어지는 일이고 앱의 코드는 그대로다.
     await page.evaluate(() => { const real = window.requestAnimationFrame.bind(window); window.__late = 0; window.requestAnimationFrame = (draw) => real((at) => draw(at - window.__late)) })
@@ -94,7 +94,7 @@ try {
   })
   for (const tool of TOOLS) await step(tool, async () => {
     await nav(tool); await h.still(); const method = tool === '구역' ? 'result.regions' : 'result.slope'
-    if (tool === '비탈면') { for (const [name, at] of [['A', [0, 3]], ['B', [0, 0]]]) { await h.pick(name, at, press) } await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check() }
+    if (tool === '비탈면') { for (const [name, at] of [['A', [0, 3]], ['B', [0, 0]]]) { await h.pick(name, at, press) } await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /수평 이동은/ }).check() }
     // 결과를 달라는 부탁만 붙잡아 두고, 그 사이 카드에 보인 말과 단추를 모두 적는다.
     await page.evaluate((method) => {
       const view = window.chrome.webview, send = view.postMessage.bind(view), held = [], all = window.__said = []

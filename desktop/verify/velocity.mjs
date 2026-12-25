@@ -20,14 +20,14 @@ plan([
   '원본 표준편차를 따로 보여줌',
   '0은 값이 없다고도, 어느 쪽으로 움직였다고도 하지 않음',
   '이유 층이 값, 0, 원본에 없음을 나누고 칸 수가 요약과 같음',
-  '시간적 일관성을 고르지 않으면 그 층은 없음',
+  '시간적 긴밀도를 고르지 않으면 그 층은 없음',
   '표에 표준편차 열이 있고 값이 한 점 조회와 같음',
   '방향키와 Shift로 칸을 옮김',
   '더하기로 확대하면 화면에 맞춘 상태가 풀림',
   '0으로 전체 보기',
   '조건을 바꾸면 요약과 분포를 다시 읽음',
   '품질로 뺀 칸은 원본에 없는 칸과 다르게 말함',
-  '일관성 층이 생김',
+  '긴밀도 층이 생김',
   '표준편차가 없는 파일은 그 층과 칸의 표준편차를 보이지 않음',
   '읽는 동안 얼마나 읽었는지 보여줌',
   '읽는 중 닫아도 모든 지도가 정상',
@@ -63,7 +63,7 @@ const say = (value, digits) => value !== 0 && Math.abs(value) < 0.5 * 10 ** -dig
 const n = (value) => value.toLocaleString('ko-KR'), fact = (label) => summary.locator('dl.facts > div', { has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) }).locator('dd').innerText()
 const empty = async () => (await flat(controls.locator('.line', { hasText: '값 없는 칸' }).locator('b')))
 const layer = async (name) => { await controls.locator('.scale-head .opener').first().click(); await button(name).click(); await h.settled() }
-const layers = async () => { const text = await h.popup(controls.locator('.scale-head .opener').first(), '지도에서 볼 것'); return text }
+const layers = async () => { const text = await h.popup(controls.locator('.scale-head .opener').first(), '지도에 표시할 값'); return text }
 /** 화면이 엔진에 보내는 속도 조각 요청을 처음 몇 개만 보내고 잠시 붙잡는다. 답을 꾸미지 않고 시점만 늦춘다. */
 const hold = (pass = 0) => page.evaluate((pass) => { const view = window.chrome.webview, send = view.postMessage.bind(view); let on = true, left = pass; window.__held = []; view.postMessage = (message) => { if (on && JSON.stringify(message).includes('raster.velocityWindows') && left-- <= 0) window.__held.push(message); else send(message) }; window.__release = () => { on = false; window.__held.splice(0).forEach((message) => send(message)); view.postMessage = send } }, pass)
 try {
@@ -71,17 +71,17 @@ try {
   check('화면과 직접 호출이 같은 엔진을 씀', sameEngine(app.pid))
   await step('분포', async () => {
     const r = truth.wide.report; await h.drop(wide.path); await h.settled(); await app.shot('속도-지도')
-    check('전체 분포를 그리고 파일 이름을 밝힘', (await flat(page.locator('.name'))).includes('넓은 속도.h5') && (await flat(controls)).includes('연간 속도'))
+    check('전체 분포를 그리고 파일 이름을 밝힘', (await flat(page.locator('.name'))).includes('넓은 속도.h5') && (await flat(controls)).includes('연평균 속도'))
     check('화면의 칸 수가 요약과 같음', await empty() === n(r.noDataCells + r.filteredCells), await empty())
-    const why = await h.popup(controls.locator('.line', { hasText: '값 없는 칸' }), '값이 없는 이유'); check('값이 없는 이유마다 센 칸 수가 요약과 같음', why.includes(`원본에 없음 ${n(r.noDataCells)}`) && !why.includes('조건으로 뺌'), why)
+    const why = await h.popup(controls.locator('.line', { hasText: '값 없는 칸' }), '값이 없는 이유'); check('값이 없는 이유마다 센 칸 수가 요약과 같음', why.includes(`원본에 값 없음 ${n(r.noDataCells)}`) && !why.includes('조건으로 제외'), why)
     for (const point of truth.wide.points) { const seen = await cell(point.row, point.column), wanted = point.status === 'numeric' ? say(point.millimetresPerYear, 1) : '값 없음'; check(`${point.row}행 ${point.column}열이 한 점 조회와 같음`, wanted === null || seen.replace('+', '').startsWith(wanted), seen) }
     await cell(410, 640); check('원본 표준편차를 따로 보여줌', (await fact('표준편차')).startsWith(say(truth.wide.points[2].sourceStdMillimetresPerYear, 2)), await fact('표준편차'))
-    const zero = await cell(595, 20); check('0은 값이 없다고도, 어느 쪽으로 움직였다고도 하지 않음', zero.startsWith('0.0 mm/년') && !/값 없음|멀어|가까|움직이지 않/.test(zero), zero)
+    const zero = await cell(595, 20); check('0은 값이 없다고도, 어느 쪽으로 움직였다고도 하지 않음', zero.startsWith('0.0 mm/년') && !/값 없음|멀어|가까|침하|융기|움직이지 않/.test(zero), zero)
   })
   await step('층과 표', async () => {
-    const r = truth.wide.report, names = await layers(); check('시간적 일관성을 고르지 않으면 그 층은 없음', names.includes('표준편차') && !names.includes('일관성'), names)
-    await layer('값이 없는 이유'); const keys = await flat(controls.locator('.keys')); check('이유 층이 값, 0, 원본에 없음을 나누고 칸 수가 요약과 같음', keys === `값 있음${n(r.numericCells - r.zeroCells)} 값이 0${n(r.zeroCells)} 원본에 없음${n(r.noDataCells)}` || keys.replace(/\s/g, '') === `값있음${n(r.numericCells - r.zeroCells)}값이0${n(r.zeroCells)}원본에없음${n(r.noDataCells)}`, keys); await app.shot('속도-이유')
-    await layer('표준편차'); await layer('움직임'); await cell(410, 640); await button('표로 보기').click(); const table = page.getByRole('table'); await table.waitFor(); await radio('크기 순').click()
+    const r = truth.wide.report, names = await layers(); check('시간적 긴밀도를 고르지 않으면 그 층은 없음', names.includes('표준편차') && !names.includes('긴밀도'), names)
+    await layer('값이 없는 이유'); const keys = await flat(controls.locator('.keys')); check('이유 층이 값, 0, 원본에 없음을 나누고 칸 수가 요약과 같음', keys === `값 있음${n(r.numericCells - r.zeroCells)} 0${n(r.zeroCells)} 원본에 값 없음${n(r.noDataCells)}` || keys.replace(/\s/g, '') === `값있음${n(r.numericCells - r.zeroCells)}0${n(r.zeroCells)}원본에값없음${n(r.noDataCells)}`, keys); await app.shot('속도-이유')
+    await layer('표준편차'); await layer('속도'); await cell(410, 640); await button('표로 보기').click(); const table = page.getByRole('table'); await table.waitFor(); await radio('값 순').click()
     const head = await flat(table.locator('thead')), row = await flat(table.locator('tbody tr').first()), [, r1, c1] = /(\d+)행 (\d+)열/.exec(row), { point } = await direct.call('raster.velocity', { ...wide, row: Number(r1), column: Number(c1) })
     check('표에 표준편차 열이 있고 값이 한 점 조회와 같음', head.includes('표준편차 (mm/년)') && row === `${r1}행 ${c1}열 ${point.millimetresPerYear > 0 ? '+' : ''}${say(point.millimetresPerYear, 2)} ${say(point.sourceStdMillimetresPerYear, 2)}`, `${head} / ${row}`); await button('지도로 보기').click(); await sleep(300)
   })
@@ -93,11 +93,11 @@ try {
     await page.keyboard.press('0'); await h.settled(); await sleep(700); check('0으로 전체 보기', await look() === before[0], await ruler())
   })
   await step('조건', async () => {
-    const r = truth.filtered.report; await controls.locator('.line', { hasText: '조건' }).click(); await page.getByLabel('마스크 파일', { exact: true }).fill(filtered.maskPath); await page.getByLabel('일관성 파일', { exact: true }).fill(filtered.coherencePath); await page.getByLabel('이 값보다 낮은 칸 빼기').fill('0.6'); await button('적용하기').click()
+    const r = truth.filtered.report; await controls.locator('.line', { hasText: '조건' }).click(); await page.getByLabel('마스크 파일', { exact: true }).fill(filtered.maskPath); await page.getByLabel('긴밀도 파일', { exact: true }).fill(filtered.coherencePath); await page.getByLabel('최소 긴밀도').fill('0.6'); await button('적용하기').click()
     await page.waitForFunction((wanted) => [...document.querySelectorAll('.controls .line')].some((line) => line.innerText.includes('값 없는 칸') && line.innerText.includes(wanted)), n(r.noDataCells + r.filteredCells), { timeout: 20_000 }); await page.keyboard.press('Escape'); await h.settled()
-    const why = await h.popup(controls.locator('.line', { hasText: '값 없는 칸' }), '값이 없는 이유'); check('조건을 바꾸면 요약과 분포를 다시 읽음', why.includes(`조건으로 뺌 ${n(r.filteredCells)}`) && why.includes(`원본에 없음 ${n(r.noDataCells)}`), why)
-    const [out, none] = [await cell(90, 600), await cell(300, 710)]; check('품질로 뺀 칸은 원본에 없는 칸과 다르게 말함', out.startsWith('값 없음') && out.includes('조건에 맞지 않아 뺐습니다') && none.startsWith('값 없음') && none.includes('적혀 있지 않'), `${out} / ${none}`)
-    const names = await layers(); check('일관성 층이 생김', names.includes('일관성'), names); await layer('값이 없는 이유'); await app.shot('속도-품질-제외'); await layer('움직임')
+    const why = await h.popup(controls.locator('.line', { hasText: '값 없는 칸' }), '값이 없는 이유'); check('조건을 바꾸면 요약과 분포를 다시 읽음', why.includes(`조건으로 제외 ${n(r.filteredCells)}`) && why.includes(`원본에 값 없음 ${n(r.noDataCells)}`), why)
+    const [out, none] = [await cell(90, 600), await cell(300, 710)]; check('품질로 뺀 칸은 원본에 없는 칸과 다르게 말함', out.startsWith('값 없음') && out.includes('조건에 맞지 않아 제외했습니다') && none.startsWith('값 없음') && none.includes('원본 파일에 값이 없습니다'), `${out} / ${none}`)
+    const names = await layers(); check('긴밀도 층이 생김', names.includes('긴밀도'), names); await layer('값이 없는 이유'); await app.shot('속도-품질-제외'); await layer('속도')
   })
   await step('표준편차 없는 파일', async () => { await h.drop(small.path); await page.locator('.name', { hasText: 'velocity.h5' }).waitFor(); await h.settled(); await cell(10, 10); const names = await layers(); check('표준편차가 없는 파일은 그 층과 칸의 표준편차를 보이지 않음', !names.includes('표준편차') && !(await flat(summary)).includes('표준편차'), names) })
   await step('읽는 중 닫기', async () => {

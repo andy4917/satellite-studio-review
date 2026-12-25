@@ -62,7 +62,7 @@ export function Popover({ trigger, icon, label, className, tip, wide, begin, onO
 
 export const Said = ({ children }: { children: Array<string | false> | false | null }) => <p className="sr-only" role="status">{children && children.filter(Boolean).join(', ')}</p>
 
-export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<{ value: T; label: string; tip?: string }>; onChange: (value: T) => void }) {
+export function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<{ value: T; label: string; name?: string; tip?: string }>; onChange: (value: T) => void }) {
   const at = options.findIndex((option) => option.value === value)
   const arrows = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
@@ -73,7 +73,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
     (event.currentTarget.children[next] as HTMLElement).focus()
   }
   return <div className="segmented" role="radiogroup" aria-label={label} style={{ '--at': at, '--n': options.length } as CSSProperties} onKeyDown={arrows}>{options.map((option, index) => (
-    <button key={option.value} type="button" role="radio" aria-checked={option.value === value} tabIndex={index === Math.max(0, at) ? 0 : -1} data-tip={option.tip} onClick={() => onChange(option.value)}>{option.label}</button>
+    <button key={option.value} type="button" role="radio" aria-checked={option.value === value} tabIndex={index === Math.max(0, at) ? 0 : -1} aria-label={option.name} data-tip={option.tip} onClick={() => onChange(option.value)}>{option.label}</button>
   ))}</div>
 }
 
@@ -133,8 +133,11 @@ export function Rows({ items }: { items: Array<{ name: string; note?: string; bl
 }
 
 const Named = createContext<string | undefined>(undefined)
-export function Field({ label, error, children }: { label: string; error?: string | null; children: ReactNode }) {
-  return <label className="field"><span>{label}</span><Named value={label}>{children}</Named><Reveal>{error && <em role="alert"><TriangleAlert size={14} aria-hidden />{error}</em>}</Reveal></label>
+const WHOLE = /(\d{4}-\d\d-\d\d(?: – \d{4}-\d\d-\d\d)?|\d+행 \d+열|(?:연평균 속도|기간 이동거리|누적 이동거리|지도 서버)[^\s,.]*|[<−+]?\d[\d,.]* m{1,2}(?![a-z]))/
+/** 날짜와 기간, 칸 번호, 단위가 붙은 수, 두 낱말로 된 이름은 줄이 바뀌어도 갈라지지 않는다. */
+export const Whole = ({ children }: { children: string }) => children.split(WHOLE).map((part, at) => at % 2 ? <span key={at} className="whole">{part}</span> : part)
+export function Field({ label, tip, error, children }: { label: string; tip?: string; error?: string | null; children: ReactNode }) {
+  return <label className="field"><span data-tip={tip}>{label}</span><Named value={label}>{children}</Named><Reveal>{error && <em role="alert"><TriangleAlert size={14} aria-hidden />{error}</em>}</Reveal></label>
 }
 export function NumberInput({ value, onChange, min, max, step, unit, placeholder }: { value: number | null; onChange: (value: number | null) => void; min?: number; max?: number; step?: number; unit?: string; placeholder?: string }) {
   const [text, setText] = useState(value === null ? '' : String(value))
@@ -152,7 +155,7 @@ export function PathInput({ value, onChange, title, filter }: { value: string; o
   // 이름이 경로로 바뀌는 순간 선택이 풀린다. 다시 골라 두지 않으면 붙여 넣은 경로가 앞 경로 뒤에 이어 붙는다.
   useLayoutEffect(() => { if (editing) box.current!.select() }, [editing])
   return <span className="path-input"><input ref={box} aria-label={label} value={editing ? value : fileName(value)} data-tip={value || undefined} spellCheck={false} placeholder="파일 경로" onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} onChange={(event) => onChange(event.target.value.trim().replace(/^["']|["']$/g, ''))} />
-    <button type="button" aria-label={`${title} 찾기`} data-tip={`${title} 찾기`} onClick={() => void pick()}><FolderOpen size={16} aria-hidden /></button></span>
+    <button type="button" aria-label={`${title} 고르기`} data-tip={`${title} 고르기`} onClick={() => void pick()}><FolderOpen size={16} aria-hidden /></button></span>
 }
 export function Check({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: ReactNode }) {
   return <label className="check"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} /><span>{children}</span></label>

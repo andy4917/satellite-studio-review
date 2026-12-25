@@ -9,7 +9,7 @@ const KINDS: Array<[kind: string, selector: string]> = [
   ['ground floor-4', '.readout-slot, .side .card, .tile .picture, .settings .keyboard'],
   ['ground floor-5', '.scale .track, .bins'],
   ['live floor-7', '.fold'],
-  ['piece floor-6', `.brand, .fold-nav, .nav .item, .name, .merge, .zoom, .ruler, .picking-bar, .on-map, .cells, [data-part], .toasts, .cut, .tip:popover-open,
+  ['piece floor-6', `.brand, .fold-nav, .nav .item, .name, .merge, .zoom, .foot, .picking-bar, .on-map, .cells, [data-part], .toasts, .cut, .tip:popover-open,
     .side .card > div > :not(.lines, .scale, .save, .swap, .form, .turn, [data-part]), .turn > :not(.lines, .save, .swap, .form, [data-part]), .form > :not(.lines, .save, .swap, .pickers, [data-part]), .pickers > *, .lines > *, .save > *,
     .scale-head, .ways, .scale .thumb, .ends, .keys,
     .gallery header, .tile img, .tile strong, .tile small, .tile.add .picture > span, .page > h1, .page > div, .keyboard > *, .welcome, .ask, .start .middle, .found > *`]
@@ -51,7 +51,7 @@ function run(change: () => void) {
   root.dataset.morph = ''
   const mine = current = document.startViewTransition(() => { inside = true; try { change() } finally { inside = false } })
   mine.ready.catch(() => {})
-  const end = () => { if (turn === latest) { clear(); current = null; delete root.dataset.morph } }
+  const end = () => { if (turn === latest) { clear(); current = null; delete root.dataset.morph; delete root.dataset.begin } }
   mine.finished.then(end, end)
 }
 const quiet = () => document.documentElement.dataset.motion === 'reduced' || document.hidden
@@ -67,6 +67,14 @@ export function fade(change: () => void) {
   if (quiet()) return flushSync(change)
   clear()
   document.documentElement.style.viewTransitionName = ''
+  run(() => flushSync(change))
+}
+/** 첫 장면에서 앱으로 넘어간다. 표시는 메뉴의 제자리로 가고, 본문이 먼저, 메뉴가 그다음에 나온다. */
+export function begin(change: () => void) {
+  if (quiet()) return flushSync(change)
+  clear()
+  Object.assign(document.documentElement.style, { viewTransitionName: 'none' })
+  document.documentElement.dataset.begin = ''
   run(() => flushSync(change))
 }
 export const morphing = () => !!current

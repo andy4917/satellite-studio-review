@@ -1,8 +1,13 @@
 import type { Cell, LayerName, Overlay } from '../state/study'
+import land from '../data/places.json'
 import { num, signed } from '../engine/text'
+import { ticks } from '../screens/plot'
 import type { Camera, Spot } from './camera'
 import { inkOn } from './colour'
+import type { Earth } from './earth'
+import type { Name, Named } from './names'
 import { RULER } from './grid'
+import { apart, type Room } from './lay'
 import { CATEGORIES, whyEmpty, wording } from './layers'
 import { notesOf, outlineOf, type Outline } from './regions'
 import type { GridSource } from './source'
@@ -17,6 +22,11 @@ export interface Written { voice: Voice; ink: ArrayLike<number> | null; passing:
 const ROOMY = 58, READABLE = 40
 const NOTE = { step: 14, letter: 12, most: 12 }
 const PING = 260
+const FADE = 0.16
+/** 해안선은 1:1,000만 자료다. 한 화소가 이보다 좁은 땅일 때는 어긋남이 보이므로 그리지 않는다. 두 배부터는 또렷하다. */
+const COARSE = 150
+const NEAR = 6
+const BRIM = 6
 
 export class Marks {
   theme!: Theme
@@ -31,7 +41,11 @@ export class Marks {
   history: History | null = null
   box: { from: Cell; to: Cell } | null = null
   corner = 0
-  partial = false
+  earth: Earth | null = null
+  grounded = 0
+  named: Named | null = null
+  private readonly told = new Map<Name, number>()
+  private coast: { earth: Earth; lines: Spot[][] } | null = null
   private readonly reticleX = new Spring(0, 30)
   private readonly reticleY = new Spring(0, 30)
   private readonly reticleOn = new Spring(0, 24)
@@ -122,7 +136,9 @@ export class Marks {
   draw(now: number, dt: number, settled: boolean): boolean {
     const { g, theme, k, camera, corner } = this, { rows, columns } = camera.shape
     let busy = false
-    if (this.partial && camera.flat) { const from = this.at(0, 0); g.strokeStyle = theme.faint; g.lineWidth = 1; g.strokeRect(Math.round(from.x) + 0.5, Math.round(from.y) + 0.5, Math.round(columns * k) - 1, Math.round(rows * this.tall) - 1) }
+    const far = this.named ? Math.min(1, Math.max(0, this.named.metres / k / COARSE - 1)) : 0
+    if (this.earth && far > 0 && this.grounded < 1) this.shores(this.earth, far * (1 - this.grounded))
+    if (this.call(dt)) busy = true
     const { regions, covered } = this.labels
     if (regions) this.regions(regions)
     if (covered && k > 3) {
@@ -200,7 +216,9 @@ export class Marks {
       }
       g.globalAlpha = 1
     }
-    if (camera.flat) { if (settled && k < ROOMY) this.why(); this.rulers() } else this.veil()
+    if (camera.flat && settled && k < ROOMY && !this.grounded) this.why()
+    if (!camera.flat || camera.bleed) this.veil(camera.flat ? this.grounded : camera.raised)
+    if (camera.flat) this.rulers()
     this.pointer()
     return busy || moved
   }
@@ -246,11 +264,70 @@ export class Marks {
     g.font = `500 12.5px ${theme.font}`
     for (const { x, y, text } of this.notes.list) { g.strokeStyle = theme.field; g.lineWidth = 5; g.strokeText(text, x, y); g.fillStyle = theme.muted; g.fillText(text, x, y) }
   }
-  private veil() {
+  /** 배경 지도가 없을 때도 해안선으로 어디인지 알 수 있게 한다. */
+  private shores(earth: Earth, strength: number) {
+    const { g, camera, theme } = this, { rows, columns } = camera.shape, { x: left, y: top, w, h } = camera.clear
+    if (this.coast?.earth !== earth) {
+      const wide = Math.max(columns, rows) * NEAR, near = ({ x, y }: Spot) => x > -wide && x < columns + wide && y > -wide && y < rows + wide
+      this.coast = { earth, lines: land.coast.flatMap((line) => { const spots = Array.from({ length: line.length / 2 }, (_, i) => earth.toCell(line[i * 2]!, line[i * 2 + 1]!)); return spots.some(near) ? [spots] : [] }) }
+    }
+    g.save()
+    g.globalAlpha = strength
+    g.beginPath()
+    g.rect(left, top, w, h)
+    g.clip()
+    g.strokeStyle = theme.muted
+    g.lineWidth = 1.25
+    g.beginPath()
+    for (const line of this.coast.lines) line.forEach((spot, i) => { const { x, y } = this.at(spot.x, spot.y); if (i) g.lineTo(x, y); else g.moveTo(x, y) })
+    g.stroke()
+    g.restore()
+  }
+  /** 평면에서 자료가 놓인 자리. 눈금은 여기에 붙고, 이름은 이 끝에 걸치지 않는다. */
+  private get sheet() { const { camera: { x, y, shape: { rows, columns } }, k, tall } = this, left = -x.value * k, top = -y.value * k; return { left, top, right: left + columns * k, bottom: top + rows * tall } }
+  /** 땅 이름. 큰 이름부터 겹치지 않게 놓고, 새로 들고 나는 이름은 서서히 바뀐다. */
+  private call(dt: number): boolean {
+    const { g, camera, theme, told } = this, { rows, columns, aspect } = camera.shape, { x: left, y: top, w, h } = camera.clear, seen = camera.seen, reach = camera.flat ? Infinity : camera.land?.plan.margin ?? 0, fine = this.named && !this.readable ? this.named.metres / this.k : 0
+    const { sheet } = this, bound = camera.flat ? 1 - this.grounded : 0, half = ({ text, peak, style: { size } }: Name) => ({ wide: text.length * size / 2, tall: size / 2 + (peak ? 5 : 0) })
+    const spot = (name: Name) => {
+      const at = this.at(name.x, name.y), { wide, tall } = half(name)
+      if (!bound || name.x < 0 || name.y < 0 || name.x > columns || name.y > rows) return at
+      return { x: at.x + (clamp(at.x, sheet.left + wide + BRIM, sheet.right - wide - BRIM) - at.x) * bound, y: at.y + (clamp(at.y, sheet.top + tall + BRIM, sheet.bottom - tall - BRIM) - at.y) * bound }
+    }
+    const rooms: Array<Room & { name: Name }> = []
+    if (fine) for (const name of this.named!.list) {
+      const { from, gap } = name.style
+      if (fine > from || name.x < seen.left || name.x > seen.right || name.y * aspect < seen.top || name.y * aspect > seen.bottom || name.x < -reach || name.x > columns + reach || name.y < -reach || name.y > rows + reach) continue
+      const { x, y } = spot(name), { wide, tall } = half(name)
+      if (x - wide < left || x + wide > left + w || y - tall < top || y + tall > top + h) continue
+      rooms.push({ name, left: x - wide, top: y - tall, right: x + wide, bottom: y + tall, gap })
+    }
+    const wanted = new Set(apart(rooms).map(({ name }) => name))
+    wanted.forEach((name) => { if (!told.has(name)) told.set(name, 0) })
+    let busy = false
+    g.lineWidth = 3.5
+    for (const [name, before] of told) {
+      const target = wanted.has(name) ? 1 : 0, shown = camera.reduced ? target : before + clamp(target - before, -dt / FADE, dt / FADE)
+      if (shown === target && !target) { told.delete(name); continue }
+      if (shown !== target) busy = true
+      told.set(name, shown)
+      const { x, y } = spot(name), { size, weight, quiet } = name.style
+      g.globalAlpha = shown
+      g.font = `${weight} ${size}px ${theme.font}`
+      g.strokeStyle = theme.paper
+      g.fillStyle = quiet ? theme.muted : theme.ink
+      if (name.peak) { g.beginPath(); g.moveTo(x, y - 10); g.lineTo(x + 3.5, y - 4); g.lineTo(x - 3.5, y - 4); g.closePath(); g.stroke(); g.fill() }
+      g.strokeText(name.text, x, name.peak ? y + 5 : y)
+      g.fillText(name.text, x, name.peak ? y + 5 : y)
+    }
+    g.globalAlpha = 1
+    return busy
+  }
+  private veil(strength: number) {
     const { g, camera, theme } = this, top = camera.insets[0]!.top, fall = g.createLinearGradient(0, top * 0.6, 0, top * 1.6)
     fall.addColorStop(0, theme.field)
     fall.addColorStop(1, `rgb(from ${theme.field} r g b / 0)`)
-    g.globalAlpha = camera.raised
+    g.globalAlpha = strength
     g.fillStyle = fall
     g.fillRect(0, 0, camera.width, top * 1.6)
     g.globalAlpha = 1
@@ -258,6 +335,7 @@ export class Marks {
   private rulers() {
     const { g, theme, k, camera, tall } = this, { rows, columns, aspect } = camera.shape, { x: left, y: top, w, h } = camera.clear, [ox, oy] = [camera.x.value, camera.y.value]
     const brim = camera.insets[0]!.top, side = Math.max(left - RULER.left, -ox * k - RULER.left), y0 = Math.max(brim, -oy * k - RULER.top), end = left + w, middle = y0 + RULER.top / 2
+    if (this.earth && !this.readable) return this.degrees(this.earth)
     g.fillStyle = theme.field
     if (y0 === brim) g.fillRect(0, 0, camera.width, top)
     if (side === left - RULER.left) g.fillRect(0, 0, left, camera.height)
@@ -279,6 +357,33 @@ export class Marks {
       if (x >= left && x <= end) mark(clamp(x, left + 12, end - 12), middle, String(cell.column))
       if (y >= top && y <= top + h) mark(side + RULER.left / 2, clamp(y, top + 10, top + h - 10), String(cell.row))
     }
+  }
+  /** 위쪽에는 경도, 왼쪽에는 위도를 적는다. 배경 지도가 깔리면 여백 없이 지도 위에 적는다. */
+  private degrees(earth: Earth) {
+    const { g, theme, camera } = this, { aspect } = camera.shape, { x: left, y: top, w, h } = camera.clear, { sheet } = this, solid = 1 - this.grounded, x0 = left + Math.max(0, sheet.left - left) * solid, y0 = top + Math.max(0, sheet.top - top) * solid
+    if (solid > 0) { g.globalAlpha = solid; g.fillStyle = theme.field; g.fillRect(0, 0, camera.width, top); g.fillRect(0, 0, left, camera.height); g.globalAlpha = 1 }
+    const read = (x: number, y: number) => { const spot = camera.ground(x, y); return earth.toEarth(spot.x, spot.y / aspect) }, ends = [read(left, y0).x, read(left + w, y0).x, read(x0, top).y, read(x0, top + h).y] as const
+    const row = (from: number, to: number, long: number, each: number, put: (at: number, text: string) => void) => {
+      const list = ticks(Math.min(from, to), Math.max(from, to), long / each), gap = list.length > 1 ? list[1]! - list[0]! : 1, digits = Math.max(0, Math.min(6, Math.ceil(-Math.log10(gap) - 1e-9)))
+      for (const value of list) put((value - from) / (to - from) * long, `${value.toFixed(digits)}°`)
+    }
+    g.font = `500 11.5px ${theme.font}`
+    g.strokeStyle = theme.muted
+    g.lineWidth = 1
+    const mark = (text: string, x: number, y: number, turned: boolean) => {
+      const shown = g.globalAlpha
+      g.save()
+      g.translate(x, y)
+      if (turned) g.rotate(-Math.PI / 2)
+      if (this.grounded) { g.strokeStyle = theme.field; g.lineWidth = 3; g.globalAlpha = shown * this.grounded * 0.7; g.strokeText(text, 0, 0); g.globalAlpha = shown }
+      g.fillStyle = theme.muted
+      g.fillText(text, 0, 0)
+      g.restore()
+    }
+    const tick = (x0: number, y0: number, x1: number, y1: number) => { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke() }
+    row(ends[0], ends[1], w, 120, (at, text) => { const x = left + at, half = g.measureText(text).width / 2; if (x - half < left || x + half > left + w) return; g.globalAlpha = x < sheet.left || x > sheet.right ? this.grounded : 1; mark(text, x, y0 - 13, false); tick(Math.round(x) + 0.5, y0 - 5, Math.round(x) + 0.5, y0) })
+    row(ends[2], ends[3], h, 110, (at, text) => { const y = top + at, half = g.measureText(text).width / 2; if (y - half < top || y + half > top + h) return; g.globalAlpha = y < sheet.top || y > sheet.bottom ? this.grounded : 1; mark(text, x0 - RULER.left / 2 - 6, y, true); tick(x0 - 5, Math.round(y) + 0.5, x0, Math.round(y) + 0.5) })
+    g.globalAlpha = 1
   }
   private pointer() {
     const { g, hovered: cell, source, theme, camera } = this

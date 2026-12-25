@@ -19,5 +19,3 @@ export function metresPerCell(grid: AnyGrid): number | null {
   return /^m(et|$)/i.test(xUnit ?? '') || !xUnit && !!epsg && METRES.some(([from, to]) => epsg >= from && epsg <= to) ? Math.abs(grid.xStep) : null
 }
 export const distance = (metres: number) => metres >= 1000 ? `${num(metres / 1000, metres % 1000 ? 1 : 0)} km` : metres >= 1 ? `${num(metres, 0)} m` : `${num(metres * 100, 0)} cm`
-export const coordinates = (x: number, y: number, geographic: boolean) => geographic ? `${num(Math.abs(y), 5)}°${y < 0 ? 'S' : 'N'} ${num(Math.abs(x), 5)}°${x < 0 ? 'W' : 'E'}` : `X ${num(x, 0)} Y ${num(y, 0)}`
-export const centre = (grid: AnyGrid, row: number, column: number) => coordinates(grid.xFirst + (column + 0.5) * grid.xStep, grid.yFirst + (row + 0.5) * grid.yStep, isGeographic(grid))

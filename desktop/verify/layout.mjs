@@ -75,7 +75,7 @@ const moved = async (name, act, least = 3) => { const runs = await watch(act), l
 
 try {
   await h.ready(); await app.page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 }); real(app.pid, size(1343, 690))
-  await h.button('가상 자료로 해 보기').click(); await h.settled(); await h.cell(0, 3); await listen(); await rest()
+  await h.button('예제 열기').click(); await h.settled(); await h.cell(0, 3); await listen(); await rest()
   // 칸을 고르면 요약이 보이게 오른쪽이 굴러가 있을 수 있다. 되돌린 배치와는 맨 위에서 견준다.
   await app.page.evaluate(() => { document.querySelector('.side').scrollTop = 0 })
   const small = await places()
@@ -105,7 +105,7 @@ try {
     check('넓게 보기: 기간과 그래프가 창 오른쪽 끝까지 넓어짐', now.w - period.right <= 14 && chart.right > before.side.left && wide(period) > wide(before.period) - wide(slot), `기간 ${before.period.left}–${before.period.right} → ${period.left}–${period.right}`)
     check('넓게 보기: 결과가 그래프 왼쪽 조각으로 옮겨 감', !now.summary && slot.right < period.left && slot.top === period.top && slot.radius >= 10 && await h.flat(app.page.locator('.readout-slot .big')) === value && before.summary.left > before.period.right, value)
     const text = await h.flat(h.controls)
-    check('넓게 보기: 오른쪽은 선과 바탕 없이 조작만 남음', side.lines.every((one) => !one) && side.ground === 'rgba(0, 0, 0, 0)' && wide(controls) < wide(before.controls) && controls.bottom - controls.top < before.controls.bottom - before.controls.top && !/기준점|측정 방향/.test(text) && /연간 속도/.test(text) && await h.button('지도 저장').isVisible(), text)
+    check('넓게 보기: 오른쪽은 선과 바탕 없이 조작만 남음', side.lines.every((one) => !one) && side.ground === 'rgba(0, 0, 0, 0)' && wide(controls) < wide(before.controls) && controls.bottom - controls.top < before.controls.bottom - before.controls.top && !/기준점|측정 방향/.test(text) && /연평균 속도/.test(text) && await h.button('지도 저장').isVisible(), text)
     const hidden = []; for (let row = 0; row < 2; row++) for (let column = 0; column < 4; column++) { const at = await h.spot(row, column, 2, 4); if (!await app.page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName === 'CANVAS', at)) hidden.push(`${row}행 ${column}열`) }
     check('넓게 보기: 떠 있는 조작이 지도의 칸을 가리지 않음', !hidden.length, hidden.join()); real(app.pid, picture('layout-넓게 보기'))
     await F9(); check('넓게 보기를 끄면 앞의 배치와 같음', JSON.stringify(await places()) === JSON.stringify(before))
@@ -126,7 +126,7 @@ try {
     const { page } = app, thumb = page.locator('.days [role=slider]').first(), day = () => thumb.getAttribute('aria-valuenow'), before = await day()
     await press(async () => { const { x, y, width, height } = await thumb.boundingBox(), rail = await page.locator('.days').boundingBox(); return { x: x + width / 2, y: y + height / 2, to: rail.x + rail.width * 0.4 } }, undefined, async ({ x, y, to }) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(to, y, { steps: 5 }); await page.mouse.up() }); await h.settled(); const after = await day()
     check('전환이 도는 동안 기간 손잡이를 끌면 따라옴', before !== after, `${before} → ${after}`); await thumb.focus(); await page.keyboard.press('Home'); await h.settled(); await page.keyboard.press('F9'); await rest(); await h.nav('설정'); await rest()
-    const chosen = () => page.getByLabel('찾을 곳', { exact: true }).evaluate((e) => e.selectedOptions[0].textContent); await press(async () => { const box = await page.locator('.chart').boundingBox(); return { x: box.x + box.width * 0.3, y: box.y + box.height * 0.6 } }, () => h.nav('위성자료')); const spot = await chosen(); check('전환이 도는 동안 위성자료의 지도를 눌러도 골라짐', /^\d+\.\d+, \d+\.\d+$/.test(spot), spot); await h.nav('가상 예제'); await h.settled(); await rest()
+    const chosen = () => page.getByLabel('검색 지역', { exact: true }).evaluate((e) => e.selectedOptions[0].textContent); await press(async () => { const box = await page.locator('.chart').boundingBox(); return { x: box.x + box.width * 0.3, y: box.y + box.height * 0.6 } }, () => h.nav('위성자료')); const spot = await chosen(); check('전환이 도는 동안 위성자료의 지도를 눌러도 골라짐', /^\d+\.\d+, \d+\.\d+$/.test(spot), spot); await h.nav('가상 예제'); await h.settled(); await rest()
   })
   await h.step('움직임 줄이기', async () => {
     const { page } = app; const setting = (value) => page.waitForFunction((value) => (document.documentElement.dataset.motion === 'reduced') === value, value, { timeout: 5_000 }); await page.emulateMedia({ reducedMotion: 'reduce' }); await setting(true); await rest(); await page.evaluate(() => { window.__runs = [] })

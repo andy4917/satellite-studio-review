@@ -35,7 +35,7 @@ try {
     await h.drop(join(testInput(), '실측 대조', '등간격.h5')); await h.button('지도 열기').waitFor({ timeout: 20_000 }); await h.quality(); const part = page.getByRole('checkbox', { name: /일부 영역만/ })
     await pair('조건에 따라 끼어드는 줄', '.reveal', () => part.check(), () => part.uncheck()); await page.keyboard.press('Escape'); await sleep(200); await h.button('닫기').click(); await sleep(600)
   })
-  await page.getByRole('button', { name: /가상 자료/ }).click(); await h.settled(); await sleep(700)
+  await page.getByRole('button', { name: '예제 열기' }).click(); await h.settled(); await sleep(700)
   await h.step('뜨는 것', async () => {
     await pair(['찾기 창', '찾기 창 뒤의 어둠'], 'dialog.command', () => page.keyboard.press('Control+k'), () => page.keyboard.press('Escape'))
     await pair('줄을 눌러 뜬 창', '.popover', () => h.controls.locator('.line', { hasText: '기준점' }).click(), () => page.keyboard.press('Escape'))
@@ -46,22 +46,22 @@ try {
     await pair('알림', '.toast', async () => { await page.locator('.opener.title').click(); await h.button('원본 확인').click() }, () => page.locator('.toast').getByRole('button', { name: '알림 닫기' }).click())
   })
   await h.step('색 범위', async () => {
-    await h.button('색 범위').click(); const end = page.getByLabel(/^끝값/); await end.waitFor()
+    await h.button('색 범위').click(); const end = page.getByLabel(/^최댓값/); await end.waitFor()
     await pair('색 범위를 넘은 칸 수', '.ways .fade', async () => { await end.fill('100'); await page.keyboard.press('Escape') }, () => page.locator('.ways button').click())
   })
   await h.step('저장', async () => {
     const out = page.locator('.save button[aria-label=내보내기]'), disk = await picture(h.button('지도 저장')), file = await picture(out)
     await out.click(); const list = page.locator('.popover:popover-open .maps button'); await list.first().waitFor({ timeout: 60_000 })
-    check('내보내기: 저장하지 않은 지도도 한 번에 저장하고 파일을 고르게 함', await list.count() === 2 && await page.locator('[aria-label=저장됨]').isVisible(), (await list.allInnerTexts()).join(' / ').replace(/\n/g, ' '))
+    check('내보내기: 저장하지 않은 지도도 한 번에 저장하고 파일을 고르게 함', await list.count() === 2 && await page.locator('[aria-label="저장 완료"]').isVisible(), (await list.allInnerTexts()).join(' / ').replace(/\n/g, ' '))
     await page.keyboard.press('Escape'); await sleep(300)
-    const kept = page.locator('[aria-label=저장됨]'); await kept.click({ force: true }); const shaking = await kept.evaluate((e) => e.getAnimations().filter((one) => !(one instanceof CSSTransition)).length); await sleep(300)
+    const kept = page.locator('[aria-label="저장 완료"]'); await kept.click({ force: true }); const shaking = await kept.evaluate((e) => e.getAnimations().filter((one) => !(one instanceof CSSTransition)).length); await sleep(300)
     check('막힌 단추를 누르면 흔들리고 이유를 말함', shaking === 1 && await page.locator('.tip:popover-open').innerText() === await kept.getAttribute('data-tip'), `${shaking}`)
-    await h.nav('현장 대조'); await h.button('예제 현장 기록 쓰기').click(); await page.getByLabel('위성 입사각').waitFor(); await h.button('대조하기').click(); const csv = h.button('CSV로 내보내기'); await csv.waitFor({ timeout: 40_000 }); await sleep(600); const again = await picture(csv); await h.nav('지도'); await sleep(600)
+    await h.nav('현장 대조'); await h.button('예제 현장 기록 사용하기').click(); await page.getByLabel('위성 입사각').waitFor(); await h.button('대조하기').click(); const csv = h.button('CSV로 내보내기'); await csv.waitFor({ timeout: 40_000 }); await sleep(600); const again = await picture(csv); await h.nav('지도'); await sleep(600)
     check('내보내기와 저장의 그림이 서로 다르고, 내보내기는 화면마다 같은 그림', disk !== file && again === file)
   })
   await h.step('고르기', async () => {
-    await h.nav('비탈면'); await sleep(700); await pair('고르는 중 막대', '.picking-bar', () => page.getByRole('button', { name: /^위쪽 A / }).click(), () => h.button('그만두기').click()); await sleep(500)
-    await page.getByRole('button', { name: /^위쪽 A / }).click(); await page.locator('.picking-bar').waitFor(); await sleep(700); const named = page.locator('.pane > .name'), away = !await named.isVisible(); await h.button('그만두기').click(); const bar = page.locator('.picking-bar.leaving'), quiet = await bar.count() ? await bar.evaluate((e) => e.inert && getComputedStyle(e.querySelector('button')).pointerEvents === 'none') : null
+    await h.nav('비탈면'); await sleep(700); await pair('고르는 중 막대', '.picking-bar', () => page.getByRole('button', { name: /^위쪽 A / }).click(), () => h.button('멈추기').click()); await sleep(500)
+    await page.getByRole('button', { name: /^위쪽 A / }).click(); await page.locator('.picking-bar').waitFor(); await sleep(700); const named = page.locator('.pane > .name'), away = !await named.isVisible(); await h.button('멈추기').click(); const bar = page.locator('.picking-bar.leaving'), quiet = await bar.count() ? await bar.evaluate((e) => e.inert && getComputedStyle(e.querySelector('button')).pointerEvents === 'none') : null
     check('사라지는 중인 것은 눌리지 않고 읽히지 않음', quiet === true, `${quiet}`); await h.nav('지도'); await sleep(700); check('고르는 동안 지도 이름이 막대에 자리를 내주고, 끝나면 돌아옴', away && await named.evaluate((e) => e.checkVisibility({ visibilityProperty: true }) && getComputedStyle(e).opacity === '1'))
   })
   await h.step('메뉴 가지', async () => {

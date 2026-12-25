@@ -27,7 +27,7 @@ const { getState: get, setState: set } = useTerrain
 let reading: AbortController | null = null
 let last: { id: string; grid: AnyGrid; files: HeightFile[] } | null = null
 
-export const cannotRaise = (grid: AnyGrid) => !grid.epsg ? '자료에 좌표계가 적혀 있지 않습니다.' : metresPerCell(grid) === null ? '좌표의 단위를 알 수 없습니다.' : null
+export const cannotRaise = (grid: AnyGrid) => !grid.epsg ? '자료에 좌표계 정보가 없습니다.' : metresPerCell(grid) === null ? '좌표의 단위를 알 수 없습니다.' : null
 
 async function survey({ path, unit }: HeightFile, grid: AnyGrid, signal: AbortSignal): Promise<Land> {
   const { grid: own, unit: written, sourceVersion } = await call('terrain.inspect', { path, unit }, { signal })

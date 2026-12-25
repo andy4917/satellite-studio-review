@@ -65,7 +65,7 @@ export function hands(app) {
     await page.locator('.map-canvas').waitFor({ timeout })
     for (let since = Date.now(), quiet = 0; quiet < 5;) {
       if (Date.now() - since > timeout) throw new Error('지도를 다 읽지 못했습니다.')
-      const busy = await page.evaluate(() => !!document.querySelector('.name .busy') || !!document.querySelector('.unknown') || !!document.querySelector('.reading.stale, .big[aria-busy]') || 'morph' in document.documentElement.dataset)
+      const busy = await page.evaluate(() => !!document.querySelector('.name .busy, [data-wait], main[aria-busy=true]') || 'morph' in document.documentElement.dataset)
       quiet = busy ? 0 : quiet + 1; await sleep(100)
     }
   }
@@ -83,24 +83,24 @@ export function hands(app) {
   }
   /** 몇 칸뿐인 지도에서 칸 한가운데의 화면 자리. 오른쪽과 아래에 놓인 것을 뺀 자리에 맞춰 놓는 지도의 규칙으로 구한다. */
   const spot = async (row, column, rows, columns, aspect = 1) => {
-    const { x, y, width, height, side, rise, card } = await page.evaluate(() => {
+    const { x, y, width, height, side, rise, merged, card } = await page.evaluate(() => {
       const study = document.querySelector('.study'), { x, y, width, height } = document.querySelector('.map-canvas').getBoundingClientRect(), length = (name) => parseFloat(study.style.getPropertyValue(name))
-      return { x, y, width, height, side: length('--side'), rise: length('--rise'), card: study.matches('.merged') ? document.querySelector('.side > div').getBoundingClientRect().height : 0 }
+      return { x, y, width, height, side: length('--side'), rise: length('--rise'), merged: study.matches('.merged'), card: study.matches('.merged') ? document.querySelector('.side > div').getBoundingClientRect().height : 0 }
     })
     const room = (right, top) => { const w = width - 46 - right, h = height - top - 22 - rise - (rise ? 64 : 56); return { top: top + 22, w, h, k: Math.min(w / columns, h / (rows * aspect), Math.min(260, Math.max(148, Math.min(w, h) / 2)) / Math.max(1, aspect)) } }
-    let at = room(side + 20, 52)
-    if (card > 0 && card < 280) { const under = room(28, card + 8); if (under.k > at.k * 1.02) at = under }
+    let at = room(side + (merged ? 4 : 12), 52)
+    if (card > 0 && card < 280) { const under = room(12, card + 8); if (under.k > at.k * 1.02) at = under }
     return [x + 46 + (at.w - columns * at.k) / 2 + (column + 0.5) * at.k, y + at.top + (at.h - rows * aspect * at.k) / 2 + (row + 0.5) * aspect * at.k]
   }
   /** 지도에서 그 자리를 고르게 한다. 앞의 것을 골라 이미 묻고 있으면 단추를 다시 누르지 않는다. press를 주면 그것으로 누른다. */
   const pick = async (name, at, press = async () => page.mouse.click(...await spot(...at, 2, 4))) => {
     const bar = page.locator('.picking-bar'), asked = await bar.count() ? await bar.innerText() : ''
-    if (!asked.includes(`${name}를`)) await page.getByRole('button', { name: new RegExp(`^(위쪽 |아래쪽 )?${name} `) }).click()
+    if (!asked.includes(`${name} 고르기`)) await page.getByRole('button', { name: new RegExp(`^(위쪽 |아래쪽 )?${name} `) }).click()
     await bar.waitFor(); const before = await bar.innerText(); await press(...at); await page.waitForFunction((before) => document.querySelector('.picking-bar')?.innerText !== before, before, { timeout: 10_000 })
   }
   /** 자료를 열기 전의 조건 조건을 편다. */
-  const quality = async () => { if (!await page.getByRole('dialog', { name: '열 조건' }).isVisible()) await page.locator('.ask .line', { hasText: '조건' }).click(); await page.getByLabel('마스크 파일 (있으면)', { exact: true }).waitFor() }
-  const save = async () => { await button('지도 저장').click(); await page.locator('[aria-label=저장됨]').waitFor({ timeout: 60_000 }) }
+  const quality = async () => { if (!await page.getByRole('dialog', { name: '열 조건' }).isVisible()) await page.locator('.ask .line', { hasText: '조건' }).click(); await page.getByLabel('마스크 파일 (선택)', { exact: true }).waitFor() }
+  const save = async () => { await button('지도 저장').click(); await page.locator('[aria-label="저장 완료"]').waitFor({ timeout: 60_000 }) }
   /** 저장 단추 자리의 목록에서 하나를 골라 실제 저장 창에 이름을 적는다. */
   const file = (name) => page.locator('.popover:popover-open .maps button', { hasText: name })
   const exported = async (name, path) => { if (!await file(name).isVisible()) await page.locator('.save button[aria-label=내보내기]').click(); await file(name).waitFor(); const title = await dialog(() => file(name).click(), path); await sleep(500); return title }

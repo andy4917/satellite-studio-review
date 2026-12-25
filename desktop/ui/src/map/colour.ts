@@ -44,7 +44,11 @@ export function paletteOf(layer: LayerName, scheme: Scheme): Palette {
   return { kind: layer === 'value' ? 'centred' : 'rising', stops: rampOf(layer, scheme), over: layer === 'samples' ? null : layer === 'value' ? [less, more] : [rest, rest] }
 }
 
-export const RELIEF: Record<Scheme, Rgb[]> = { light: ramp('#8b8b8b', '#d6d6d6', '#f8f8f8'), dark: ramp('#0c0c0c', '#2f2f2f', '#6a6a6a') }
+/** 배경 지도의 땅 색과 선이 짙어지는 정도. 어두운 화면에서는 같은 그림을 눌러 그린다. */
+export const GROUND: Record<Scheme, { tone: Rgb; depth: number }> = { light: { tone: rgb('#ffffff'), depth: 0.7 }, dark: { tone: rgb('#3d3d3d'), depth: 2.4 } }
+export const RELIEF: Record<Scheme, Rgb[]> = { light: ramp('#8f8f8f', '#dcdcdc', '#ffffff'), dark: ramp('#161616', '#4a4a4a', '#b4b4b4') }
+/** 땅 모형의 옆면. 위에서 아래로 바뀐다. */
+export const SIDE: Record<Scheme, Rgb[]> = { light: ramp('#c2c2c2', '#dedede'), dark: ramp('#343434', '#202020') }
 
 function sample(stops: Rgb[], at: number): Rgb {
   const position = Math.min(1, Math.max(0, at)) * (stops.length - 1)

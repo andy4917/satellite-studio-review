@@ -33,8 +33,8 @@ const tif = join(app.out, '속도 지도.tif'), zip = join(app.out, '조건과 �
 try {
   await h.ready(); await page.waitForFunction(() => !document.querySelector('.item[aria-disabled]'), null, { timeout: 30_000 })
   await step('지도 내보내기', async () => {
-    await button('가상 자료로 해 보기').click(); await h.settled(); await cell(0, 3); await button('표로 보기').click(); shown.table = await page.getByRole('table').locator('tbody tr').allInnerTexts(); await button('지도로 보기').click(); const source = example()
-    await h.save(); const same = async (name) => check(`${name}: 취소하면 파일이 생기지 않고 화면도 그대로`, kept().length === 0 && (await toasts()).length === 0 && await page.locator('[aria-label=저장됨]').isVisible() && await page.locator('.trouble').count() === 0, (await toasts()).join())
+    await button('예제 열기').click(); await h.settled(); await cell(0, 3); await button('표로 보기').click(); shown.table = await page.getByRole('table').locator('tbody tr').allInnerTexts(); await button('지도로 보기').click(); const source = example()
+    await h.save(); const same = async (name) => check(`${name}: 취소하면 파일이 생기지 않고 화면도 그대로`, kept().length === 0 && (await toasts()).length === 0 && await page.locator('[aria-label="저장 완료"]').isVisible() && await page.locator('.trouble').count() === 0, (await toasts()).join())
     await h.exported('GeoTIFF', null); await same('GeoTIFF')
     await h.exported('ZIP', null); await same('ZIP')
     await h.exported('GeoTIFF', '속도 지도.tif'); await page.locator('.toast', { hasText: '속도 지도.tif 파일로 내보냈습니다' }).waitFor({ timeout: 15_000 }); check('GeoTIFF를 고른 자리에 저장하고 알림', existsSync(tif) && h.plain((await toasts()).join()), (await toasts()).join().replace(/\n/g, ' '))
@@ -51,21 +51,21 @@ try {
     for (const name of ['다른 칸.zip', '칸 없음.zip', '앞의 칸.zip']) rmSync(join(app.out, name))
   })
   await step('현장 대조 내보내기', async () => {
-    await nav('현장 대조'); await button('예제 현장 기록 쓰기').click(); await page.getByLabel('위성 입사각').waitFor(); await button('대조하기').click(); await button('CSV로 내보내기').waitFor({ timeout: 30_000 }); await summary.locator('.line', { hasText: '날짜별 값' }).click(); const rows = page.getByRole('table', { name: '날짜별 내려간 양' }).locator('tbody tr'); await rows.first().waitFor(); shown.pairs = await rows.allInnerTexts(); await page.keyboard.press('Escape')
+    await nav('현장 대조'); await button('예제 현장 기록 사용하기').click(); await page.getByLabel('위성 입사각').waitFor(); await button('대조하기').click(); await button('CSV로 내보내기').waitFor({ timeout: 30_000 }); await summary.locator('.line', { hasText: '날짜별 값' }).click(); const rows = page.getByRole('table', { name: '날짜별 침하량' }).locator('tbody tr'); await rows.first().waitFor(); shown.pairs = await rows.allInnerTexts(); await page.keyboard.press('Escape')
     const before = kept().length; await h.dialog(() => button('CSV로 내보내기').click(), null); await sleep(500); check('CSV: 취소하면 파일이 생기지 않고 화면도 그대로', kept().length === before && await button('CSV로 내보내기').isVisible() && await summary.locator('.trouble').count() === 0)
     await h.dialog(() => button('CSV로 내보내기').click(), '현장 대조.csv'); await page.locator('.toast', { hasText: '현장 대조.csv 파일로 내보냈습니다' }).waitFor({ timeout: 15_000 }); check('CSV를 고른 자리에 저장하고 알림', existsSync(csv))
   })
   await step('비탈면 내보내기', async () => {
-    await nav('비탈면'); await h.pick('A', [0, 3]); await h.pick('B', [0, 0]); await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /옆으로는/ }).check(); await button('비탈면 계산하기').click(); await summary.locator('.big').waitFor({ timeout: 30_000 })
+    await nav('비탈면'); await h.pick('A', [0, 3]); await h.pick('B', [0, 0]); await page.getByLabel('위성 입사각').fill('60'); await page.getByRole('checkbox', { name: /수평 이동은/ }).check(); await button('비탈면 계산하기').click(); await summary.locator('.big').waitFor({ timeout: 30_000 })
     const seen = (await flat(summary.locator('.big strong'))).replace('−', '-'); await h.dialog(() => button('내보내기').click(), '비탈면 결과.json'); await page.locator('.toast', { hasText: '비탈면 결과.json 파일로 내보냈습니다' }).waitFor({ timeout: 15_000 }); const change = JSON.stringify(JSON.parse(readFileSync(slope, 'utf8').replace(/^\uFEFF/, ''))).match(/"heightChangeMeters":(-?[\d.eE+-]+)/gi)?.map((entry) => Number(entry.split(':')[1]) * 1000).at(-1)
     check('내보낸 비탈면 결과가 화면과 같음', Math.abs(change - Number(seen)) < 0.0501, `${seen} mm, ${change}`)
     const says = await button('내보내기').getAttribute('data-tip'); check('내보낸 비탈면 결과에 이 PC의 사용자 경로가 없고, 있다는 말도 하지 않음', !personal(readFileSync(slope)) && says === '내보내기', says ?? '')
   })
   await step('다시 열기', async () => {
     await h.drop(tif); await page.locator('.name', { hasText: '속도 지도.tif' }).waitFor({ timeout: 15_000 }); await h.settled(); const value = await cell(0, 3); check('내보낸 GeoTIFF를 다시 열면 같은 값', value.startsWith('−304.38 mm/년'), value); await app.shot('내보낸-GeoTIFF')
-    await h.drop(zip); await page.getByRole('table', { name: 'ZIP에 든 파일' }).waitFor({ timeout: 15_000 }); const text = await flat(page.locator('.pane')); check('내보낸 ZIP을 다시 열면 처음과 같다고 확인', text.includes('처음 만들 때와 같습니다') && text.includes('map.tif'), text.slice(0, 160))
+    await h.drop(zip); await page.getByRole('table', { name: 'ZIP에 든 파일' }).waitFor({ timeout: 15_000 }); const text = await flat(page.locator('.pane')); check('내보낸 ZIP을 다시 열면 처음과 같다고 확인', text.includes('파일 6개가 모두 정상입니다') && text.includes('map.tif'), text.slice(0, 160))
     const bytes = Buffer.from(readFileSync(zip)), local = bytes.indexOf(Buffer.from('study.json')), start = local + 10 + bytes.readUInt16LE(local - 2); bytes[start + 12] ^= 0x55; const wrong = join(data, '바뀐 묶음.zip'); writeFileSync(wrong, bytes)
-    await h.drop(wrong); const box = page.locator('.ask .trouble'); await box.waitFor({ timeout: 15_000 }); const why = await flat(box); check('내용이 바뀐 ZIP은 처음과 다르다고 거절', why.includes('처음 만들 때와 다릅니다') && h.plain(why), why)
+    await h.drop(wrong); const box = page.locator('.ask .trouble'); await box.waitFor({ timeout: 15_000 }); const why = await flat(box); check('내용이 바뀐 ZIP은 처음과 다르다고 거절', why.includes('ZIP 파일이 손상되었거나 바뀌었습니다') && h.plain(why), why)
   })
   check('화면 오류 없음', app.errors.length === 0, app.errors.join(' | ').slice(0, 300))
 } finally { await app.close() }

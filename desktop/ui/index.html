@@ -2,14 +2,21 @@
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src https://tiles.maps.eox.at; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>SatSonar</title>
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>
+    <div id="start">
+      <span class="tide"><i></i><i></i><i></i></span>
+      <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 2.5a8 8 0 0 0 16 0" /><path pathLength="1" d="M4 21.5a8 8 0 0 1 16 0" /><circle cx="12" cy="12" r="2.1" /></svg>
+      <b>SatSonar</b>
+      <p role="status"></p>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

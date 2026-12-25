@@ -15,23 +15,31 @@ import { surface } from './map/surface'
 import { boot, fill, go, startEngine, toast, useApp } from './state/app'
 import { browse, openPath, useOpen } from './state/open'
 import { useStudy } from './state/study'
+import { readThumb } from './state/thumbs'
 import { useLayout, useScheme } from './ui/env'
 import { FoldLayer } from './ui/flight'
 import { Guard } from './ui/Guard'
 import { Button, Fade, Tips, Toasts } from './ui/kit'
 import { morph } from './ui/morph'
+import { reveal, say } from './ui/start'
 
 export function App() {
-  const { page: wanted, engine, info } = useApp(), [page, setPage] = useState(wanted), scheme = useScheme(), { panel } = useLayout()
+  const { page: wanted, engine, begun } = useApp(), [page, setPage] = useState(wanted), scheme = useScheme(), { panel } = useLayout()
   const project = useStudy((state) => state.project), velocity = useOpen((state) => state.velocity), file = useOpen((state) => state.file)
   const [dropping, setDropping] = useState(false), [finding, setFinding] = useState(false)
   useEffect(() => {
-    void boot().then((ready) => { if (ready.open) void openPath(ready.open) })
+    void (async () => {
+      say('계산 엔진을 연결하고 있습니다')
+      const { open } = await boot()
+      if (open && useApp.getState().engine.kind === 'ready') { say('파일을 읽고 있습니다'); await openPath(open) }
+      const { page, projects, settings: { opened } } = useApp.getState(), scheme = document.documentElement.dataset.theme as 'light' | 'dark'
+      await reveal(page.name === 'home' ? [...(projects?.projects ?? []).map(({ id }) => id), ...Object.keys(opened)].flatMap((key) => readThumb(key)?.src[scheme] ?? []) : [], () => useApp.setState({ begun: true }))
+    })()
     const idle = requestIdleCallback(() => void surface())
     return () => cancelIdleCallback(idle)
   }, [])
   useLayoutEffect(() => { document.documentElement.style.setProperty('--side', `${panel}px`) }, [panel])
-  useLayoutEffect(() => { if (wanted !== page) queueMicrotask(() => morph(() => setPage(wanted))) }, [wanted])
+  useLayoutEffect(() => { if (wanted !== page) queueMicrotask(() => { if (begun) morph(() => setPage(wanted)); else setPage(wanted) }) }, [wanted])
   useLayoutEffect(() => {
     const style = getComputedStyle(document.documentElement)
     void host('window.style', { dark: scheme === 'dark', caption: style.getPropertyValue('--frame').trim(), ink: style.getPropertyValue('--ink').trim() }).catch(() => {})
@@ -43,6 +51,7 @@ export function App() {
     const key = (event: KeyboardEvent) => {
       if (event.key === 'F11') { event.preventDefault(); if (!event.repeat) void fill(!useApp.getState().full); return }
       if (!(event.ctrlKey || event.metaKey) || document.querySelector('dialog[open]:not(.command)')) return
+      if (!useApp.getState().begun) return
       const letter = event.key.toLowerCase()
       if (letter === 'o') { event.preventDefault(); setFinding(false); void browse() } else if (letter === 'k') { event.preventDefault(); setFinding((now) => !now) }
     }
@@ -59,10 +68,10 @@ export function App() {
   }, [])
   const cut = page.name !== 'home' && (engine.kind === 'stopped' || engine.kind === 'missing')
   return <>
-    {info && <div className="app"><Nav onFind={() => setFinding(true)} />
+    {begun && <div className="app"><Nav onFind={() => setFinding(true)} />
       <Guard key={page.name === 'project' ? page.id : page.name} instead={() => <Undrawn onLeave={page.name === 'home' ? undefined : () => go({ name: 'home' })} />}>{page.name === 'home' ? <Home /> : page.name === 'project' ? <Study /> : page.name === 'velocity' ? <Velocity /> : page.name === 'file' ? <File /> : page.name === 'catalog' ? <Catalog /> : <Settings />}</Guard></div>}
-    <Fade className="cut" role="alert">{cut && <><strong>{engine.kind === 'stopped' ? explain(engine.error).title : '계산 엔진을 찾을 수 없습니다'}</strong><span>보이는 값은 마지막으로 읽은 것입니다.</span><Button kind="primary" label="다시 연결" icon={<RotateCw size={16} />} onClick={() => void startEngine()} /></>}</Fade>
+    <Fade className="cut" role="alert">{cut && <><strong>{engine.kind === 'stopped' ? explain(engine.error).title : '계산 엔진을 찾을 수 없습니다'}</strong><span>마지막으로 읽은 값입니다.</span><Button kind="primary" label="다시 연결" icon={<RotateCw size={16} />} onClick={() => void startEngine()} /></>}</Fade>
     <FoldLayer /><Command open={finding} onClose={() => setFinding(false)} /><Toasts /><Tips />
-    <Fade className="drop">{dropping && <p>놓으면 엽니다</p>}</Fade>
+    <Fade className="drop">{dropping && <p>자료 열기</p>}</Fade>
   </>
 }

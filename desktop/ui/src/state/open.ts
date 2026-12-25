@@ -31,7 +31,7 @@ const turn = (mine: number, next: Partial<OpenStore>) => morph(() => { if (mine 
 let adding: AbortController | null = null
 
 export async function browse(into: OpenStore['into'] = null) {
-  const paths = await host('dialog.open', { title: into ? '자료 더하기' : '자료 열기', filter: into ? FILTERS.raster : FILTERS.open })
+  const paths = await host('dialog.open', { title: into ? '자료 추가' : '자료 열기', filter: into ? FILTERS.raster : FILTERS.open })
   if (paths?.[0]) await openPath(paths[0], into)
 }
 /** 확장자는 어떤 검사를 먼저 할지만 정한다. 무엇인지는 엔진이 읽은 내용으로 판단한다. 읽는 요청이 없는 JSON만 바로 돌려보낸다. */
@@ -118,7 +118,7 @@ export async function attachResult(job: JobRecord, name: string, known?: string,
   } catch (error) { const text = explain(asError(error)); toast({ tone: 'bad', title: text.title, detail: text.detail || text.action }) }
 }
 export async function verifySource(item: Dataset) {
-  try { await call('dataset.verify', { projectId: useStudy.getState().project!.id, datasetId: item.id }); toast({ tone: 'good', title: '원본이 처음 열었을 때와 같습니다' }) }
+  try { await call('dataset.verify', { projectId: useStudy.getState().project!.id, datasetId: item.id }); toast({ tone: 'good', title: '원본이 바뀌지 않았습니다' }) }
   catch (error) { const text = explain(asError(error)); toast({ tone: 'bad', title: text.title, detail: text.action }) }
 }
 export const exampleSurvey = async () => `${await host('examples.prepare', {})}\\field.csv`

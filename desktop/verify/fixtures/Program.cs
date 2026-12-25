@@ -5,7 +5,7 @@ using PureHDF.Filters;
 using PureHDF.VOL.Native;
 
 string root = args[0];
-// 연간 속도로 저장할 수 있는 칸은 넘고 변위로 저장할 수 있는 칸은 넘지 않는 시계열은 220 MB라 필요한 검사만 만든다.
+// 연평균 속도로 저장할 수 있는 칸은 넘고 변위로 저장할 수 있는 칸은 넘지 않는 시계열은 220 MB라 필요한 검사만 만든다.
 // 한 덩어리가 엔진의 읽기 한도 512 MB를 넘는 파일도 함께 만든다. 값이 모두 0이라 압축하면 작다.
 if (args.Contains("large"))
 {
@@ -52,6 +52,8 @@ string[] Dates(int count, int step) => [.. Enumerable.Range(0, count).Select(i =
     attributes["FILE_TYPE"] = "timeseries"; attributes["UNIT"] = "m"; attributes["REF_Y"] = 0; attributes["REF_X"] = 0; attributes["REF_DATE"] = "20220103";
     for (int t = 0; t < days; t++) values[t, 0, 0] = 0;
     new H5File { Attributes = attributes, ["date"] = Dates(days, 12), ["timeseries"] = new H5Dataset(values, [1, side, side]) }.Write(Path.Combine(root, "작은 시계열.h5"));
+    attributes["EPSG"] = 32633; attributes["X_FIRST"] = 380000; attributes["Y_FIRST"] = 5030000;
+    new H5File { Attributes = attributes, ["date"] = Dates(days, 12), ["timeseries"] = new H5Dataset(values, [1, side, side]) }.Write(Path.Combine(root, "나라 밖 시계열.h5"));
 }
 // 이미 계산된 속도 지도. 시간축이 없다.
 {

@@ -11,6 +11,7 @@ namespace SatSonar.Desktop;
 internal sealed partial class MainForm : Form
 {
     private const string Origin = "https://satsonar.app/";
+    private const string Ground = "https://tiles.maps.eox.at/";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private readonly AppFiles _files;
@@ -19,6 +20,7 @@ internal sealed partial class MainForm : Form
     private readonly JsonObject _window;
     private readonly string? _theme;
     private string? _exports;
+    private bool _ground;
     private string? _pendingOpen;
     private EngineProcess? _engine;
     private int _epoch;
@@ -63,10 +65,12 @@ internal sealed partial class MainForm : Form
         MinimumSize = new Size((int)(760 * scale), (int)(560 * scale));
         var settings = _files.LoadSettings();
         _theme = settings["theme"] is JsonValue theme && theme.TryGetValue(out string? chosen) && chosen is "light" or "dark" ? chosen : null;
-        BackColor = (_theme is null ? Dark() : _theme == "dark") ? Color.FromArgb(10, 10, 10) : Color.FromArgb(250, 250, 250);
-        _view.DefaultBackgroundColor = BackColor;
+        // The page repeats these once it runs. Until then the title bar must not flash in the other theme.
+        bool dark = _theme is null ? Dark() : _theme == "dark";
+        HandleCreated += (_, _) => Decorate(dark, dark ? "#0a0a0a" : "#fafafa", dark ? "#f5f5f5" : "#0a0a0a");
         _window = settings["window"] as JsonObject ?? [];
         _exports = settings["exports"]?.GetValue<string>();
+        _ground = Grounded(settings);
         Place(scale);
         Load += async (_, _) => await InitialiseAsync();
     }
@@ -156,8 +160,12 @@ internal sealed partial class MainForm : Form
         core.Navigate(Origin + "index.html" + (_theme is null ? "" : "#" + _theme));
     }
 
+    /// <summary>The background map is the only thing the page may fetch, and only after the user turned it on.</summary>
+    private static bool Grounded(JsonNode settings) => settings["ground"] is JsonValue on && on.TryGetValue(out bool allowed) && allowed;
+
     private void Serve(object? sender, CoreWebView2WebResourceRequestedEventArgs e)
     {
+        if (_ground && e.Request.Method == "GET" && e.Request.Uri.StartsWith(Ground, StringComparison.Ordinal)) return;
         var environment = _view.CoreWebView2.Environment;
         var uri = new Uri(e.Request.Uri);
         var stream = uri.GetLeftPart(UriPartial.Authority) + "/" == Origin
@@ -258,6 +266,7 @@ internal sealed partial class MainForm : Form
                 var saved = (JsonObject)args.DeepClone();
                 saved["window"] = _window.DeepClone();
                 saved["exports"] = _exports;
+                _ground = Grounded(saved);
                 _files.SaveSettings(saved);
                 return null;
             case "engine.start":

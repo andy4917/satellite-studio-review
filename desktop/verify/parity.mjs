@@ -28,7 +28,7 @@ const files = [
   ['품질', { path: join(inputs, '품질', 'timeseries.h5'), maskPath: join(inputs, '품질', 'flags.h5'), coherencePath: join(inputs, '품질', 'weights.h5'), coherenceThreshold: 0.8 }, false],
   ['등간격', { path: join(inputs, '실측 대조', '등간격.h5') }, false]
 ]
-const CASES = ['연간 속도', '기간 변화', '관측일 변위', '기준점', '기준일', '기준점과 기준일', '제외일', '최소 관측 수']
+const CASES = ['연평균 속도', '기간 이동거리', '누적 이동거리', '기준점', '기준일', '기준점과 기준일', '제외일', '최소 관측 수']
 const staleChecks = ['같은 길이와 시각의 시계열 변경 탐지', '이전 조건 실행의 결과 미게시', '새 원본으로 별도 등록한 계산값']
 async function replacedSeries() {
   const workspace = join(box, '작업 저장소')
@@ -83,7 +83,7 @@ for (const [name, input, example] of files) {
   const at = plain.values.findLastIndex((value) => value !== null), point = { row: Math.floor(at / grid.width), column: at % grid.width }
   const mid = dates.slice(1, -1)
   const cases = [
-    ['연간 속도', { measure: 'velocity' }, null], ['기간 변화', { measure: 'change', start: dates[0], end: dates.at(-1) }, null], ['관측일 변위', { measure: 'epoch', end: dates.at(-1) }, null],
+    ['연평균 속도', { measure: 'velocity' }, null], ['기간 이동거리', { measure: 'change', start: dates[0], end: dates.at(-1) }, null], ['누적 이동거리', { measure: 'epoch', end: dates.at(-1) }, null],
     ['기준점', { measure: 'velocity' }, { point, date: null }], ['기준일', { measure: 'epoch', end: dates.at(-1) }, { point: null, date: dates[1] }], ['기준점과 기준일', { measure: 'change', start: dates[0], end: dates.at(-1) }, { point, date: dates[1] }],
     ['제외일', { measure: 'velocity', exclude: mid.slice(0, 1), minimumSamples: 2 }, null], ['최소 관측 수', { measure: 'velocity', minimumSamples: dates.length }, null]
   ]

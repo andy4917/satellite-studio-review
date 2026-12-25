@@ -6,7 +6,8 @@ import { useApp } from '../state/app'
 import { useStudy } from '../state/study'
 import { readThumb } from '../state/thumbs'
 import { cx, useSize } from '../ui/env'
-import { Field, Reveal } from '../ui/kit'
+import { Fade, Field, Reveal } from '../ui/kit'
+import { Tide } from '../ui/Tide'
 import { ticks } from './plot'
 
 const ASKED = 20
@@ -44,17 +45,17 @@ export function usePlaces(): { own: string; maps: Place[] } {
     return () => { on = false }
   }, [projects, ready])
   const own = example ? '' : areaOf(bounds), others = (projects ?? []).filter(({ id }) => id !== current?.id).flatMap(({ id }) => known.get(id) ?? [])
-  return { own, maps: own ? [{ name: current?.name ?? '지금 지도', area: own }, ...others] : others }
+  return { own, maps: own ? [{ name: current?.name ?? '현재 지도', area: own }, ...others] : others }
 }
 const placeName = (area: string, maps: Place[]) => (maps.find((map) => map.area === area) ?? cities.find((city) => city.area === area))?.name
 
 export function PlaceField({ area, maps, typing, onType, onPick, onMap, onEnter }: { area: string; maps: Place[]; typing: boolean; onType: (typing: boolean) => void; onPick: (area: string) => void; onMap: (() => void) | null; onEnter: () => void }) {
   const named = placeName(area, maps)
-  return <><Field label="찾을 곳"><select aria-label="찾을 곳" value={typing ? 'type' : named ? area : area ? 'spot' : ''} onChange={({ target: { value } }) => { onType(value === 'type'); if (value === 'map') onMap!(); else if (value !== 'type' && value !== 'spot') onPick(value) }}>
+  return <><Field label="검색 지역"><select aria-label="검색 지역" value={typing ? 'type' : named ? area : area ? 'spot' : ''} onChange={({ target: { value } }) => { onType(value === 'type'); if (value === 'map') onMap!(); else if (value !== 'type' && value !== 'spot') onPick(value) }}>
       {!area && <option value="" disabled>고르세요</option>}{area && !named && !typing && <option value="spot">{area.replace(/\s*,\s*/g, ', ')}</option>}
       {maps.length > 0 && <optgroup label="내 지도">{maps.map((map, index) => <option key={index} value={map.area}>{map.name}</option>)}</optgroup>}
       <optgroup label="도시">{cities.map((city) => <option key={city.name} value={city.area}>{city.name}</option>)}</optgroup>
-      <optgroup label="다른 곳">{onMap && <option value="map">지도에서 고르기</option>}<option value="type">직접 적기</option></optgroup></select></Field>
+      <optgroup label="다른 곳">{onMap && <option value="map">지도에서 고르기</option>}<option value="type">직접 입력</option></optgroup></select></Field>
     <Reveal>{typing && <Field label="경도, 위도"><input value={area} placeholder="127.02, 37.51" spellCheck={false} onChange={(event) => onPick(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') onEnter() }} /></Field>}</Reveal></>
 }
 
@@ -64,28 +65,30 @@ function frameOf(extent: Extent, width: number, height: number, pad = { left: 44
   return { k, X: (lon: number) => cx + (lon - x0) * squeeze * k, Y: (lat: number) => cy - (lat - y0) * k, lon: (x: number) => x0 + (x - cx) / squeeze / k, lat: (y: number) => y0 - (y - cy) / k }
 }
 type Frame = ReturnType<typeof frameOf>
-function names(list: Array<{ name: string; x: number; y: number }>, width: number, height: number) {
-  const boxes = list.map(({ x, y }): [number, number, number, number] => [x - 4, y - 4, x + 4, y + 4]), free = ([a, b, c, d]: [number, number, number, number]) => a >= EDGE.left && b >= EDGE.top && c <= width - 4 && d <= height - 4 && boxes.every(([e, f, g, h]) => c <= e || g <= a || d <= f || h <= b)
+type Box = [left: number, top: number, right: number, bottom: number]
+const lengthOf = (name: string) => [...name].reduce((sum, letter) => sum + (letter > '\u1100' ? 12 : 7.5), 2)
+function names(list: Array<{ name: string; x: number; y: number }>, width: number, height: number, taken: Box | null) {
+  const boxes = [...list.map(({ x, y }): Box => [x - 4, y - 4, x + 4, y + 4]), ...taken ? [taken] : []], free = ([a, b, c, d]: Box) => a >= EDGE.left && b >= EDGE.top && c <= width - 4 && d <= height - 4 && boxes.every(([e, f, g, h]) => c <= e || g <= a || d <= f || h <= b)
   return list.flatMap(({ name, x, y }) => {
-    const long = [...name].reduce((sum, letter) => sum + (letter > '\u1100' ? 12 : 7.5), 2)
+    const long = lengthOf(name)
     for (const [left, top] of [[x + 8, y - 8], [x - 8 - long, y - 8], [x - long / 2, y - 22], [x - long / 2, y + 6]] as const) {
-      const box: [number, number, number, number] = [left, top, left + long, top + 16]
+      const box: Box = [left, top, left + long, top + 16]
       if (free(box)) { boxes.push(box); return [{ name, x: left + long / 2, y: top + 8 }] }
     }
     return []
   })
 }
 const drawn = (lines: number[][], { X, Y }: Frame) => lines.map((line) => { let path = ''; for (let i = 0; i < line.length; i += 2) path += `${i ? 'L' : 'M'}${X(line[i]!).toFixed(1)} ${Y(line[i + 1]!).toFixed(1)}`; return path }).join('')
-function Ground({ frame, width, height, hidden, marks = [], children }: { frame: Frame; width: number; height: number; hidden?: string; marks?: Array<Place & { x: number; y: number }>; children?: ReactNode }) {
+function Ground({ frame, width, height, hidden, taken = null, marks = [], children }: { frame: Frame; width: number; height: number; hidden?: string; taken?: Box | null; marks?: Array<Place & { x: number; y: number }>; children?: ReactNode }) {
   const across = ticks(frame.lon(40), frame.lon(width - 16), width / 110), down = ticks(frame.lat(height - 12), frame.lat(28), height / 90), seen = prominent.map((city) => ({ ...city, x: frame.X(city.x), y: frame.Y(city.y) })).filter(({ x, y }) => x > EDGE.left && x < width && y > EDGE.top && y < height)
   const place = [frame.k, frame.X(0), frame.Y(0)], [coast, border] = useMemo(() => [drawn(land.coast, frame), drawn(land.border, frame)], place)
-  const labels = useMemo(() => names([...marks.map(({ name, area, x, y }) => ({ name: name.length > 14 ? `${name.slice(0, 13)}…` : name, area, x: frame.X(x), y: frame.Y(y) })), ...seen].filter(({ area }) => area !== hidden), width, height), [...place, width, height, hidden, marks])
+  const labels = useMemo(() => names([...marks.map(({ name, area, x, y }) => ({ name: name.length > 14 ? `${name.slice(0, 13)}…` : name, area, x: frame.X(x), y: frame.Y(y) })), ...seen].filter(({ area }) => area !== hidden), width, height, taken), [...place, width, height, hidden, marks, taken?.join()])
   return <g className="ground" aria-hidden>{across.map((value) => <g key={value}><line x1={frame.X(value)} x2={frame.X(value)} y1={24} y2={height} /><text x={frame.X(value)} y={12}>{+value.toFixed(4)}°</text></g>)}
     {down.map((value) => <g key={value}><line x1={36} x2={width} y1={frame.Y(value)} y2={frame.Y(value)} /><text x={18} y={frame.Y(value)}>{+value.toFixed(4)}°</text></g>)}
     <path className="coast" d={coast} /><path className="border" d={border} />{children}{seen.map(({ name, x, y }) => <circle key={name} cx={x} cy={y} r={2.5} />)}{marks.map((mark, index) => <rect key={index} className="mine" x={frame.X(mark.x) - 5} y={frame.Y(mark.y) - 5} width={10} height={10} rx={3} />)}{labels.map(({ name, x, y }, index) => <text key={index} className="city" x={x} y={y}>{name}</text>)}</g>
 }
 
-export function PlaceMap({ area, maps, onPick }: { area: string; maps: Place[]; onPick: (area: string) => void }) {
+export function PlaceMap({ area, maps, waiting, onPick }: { area: string; maps: Place[]; waiting: boolean; onPick: (area: string) => void }) {
   const [box, { width, height }] = useSize<HTMLDivElement>(), spot = useMemo(() => spotOf(area), [area]), [pull, setPull] = useState<{ x0: number; y0: number; x: number; y: number } | null>(null), [near, setNear] = useState<{ name: string; area: string; x: number; y: number } | null>(null), last = useRef<Extent | null>(null)
   const inside = !spot || spot.west >= home.west && spot.east <= home.east && spot.south >= home.south && spot.north <= home.north, reach = spot && Math.max(3, (spot.east - spot.west) * 0.8, (spot.north - spot.south) * 0.8)
   const extent = inside ? home : { west: (spot!.west + spot!.east) / 2 - reach!, east: (spot!.west + spot!.east) / 2 + reach!, south: (spot!.south + spot!.north) / 2 - reach! * 0.8, north: (spot!.south + spot!.north) / 2 + reach! * 0.8 }
@@ -101,16 +104,18 @@ export function PlaceMap({ area, maps, onPick }: { area: string; maps: Place[]; 
     setPull(null)
     onPick(Math.hypot(x - x0, y - y0) > DRAGGED && west !== east && south !== north ? [west, south, east, north].join(', ') : close(x0, y0)?.area ?? write(lon(x0), lat(y0)))
   }
-  const held = spot ?? last.current, wide = !!spot && (frame.X(spot.east) - frame.X(spot.west) > NEARBY || frame.Y(spot.south) - frame.Y(spot.north) > NEARBY), name = placeName(area, maps) ?? (wide ? null : area), drag = pull && Math.hypot(pull.x - pull.x0, pull.y - pull.y0) > DRAGGED
-  return <div ref={box} className="chart" role="img" aria-label={spot ? `찾을 곳 지도, ${placeName(area, maps) ?? area}` : '찾을 곳 지도, 아직 고르지 않음'}
+  const held = spot ?? last.current, centre = held ? { x: frame.X((held.west + held.east) / 2), y: frame.Y((held.south + held.north) / 2) } : { x: width / 2, y: height / 2 }, across = Math.min(width, height), wide = !!spot && (frame.X(spot.east) - frame.X(spot.west) > NEARBY || frame.Y(spot.south) - frame.Y(spot.north) > NEARBY), name = placeName(area, maps) ?? (wide ? null : area), drag = pull && Math.hypot(pull.x - pull.x0, pull.y - pull.y0) > DRAGGED
+  const pinned = !!spot && !wide && !drag, flip = centre.x > width - 130, long = lengthOf(name ?? '') * 1.1 + 34, taken: Box | null = pinned ? [centre.x - (flip ? long : 10), centre.y - 13, centre.x + (flip ? 10 : long), centre.y + 13] : null
+  return <div ref={box} className="chart" role="img" aria-label={spot ? `검색 지역 지도, ${placeName(area, maps) ?? area}` : '검색 지역 지도, 고른 지역 없음'}
     onPointerDown={(event) => { if (event.button) return; event.currentTarget.setPointerCapture(event.pointerId); const { x, y } = at(event); setNear(null); setPull({ x0: x, y0: y, x, y }) }}
     onPointerMove={(event) => { const { x, y } = at(event); if (pull) setPull({ ...pull, x, y }); else { const next = close(x, y); if (next?.area !== near?.area) setNear(next) } }}
     onPointerUp={drop} onPointerCancel={() => setPull(null)} onPointerLeave={() => setNear(null)}>
-    {width > 0 && <><svg width={width} height={height} aria-hidden><Ground frame={frame} width={width} height={height} hidden={wide ? undefined : area} marks={marks}>
+    {width > 0 && <><svg width={width} height={height} aria-hidden><Ground frame={frame} width={width} height={height} hidden={wide ? undefined : area} taken={taken} marks={marks}>
       {wide && !drag && <rect className="on" x={frame.X(spot.west)} y={frame.Y(spot.north)} width={frame.X(spot.east) - frame.X(spot.west)} height={frame.Y(spot.south) - frame.Y(spot.north)} rx={6} />}
       {drag && <rect className="on" x={Math.min(pull.x0, pull.x)} y={Math.min(pull.y0, pull.y)} width={Math.abs(pull.x - pull.x0)} height={Math.abs(pull.y - pull.y0)} rx={6} />}</Ground></svg>
       <Pin on={!!near && near.area !== area && !pull} quiet x={near?.x ?? 0} y={near?.y ?? 0}>{near?.name}</Pin>
-      {held && <Pin on={!!spot && !wide && !drag} x={frame.X((held.west + held.east) / 2)} y={frame.Y((held.south + held.north) / 2)} flip={frame.X((held.west + held.east) / 2) > width - 130}>{name}</Pin>}</>}</div>
+      {held && <Pin on={pinned} {...centre} flip={flip}>{name}</Pin>}</>}
+    <Fade className="tides">{waiting && <Tide plain style={{ left: centre.x - across / 2, top: centre.y - across / 2, width: across, height: across }} />}</Fade></div>
 }
 function Pin({ on, quiet, flip, x, y, children }: { on: boolean; quiet?: boolean; flip?: boolean; x: number; y: number; children: ReactNode }) {
   const kept = useRef<{ x: number; y: number; children: ReactNode }>({ x, y, children })

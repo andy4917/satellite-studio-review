@@ -9,7 +9,6 @@ interface Room { x: number; y: number; w: number; h: number }
 const LEAN = 0.92, LEANS = [0.35, 1.2] as const
 const RISING = 9
 const CLOSEST = 240
-const AROUND = 0.3
 
 export class Camera {
   width = 1
@@ -18,6 +17,8 @@ export class Camera {
   insets: Insets[] = [{ left: 0, top: 0, right: 0, bottom: 0 }]
   fitted = true
   reduced = false
+  /** 배경 지도가 화면 끝까지 깔렸는지. 이때는 눈금 자리에도 지도가 있다. */
+  bleed = false
   land: Land | null = null
   readonly zoom = new Spring(0)
   readonly x = new Spring(0)
@@ -77,7 +78,7 @@ export class Camera {
   }
   cellAt(sx: number, sy: number): Cell | null {
     const { rows, columns, aspect } = this.shape
-    if (sx < this.clear.x && this.flat || sy < this.clear.y) return null
+    if (!this.bleed && (sx < this.clear.x && this.flat || sy < this.clear.y)) return null
     const at = this.meet(sx, sy)
     if (!at) return null
     const row = Math.floor(at.y / aspect), column = Math.floor(at.x)
@@ -93,11 +94,17 @@ export class Camera {
     return { left: Math.min(...all.map(({ x }) => x)), right: Math.max(...all.map(({ x }) => x)), top: Math.min(...all.map(({ y }) => y)), bottom: Math.max(...all.map(({ y }) => y)) }
   }
 
+  /** 땅 모형의 옆면만큼 아래가 더 보인다. 가운데에 놓으려고 올릴 거리다. */
+  private lower(lean: number, turn: number): Spot {
+    const drop = lean && this.land ? this.sunk * Math.tan(lean) / 2 : 0
+    return { x: drop * Math.sin(turn), y: drop * Math.cos(turn) }
+  }
+  private get sunk() { return this.land!.foot }
   private size(lean = this.lean.target, turn = this.turn.target) {
     const { rows, columns, aspect } = this.shape
     if (!lean || !this.land) return { w: columns, h: rows * aspect }
-    const around = this.land.plan.margin * AROUND, c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), wide = columns + around * 2, tall = rows * aspect + around * 2
-    return { w: wide * c + tall * s, h: (wide * s + tall * c) * Math.cos(lean) + (this.land.high - this.land.low) * this.rise.target / this.land.metres * Math.sin(lean) }
+    const around = this.land.plan.margin, c = Math.abs(Math.cos(turn)), s = Math.abs(Math.sin(turn)), wide = columns + around * 2, tall = rows * aspect + around * 2
+    return { w: wide * c + tall * s, h: (wide * s + tall * c) * Math.cos(lean) + ((this.land.high - this.land.low) * this.rise.target / this.land.metres + this.sunk) * Math.sin(lean) }
   }
   private scaleIn(room: { w: number; h: number }) {
     const { w, h } = this.size(), most = fitIn(room, this.shape)
@@ -115,14 +122,15 @@ export class Camera {
     return { width: w, height: h, at: (width: number, height: number) => {
       const made = Object.assign(new Camera(), { width, height, shape: this.shape, land: this.land }), { rows, columns, aspect } = this.shape
       made.lean.jump(LEAN); made.rise.jump(this.rise.target); made.zoom.jump(Math.log(width / w))
-      made.put({ x: columns / 2, y: rows * aspect / 2 }, width / 2, height / 2)
+      const down = this.lower(LEAN, 0)
+      made.put({ x: columns / 2 + down.x, y: rows * aspect / 2 + down.y }, width / 2, height / 2)
       return made
     } }
   }
   fit(instant = false) {
-    const k = Math.max(1e-4, this.fitScale), { rows, columns, aspect } = this.shape, { x, y } = this.pivot
+    const k = Math.max(1e-4, this.fitScale), { rows, columns, aspect } = this.shape, { x, y } = this.pivot, down = this.lower(this.lean.target, this.turn.target)
     this.fitted = true
-    this.moveTo(Math.log(k), columns / 2 - x / k, rows * aspect / 2 - y / k, instant)
+    this.moveTo(Math.log(k), columns / 2 + down.x - x / k, rows * aspect / 2 + down.y - y / k, instant)
   }
   private moveTo(zoom: number, x: number, y: number, instant = false) {
     this.anchor = this.glide = null

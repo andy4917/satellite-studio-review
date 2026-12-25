@@ -3,9 +3,11 @@ import type { LayerName } from '../state/study'
 import { NETWORK_COLOURS, STATUS_COLOURS, SUPPORT_COLOURS, type Rgb, type Scheme } from './colour'
 import type { GridSource } from './source'
 
-export const LAYERS: Record<LayerName, string> = {
-  value: '움직임', support: '값이 없는 이유', samples: '관측일 수', rmse: '직선과의 차이', network: '관측망', status: '값이 없는 이유', std: '표준편차', coherence: '일관성'
+const LAYERS: Record<Exclude<LayerName, 'value'>, string> = {
+  support: '값이 없는 이유', samples: '관측일 수', rmse: '추세선 오차', network: '관측일 연결', status: '값이 없는 이유', std: '표준편차', coherence: '긴밀도'
 }
+
+export const layerName = (layer: LayerName, unit: string) => layer !== 'value' ? LAYERS[layer] : unit === 'mm/year' ? '속도' : /^(mm|cm|m)$/.test(unit) ? '이동거리' : '값'
 
 interface Category { name: string; colours: Record<Scheme, Rgb> }
 const list = (names: string[], colours: Record<Scheme, Rgb[]>): Category[] => names.map((name, index) => ({ name, colours: { light: colours.light[index]!, dark: colours.dark[index]! } }))
@@ -20,15 +22,15 @@ export function whyEmpty(source: GridSource, row: number, column: number): strin
   if (support) return SUPPORTS[SUPPORT_ORDER[support]!].name
   if (status !== null) return VELOCITY_STATES[VELOCITY_ORDER[status]!].name
   if (network !== null && !NETWORKS[NETWORK_ORDER[network]!].usable) return NETWORKS[NETWORK_ORDER[network]!].name
-  return samples ? `관측일 ${samples}개로 부족` : null
+  return samples ? `관측일 부족 (${samples}일)` : null
 }
 
 export function wording(layer: LayerName, value: number, unit: string): string {
   const category = CATEGORIES[layer]?.[value]
   if (category) return category.name
-  if (layer === 'samples') return `관측일 ${value}개`
-  if (layer === 'rmse') return `직선과 ${num(value, 2)} mm 차이`
+  if (layer === 'samples') return `관측일 ${value}일`
+  if (layer === 'rmse') return `추세선 오차 ${num(value, 2)} mm`
   if (layer === 'std') return `원본 표준편차 ${num(value, 2)} ${unitName(unit)}`
-  if (layer === 'coherence') return `일관성 ${num(value, 2)}`
+  if (layer === 'coherence') return `긴밀도 ${num(value, 2)}`
   return `${signed(value, 2)} ${unitName(unit)}`
 }

@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { NETWORKS, num, place, signed, SUPPORTS, unit as unitName, VELOCITY_STATES } from '../engine/text'
 import type { AnyGrid } from '../map/grid'
-import { CATEGORIES, LAYERS, whyEmpty } from '../map/layers'
+import { CATEGORIES, layerName, whyEmpty } from '../map/layers'
 import type { GridSource } from '../map/source'
 import { clamp } from '../map/spring'
 import type { Cell, LayerName } from '../state/study'
@@ -17,8 +17,8 @@ interface Props { source: GridSource | null; layer: LayerName; grid: AnyGrid; se
 export function Cells(props: Props) {
   const { source, layer } = props, [order, setOrder] = useState<Order>('size'), kinds = CATEGORIES[layer]
   return <div className="cells">
-    {!source || source.count(layer) < source.tiles ? <p role="status">지도를 다 읽으면 표로 보여줍니다.</p> : <>
-      {!kinds && <Segmented label="순서" value={order} options={[{ value: 'size', label: '크기 순' }, { value: 'place', label: '위치 순' }]} onChange={setOrder} />}
+    {source && <>
+      {!kinds && <Segmented label="순서" value={order} options={[{ value: 'size', label: '값 순' }, { value: 'place', label: '위치 순' }]} onChange={setOrder} />}
       <Rows {...props} source={source} order={kinds ? 'place' : order} />
     </>}
   </div>
@@ -55,10 +55,10 @@ function Rows({ source, layer, grid, selected, order, onSelect }: Props & { sour
     event.preventDefault()
     pick(rank === null && Number.isFinite(step) ? base + Math.ceil(view.top / ROW) : clamp((rank ?? 0) + step, 0, total - 1))
   }
-  const kinds = CATEGORIES[layer], unit = kinds || layer === 'samples' || layer === 'coherence' ? '' : layer === 'rmse' ? 'mm' : unitName(source.unit), extras = layer === 'value' ? EXTRAS.filter((name) => source.layers.includes(name) && source.count(name) === source.tiles) : []
-  const { from, to } = drawnRows(view.top, view.room, rows), name = `${LAYERS[layer]} 표`
+  const kinds = CATEGORIES[layer], unit = kinds || layer === 'samples' || layer === 'coherence' ? '' : layer === 'rmse' ? 'mm' : unitName(source.unit), extras = layer === 'value' ? EXTRAS.filter((name) => source.layers.includes(name) && source.whole(name)) : []
+  const { from, to } = drawnRows(view.top, view.room, rows), title = layerName(layer, source.unit), name = `${title} 표`
   return <div ref={box} className="scroll" tabIndex={0} role="group" aria-label={name} aria-activedescendant={rank !== null && rank - base >= from && rank - base < to ? `${id}${rank}` : undefined} style={{ '--row': `${ROW}px` } as React.CSSProperties} onScroll={scrolled} onKeyDown={key}>
-    <div style={{ paddingTop: from * ROW, paddingBottom: (rows - to) * ROW }}><table aria-label={name} aria-rowcount={total + 1}><thead><tr><th>칸</th><th>{LAYERS[layer]}{unit && ` (${unit})`}</th>{extras.map((name) => <th key={name}>{LAYERS[name]}{name === 'rmse' ? ' (mm)' : name === 'std' && ` (${unit})`}</th>)}</tr></thead>
+    <div style={{ paddingTop: from * ROW, paddingBottom: (rows - to) * ROW }}><table aria-label={name} aria-rowcount={total + 1}><thead><tr><th>칸</th><th>{title}{unit && ` (${unit})`}</th>{extras.map((name) => <th key={name}>{layerName(name, unit)}{name === 'rmse' ? ' (mm)' : name === 'std' && ` (${unit})`}</th>)}</tr></thead>
       <tbody>{Array.from({ length: to - from }, (_, i) => {
         const row = base + from + i, cell = ranked ? ranked[row]! : row, at = { row: Math.floor(cell / grid.width), column: cell % grid.width }, value = source.at(layer, at.row, at.column)
         return <tr key={row} id={`${id}${row}`} aria-rowindex={row + 2} aria-selected={row === rank} onClick={() => pick(row)}><th scope="row">{place(at)}</th>

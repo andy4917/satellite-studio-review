@@ -1,12 +1,14 @@
 import type { Cell, LayerName, Overlay } from '../state/study'
-import { TILE } from './atlas'
 import { Camera, type Spot } from './camera'
 import { colour, type Rgb, type Scale, type Scheme } from './colour'
+import type { Earth } from './earth'
 import type { Insets } from './grid'
+import { Ground, type Reading } from './ground'
+import { namesOf } from './names'
 import type { Land } from './land'
 import { whyEmpty } from './layers'
 import { Marks, type History, type Labels, type Theme, type Voice, type Written } from './marks'
-import type { GridSource, Tile } from './source'
+import type { GridSource } from './source'
 import { clamp, ease, since, Spring } from './spring'
 import { surface, type Fault, type Look, type Paper } from './surface'
 
@@ -22,11 +24,14 @@ interface Shown { paint: Uint8Array; voices: Array<Voice | undefined> }
 const HAS = 255, EMPTY = 128
 
 const SMALL = 4096
-const FRONT = 280, ARRIVE = 200, OPEN = 280, UNCOVER = 200
-const PAST = 0.6, BEHIND = 0.7
+const FRONT = 420, OPEN = 280, UNCOVER = 200
+const BEHIND = 0.5, FORMER = 0.3
 const FINE = 2
-const SOFT = 0.12
+/** 목록에 놓이는 그림의 너비. 줄과 빗금은 이 크기에서 1px로 보이게 그린다. */
+const SHOWN = 440
 const MOVING_MS = 5
+/** 아직 바꾸지 않은 큰 지도는 파면이 어디에도 닿지 않은 것과 같다. */
+const NOWHERE = { x: -1, y: -1, radius: 0 }
 
 const probe = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true })!
 function pixel(css: string): [...Rgb, number] {
@@ -48,26 +53,22 @@ function paperOf(scheme: Scheme, inside: Element): { theme: Theme; paper: Paper 
   return found
 }
 
-function soften(g: CanvasRenderingContext2D, width: number, height: number) {
-  g.globalCompositeOperation = 'destination-in'
-  for (const [x, y] of [[width, 0], [0, height]] as const) {
-    const fall = g.createLinearGradient(0, 0, x, y)
-    ;[[0, 0], [SOFT, 1], [1 - SOFT, 1], [1, 0]].forEach(([at, alpha]) => fall.addColorStop(at!, `rgb(0 0 0 / ${alpha})`))
-    g.fillStyle = fall
-    g.fillRect(0, 0, width, height)
-  }
-}
-
 export class MapRenderer {
   onHover: (hover: Hover | null) => void = () => {}
   onBox: (box: { row: number; column: number; height: number; width: number }) => void = () => {}
   onView: (view: View) => void = () => {}
   onTurn: (turn: number) => void = () => {}
   onFault: (fault: Fault | null) => void = () => {}
+  onGround: (reading: Reading | null) => void = () => {}
 
   readonly camera = new Camera()
   private readonly surface = surface()
+  private readonly ground = new Ground(this.surface)
   private readonly marks: Marks
+  private grounded = false
+  private readonly laid = new Spring(0, 9)
+  private laidKey = ''
+  private reading: Reading | null = null
   private paper!: Paper
   private scheme: Scheme = 'light'
   private ratio = 1
@@ -77,43 +78,40 @@ export class MapRenderer {
   private layer: LayerName = 'value'
   private scales: [Scale, Scale] = [{ layer: 'value', limit: 0, scheme: 'light' }, { layer: 'value', limit: 0, scheme: 'light' }]
 
+  // 고른 칸에서 퍼지는 파면이 지나간 자리만 새 모습이 된다. 두 값 사이의 색은 어떤 값도 아니므로 만들지 않는다.
   private now: Shown | null = null
   private before: Shown | null = null
   private front: { at: number; row: number; column: number } | null = null
   private origin: Cell = { row: 0, column: 0 }
 
-  private born = new Float64Array(0)
-  private past = new Uint8Array(0)
-  private kept = new Uint8Array(0)
   private readonly waiting = new Set<number>()
-  private fade = PAST
-  private same = false
-  private stale = true
+  private held = false
+  private bare = false
+  private past = false
+  private basis = ''
+  private still = false
 
   private placeholder: Placeholder | null = null
   private cover: { gone: number | null } | null = null
-  private awaiting = false
   private readonly veil = new Spring(1)
   private opening: { at: number | null; from: Opening } | null = null
   private turned = 0
   private fault: Fault | null = null
   private frame = 0
   private last = 0
-  private wantKey = ''
 
   constructor(private readonly frameElement: HTMLElement, private readonly over: HTMLCanvasElement) {
     this.surface.reset()
     frameElement.prepend(this.surface.canvas)
     this.marks = new Marks(over.getContext('2d')!, this.camera)
     this.camera.onView = () => { this.onView({ scale: Math.exp(this.camera.zoom.target), fitted: this.camera.fitted }); this.invalidate() }
-    this.surface.onLost = () => { this.surface.shape(this.rows, this.columns, this.small); this.refill() }
+    this.surface.onLost = () => { this.ground.clear(); this.surface.shape(this.rows, this.columns, this.small); this.refill() }
+    this.ground.onChange = () => this.invalidate()
   }
 
   private get rows() { return this.camera.shape.rows }
   private get columns() { return this.camera.shape.columns }
   private get small() { return this.rows * this.columns <= SMALL }
-  private get down() { return Math.ceil(this.rows / TILE) }
-  private get across() { return Math.ceil(this.columns / TILE) }
 
   setTheme(scheme: Scheme, reduced: boolean) {
     const { theme, paper } = paperOf(scheme, this.frameElement)
@@ -122,7 +120,7 @@ export class MapRenderer {
     this.scheme = scheme
     this.camera.reduced = reduced
     this.scales[1] = { ...this.scales[1], scheme }
-    this.setScale({ ...this.scales[0], scheme })
+    this.dye(this.scales[0])
   }
 
   fresh(width: number, height: number, ratio: number) { Object.assign(this.camera, { width, height }); this.ratio = ratio }
@@ -158,68 +156,57 @@ export class MapRenderer {
     this.camera.shape = { rows, columns, aspect }
     this.camera.land = null
     this.surface.shape(rows, columns, this.small)
-    this.born = new Float64Array(this.down * this.across).fill(-1)
-    this.past = new Uint8Array(this.born.length)
-    this.kept = new Uint8Array(this.born.length)
+    this.held = this.past = false
     this.now = this.before = this.front = null
-    this.stale = true
     this.camera.fit(true)
   }
 
-  setSource(source: GridSource | null, origin: Cell | null, same = false) {
-    if (source === this.source) return
+  /** 다 읽은 지도를 받는다. basis가 앞과 같으면 값도 같으므로 움직임 없이 바꾼다. */
+  show(source: GridSource | null, scale: Omit<Scale, 'scheme'>, origin: Cell | null, basis: string) {
+    if (source === this.source && scale.layer === this.layer) return this.dye(scale)
     this.unsubscribe()
+    this.still = basis === this.basis && scale.layer === this.layer
+    this.basis = basis
     this.origin = origin ?? { row: (this.rows - 1) / 2, column: (this.columns - 1) / 2 }
-    this.same = same
     this.retire()
     this.source = this.marks.source = source
-    this.unsubscribe = source?.subscribe((tile, layer) => { if (tile && layer === this.layer) this.arrived(tile); else this.invalidate() }) ?? (() => {})
-    this.collect()
-  }
-  setLayer(layer: LayerName) {
-    if (layer === this.layer) return
-    this.same = false
-    this.retire()
-    this.layer = this.marks.layer = layer
-    this.collect()
+    this.layer = this.marks.layer = scale.layer
+    this.unsubscribe = source?.subscribe(() => this.invalidate()) ?? (() => {})
+    this.scales[0] = { ...scale, scheme: this.scheme }
+    this.take()
   }
   private retire() {
-    this.wantKey = ''
     this.waiting.clear()
     if (this.small) return
-    if (this.born.some((at) => at >= 0) && this.past.every((had, index) => !had || this.born[index]! >= 0)) {
-      this.surface.swap()
-      this.scales[1] = this.scales[0]
-      this.past = Uint8Array.from(this.born, (at) => at >= 0 ? 1 : 0)
-    }
-    this.surface.release(0)
-    this.kept = this.past.slice()
-    this.born.fill(-1)
-    this.fade = this.same ? 1 : PAST
-    this.stale = true
+    if (!this.held) { this.surface.release(0); return }
+    this.surface.release(1)
+    this.surface.swap()
+    this.scales[1] = this.scales[0]
+    this.held = false
+    this.past = true
   }
-  private collect() {
+  private take() {
     const { source } = this
-    if (source) for (let i = 0; i < source.tiles; i++) if (source.isLoaded(this.layer, i)) this.arrived(source.tile(i))
+    if (source && this.small) this.change(this.still)
+    else if (source) for (let index = 0; index < source.tiles; index++) this.waiting.add(index)
+    this.report()
     this.invalidate()
   }
   private refill() {
-    this.past.fill(0); this.kept.fill(0); this.born.fill(-1)
-    this.stale = true
+    this.held = this.past = false
     if (this.placeholder) this.setPlaceholder(this.placeholder)
-    if (this.small && this.now) this.surface.paint(0, this.now.paint)
     this.front = this.before = null
-    if (!this.small) this.collect()
+    if (!this.small) this.take()
+    else if (this.now) this.surface.paint(0, this.now.paint)
+    this.invalidate()
+  }
+  private dye(scale: Omit<Scale, 'scheme'>) {
+    const [{ limit, scheme }] = this.scales, changed = scale.limit !== limit || scheme !== this.scheme
+    this.scales[0] = { ...scale, scheme: this.scheme }
+    if (this.small && this.source && (changed || !this.now)) this.change(true)
     this.invalidate()
   }
 
-  setScale(scale: Scale) {
-    const { layer, limit, scheme } = this.scales[0], next = { ...scale, scheme: this.scheme }, changed = next.layer !== layer || next.limit !== limit || next.scheme !== scheme
-    this.scales[0] = next
-    if (this.small && this.source && (changed || !this.now)) this.change(next.layer === layer && this.now?.voices[0]?.source === this.source)
-    this.stale = true
-    this.invalidate()
-  }
   setInsets(next: Insets[], instant: boolean) {
     const { camera } = this
     if (JSON.stringify(next) === JSON.stringify(camera.insets)) return
@@ -234,8 +221,13 @@ export class MapRenderer {
     if (placeholder && !placeholder.relief) this.surface.show(placeholder.image, !this.small)
     this.invalidate()
   }
-  setAwaiting(awaiting: boolean) { this.awaiting = awaiting; this.invalidate() }
-  setFaded(faded: boolean) { this.veil.target = faded ? BEHIND : 1; if (this.camera.reduced) this.veil.jump(this.veil.target); this.invalidate() }
+  /** bare는 아직 보일 지도가 없다는 뜻이다. 지난번 그림만 흐리게 남기고 지명과 표시는 지도와 함께 나온다. */
+  setFaded(faded: boolean, bare: boolean) {
+    this.bare = bare
+    this.veil.target = bare ? this.placeholder ? FORMER : 0 : faded ? BEHIND : 1
+    if (this.camera.reduced || bare && !this.placeholder) this.veil.jump(this.veil.target)
+    this.invalidate()
+  }
   setHistory(history: History | null) { this.marks.history = history; this.invalidate() }
   setLand(land: Land | null, times: number) {
     const { camera } = this, up = !!land
@@ -244,6 +236,19 @@ export class MapRenderer {
     else if (up && camera.fitted) camera.fit()
     this.invalidate()
   }
+  setGround(earth: Earth | null, on: boolean) {
+    if (earth !== this.marks.earth) {
+      this.marks.earth = earth
+      this.marks.named = null
+      this.ground.foreign = false
+      if (earth) void namesOf(earth, this.rows, this.columns).then((named) => { if (earth === this.marks.earth) { this.marks.named = named; this.ground.foreign = !named.home; this.invalidate() } })
+    }
+    this.grounded = on && !!earth
+    if (this.grounded) this.ground.use(earth)
+    else this.ground.clear()
+    this.invalidate()
+  }
+  reground() { this.ground.retry() }
   setMarks(marks: { pins: Cell[]; reference: { cell: Cell; changed: boolean } | null; overlay: Overlay; labels: Labels }) { Object.assign(this.marks, marks); this.invalidate() }
   setSelected(cell: Cell | null) {
     const before = this.marks.selected
@@ -266,6 +271,15 @@ export class MapRenderer {
   place() {
     const { camera, cover, placeholder } = this, picture = camera.lean.target > 0 ? camera.portrait() : null
     return camera.place(picture ? picture.height / picture.width : cover ? placeholder!.shape : undefined)
+  }
+
+  /** 지금 창에서 지도가 보이는 자리. */
+  room(): Opening {
+    const { camera, rows, columns } = this, { x, y, w, h } = camera.clear
+    if (camera.fitted) return this.place()
+    if (!camera.flat) return { x, y, width: w, height: h }
+    const from = camera.project(0, 0), to = camera.project(columns, rows * camera.shape.aspect), left = clamp(from.x, x, x + w), top = clamp(from.y, y, y + h)
+    return { x: left, y: top, width: clamp(to.x, x, x + w) - left, height: clamp(to.y, y, y + h) - top }
   }
 
   hover(sx: number, sy: number) {
@@ -292,11 +306,6 @@ export class MapRenderer {
     this.invalidate()
   }
 
-  private arrived(tile: Tile) {
-    if (this.small) this.change(false); else this.waiting.add(tile.index)
-    this.report()
-    this.invalidate()
-  }
   private change(instant: boolean) {
     const cells = this.rows * this.columns, { source, layer } = this, plane = source?.planes[layer]?.dense(), scale = this.scales[0]
     if (!source || !plane || plane.length !== cells || !scale.limit) return
@@ -322,47 +331,46 @@ export class MapRenderer {
     return ease(since(at, now, FRONT)) * Math.hypot(Math.max(row + 1, this.rows - row) * this.camera.shape.aspect, Math.max(column + 1, this.columns - column))
   }
 
-  private demand() {
-    const { source, camera } = this
-    if (!source) return
-    const { left, right, top, bottom } = camera.seen, { aspect } = camera.shape, at = (value: number, count: number) => clamp(Math.floor(value / TILE), 0, count - 1)
-    const [c0, c1, r0, r1] = [at(left, source.across), at(right, source.across), at(top / aspect, source.down), at(bottom / aspect, source.down)], key = [this.layer, c0, c1, r0, r1].join()
-    if (key === this.wantKey) return
-    this.wantKey = key
-    const seen: Array<[number, number]> = [], near: Array<[number, number]> = []
-    for (let row = Math.max(0, r0 - 1); row <= Math.min(source.down - 1, r1 + 1); row++) for (let column = Math.max(0, c0 - 1); column <= Math.min(source.across - 1, c1 + 1); column++)
-      (row >= r0 && row <= r1 && column >= c0 && column <= c1 ? seen : near).push([row * source.across + column, Math.hypot(row - (r0 + r1) / 2, column - (c0 + c1) / 2)])
-    const order = (list: Array<[number, number]>) => list.sort((a, b) => a[1] - b[1]).map(([index]) => index)
-    source.want(this.layer, order(seen), order(near))
-  }
-
   private move(now: number) {
     const { source, layer } = this, plane = source?.planes[layer], from = performance.now()
-    if (!plane || !this.scales[0].limit) return
+    if (!plane || !this.waiting.size) return
     for (const index of this.waiting) {
       this.surface.store(plane, source!.tile(index))
       this.waiting.delete(index)
-      this.born[index] = this.camera.reduced || this.same && this.kept[index] ? now - ARRIVE : now
-      this.kept[index] = 0
-      this.stale = true
-      if (performance.now() - from > MOVING_MS) return
+      if (performance.now() - from > MOVING_MS) break
     }
+    if (this.waiting.size) return
+    this.held = true
+    this.front = this.still || this.camera.reduced || !this.past && this.placeholder ? null : { at: now, ...this.origin }
   }
-  private reveal(now: number): boolean {
-    if (this.small) return false
-    const busy = this.born.some((at) => at >= 0 && at > now - ARRIVE)
-    if (!busy && !this.stale) return false
-    const state = new Uint8Array(this.born.length * 2)
-    this.born.forEach((at, index) => { state[index * 2] = at < 0 ? 0 : Math.ceil(since(at, now, ARRIVE) * 255); state[index * 2 + 1] = this.kept[index]! * 255 })
-    this.surface.progress(state, this.across, this.down)
-    if (!this.kept.includes(1)) this.surface.release(1)
-    this.stale = busy
-    return busy
+
+  /** 배경 지도는 보이는 만큼만 읽어 칸의 좌표에 맞춰 한 장으로 깐다. 입체에서는 같은 장이 땅의 높이를 따라간다. */
+  private settle(dt: number): boolean {
+    const { ground, camera, laid } = this
+    if (this.grounded && !this.covered) {
+      const { left, right, top, bottom } = camera.seen, { aspect } = camera.shape, plan = camera.flat ? null : camera.land?.plan
+      const region = { left, right, top: top / aspect, bottom: bottom / aspect }
+      if (plan) Object.assign(region, { left: Math.max(left, plan.column), right: Math.min(right, plan.column + plan.columns * plan.step), top: Math.max(region.top, plan.row), bottom: Math.min(region.bottom, plan.row + plan.rows * plan.step / aspect) })
+      if (region.right > region.left && region.bottom > region.top) {
+        ground.look(region, Math.exp(camera.zoom.target), this.ratio)
+        const key = [region.left, region.right, region.top, region.bottom, camera.k, this.ratio, ground.times].join()
+        if (key !== this.laidKey) { this.laidKey = key; this.surface.lay(ground.over(region), region, (region.right - region.left) * camera.k * this.ratio, (region.bottom - region.top) * aspect * camera.k * this.ratio) }
+      }
+    }
+    const reading = this.grounded ? ground.reading : null
+    if (reading !== this.reading) this.onGround(this.reading = reading)
+    if (reading !== 'reading') { laid.target = reading === 'ready' ? 1 : 0; if (camera.reduced) laid.jump(laid.target) }
+    camera.bleed = laid.target > 0
+    const moving = laid.step(dt)
+    this.marks.grounded = laid.value
+    if (!this.grounded && !laid.value && this.laidKey) { ground.clear(); this.surface.clearEarth(); this.laidKey = '' }
+    return moving
   }
 
   invalidate() { if (!this.frame) this.frame = requestAnimationFrame((now) => { this.frame = 0; this.draw(now) }) }
   private draw(at: number) {
     if (!this.paper) return
+    // 크기를 바꾸며 바로 그린 다음에 오는 장면은 그보다 이른 시각을 들고 올 수 있다. 되돌아가면 움직이던 것이 뒤로 튄다.
     const now = Math.max(at, this.last), dt = Math.min(0.034, this.last ? (now - this.last) / 1000 : 0.016), { camera } = this
     this.last = now
     let opened: Opening | null = null
@@ -373,44 +381,43 @@ export class MapRenderer {
       if (t >= 1) { this.opening = null; camera.fit(true) }
     }
     const moving = camera.step(dt) || !!opened
-    if (!moving || this.born.every((born) => born < 0)) this.demand()
     this.move(now)
-    const arriving = this.reveal(now), veiled = this.veil.step(dt), covered = this.uncover(now), painting = this.paint(now, covered >= 1)
+    const veiled = [this.veil.step(dt), this.settle(dt)].some(Boolean), covered = this.uncover(now), painting = this.paint(now, covered >= 1)
     this.surface.canvas.style.opacity = String(this.veil.value)
     this.marks.corner = this.corner
-    this.marks.partial = !this.small && this.born.some((at) => at < 0)
     this.marks.clear(this.ratio)
     let marking = false
-    if (!this.covered && covered < 1) { this.marks.write((row, column, spot, half) => this.written(row, column, spot, half, now), this.veil.value); if (!opened) marking = this.marks.draw(now, dt, !moving) }
-    if (!this.covered && covered > 0) { const { x, y, width, height } = opened ?? this.place(), g = this.over.getContext('2d')!; g.globalAlpha = covered; g.drawImage(this.placeholder!.image, x, y, width, height); g.globalAlpha = 1 }
+    if (!this.covered && covered < 1 && !this.bare) { this.marks.write((row, column, spot, half) => this.written(row, column, spot, half, now), this.veil.value); if (!opened) marking = this.marks.draw(now, dt, !moving) }
+    if (!this.covered && covered > 0) { const { x, y, width, height } = opened ?? this.place(), g = this.over.getContext('2d')!; g.save(); g.globalAlpha = covered * this.veil.value; if (!this.placeholder!.relief) { g.beginPath(); g.roundRect(x, y, width, height, this.corner); g.clip() } g.drawImage(this.placeholder!.image, x, y, width, height); g.restore() }
     if (camera.turn.value !== this.turned) this.onTurn(this.turned = camera.turn.value)
     if (this.surface.fault !== this.fault) this.onFault(this.fault = this.surface.fault)
-    if (moving || arriving || veiled || painting || marking || this.waiting.size && this.scales[0].limit || this.cover?.gone) this.invalidate()
+    if (moving || veiled || painting || marking || this.waiting.size || this.cover?.gone) this.invalidate()
     else this.last = 0
   }
   private uncover(now: number): number {
     if (!this.cover) return 0
-    const read = this.small ? !!this.now : this.born.length > 0 && !this.waiting.size && !!this.source && this.source.progress(this.layer).total > 0 && this.source.progress(this.layer).read === this.source.progress(this.layer).total
-    if (this.cover.gone === null && read && !this.awaiting && !this.opening) this.cover.gone = now
+    if (this.cover.gone === null && (this.now || this.held) && !this.opening) this.cover.gone = now
     const left = this.cover.gone === null ? 1 : 1 - since(this.cover.gone, now, UNCOVER)
     if (!left) this.cover = null
     return left
   }
 
-  private get corner() { return this.small && this.camera.k > 40 && this.camera.flat ? 14 : 0 }
+  private get corner() { const { camera } = this; return clamp(camera.k / 4, 8, 14) * (camera.flat ? 1 : 1 - camera.raised) }
   private look(): Look {
-    const { small, camera: { k, shape: { aspect } }, front } = this, wide = small && k > 26, flat = this.placeholder && !this.placeholder.relief
+    const names = this.marks.readable ? 0 : this.laid.value, { small, camera: { k, shape: { aspect } }, front } = this, wide = small && k > 26, flat = this.placeholder && !this.placeholder.relief
     return {
-      painted: small, scales: this.scales, fade: this.fade, gap: small && k > 8 ? 1 : 0, corner: this.corner, hatch: wide ? 12 : 8,
-      front: front && this.before ? { x: front.column + 0.5, y: (front.row + 0.5) * aspect, radius: 0 } : null,
-      pictured: !!flat && (small ? !this.now : !this.kept.includes(1) && this.born.some((at) => at < 0 || at > this.last - ARRIVE))
+      painted: small, scales: this.scales, held: [this.held, this.past], gap: small && k > 8 ? 1 : 0, corner: this.corner, hatch: wide ? 12 : 8,
+      earth: this.laid.value > 0 ? { on: this.laid.value, names } : null,
+      front: front ? { x: front.column + 0.5, y: (front.row + 0.5) * aspect, radius: 0 } : small || this.held ? null : NOWHERE,
+      pictured: !!flat && !this.now && !this.held && !this.past
     }
   }
   private paint(now: number, hidden: boolean): boolean {
     if (this.front && now - this.front.at >= FRONT) this.front = this.before = null
+    if (this.held && this.past && !this.front) { this.surface.release(1); this.past = false }
     if (this.covered) return false
     const look = this.look()
-    if (look.front) look.front.radius = this.spread(now)
+    if (look.front && this.front) look.front.radius = this.spread(now)
     if (hidden) { this.surface.wipe(); return false }
     this.surface.draw(this.camera, look, this.paper, this.ratio)
     return !!this.front
@@ -418,7 +425,7 @@ export class MapRenderer {
   private written(row: number, column: number, at: Spot, half: { w: number; h: number }, now: number): Written | null {
     const { source, layer, front, before, camera } = this, i = row * this.columns + column
     if (!this.small) {
-      if (!source?.has(layer, row, column) || !this.scales[0].limit || this.born[Math.floor(row / TILE) * this.across + Math.floor(column / TILE)]! < 0) return null
+      if (!source || !this.held || front) return null
       const value = source.at(layer, row, column)
       return { voice: { source, layer }, ink: value === null ? null : colour(value, this.scales[0]), passing: false }
     }
@@ -438,16 +445,16 @@ export class MapRenderer {
 
   snapshot(longest: number): Snapshot | null {
     const { source, camera } = this
-    if (!source?.planes[this.layer] || source.count(this.layer) < source.tiles || this.waiting.size) return null
+    if (!source?.planes[this.layer] || this.waiting.size) return null
     const relief = camera.lean.target > 0, { rows, columns, aspect } = camera.shape
     if (relief && !camera.land) return null
     const from = relief ? camera.portrait() : { width: columns, height: rows * aspect, at: null }, shape = from.height / from.width
     const width = Math.round(shape > 1 ? longest / shape : longest), height = Math.max(1, Math.round(width * shape))
     const draw = (scheme: Scheme) => {
       const out = Object.assign(document.createElement('canvas'), { width, height }), g = out.getContext('2d')!
-      if (from.at) { g.drawImage(this.portray(from.at(width * FINE, height * FINE), scheme), 0, 0, width, height); soften(g, width, height) }
+      if (from.at) { g.imageSmoothingQuality = 'high'; g.drawImage(this.portray(from.at(SHOWN, SHOWN * shape), width * FINE / SHOWN, scheme), 0, 0, width, height) }
       else g.putImageData(this.flatten(scheme, width, height), 0, 0)
-      return out.toDataURL('image/webp', 0.9)
+      return out.toDataURL('image/webp', 0.86)
     }
     return { src: { light: draw('light'), dark: draw('dark') }, shape, relief }
   }
@@ -459,10 +466,10 @@ export class MapRenderer {
     }
     return image
   }
-  private portray(camera: Camera, scheme: Scheme) {
-    const scales = this.scales.map((scale) => ({ ...scale, scheme })) as [Scale, Scale], { small, now } = this, { width, height } = camera, out = new OffscreenCanvas(width, height)
+  private portray(camera: Camera, ratio: number, scheme: Scheme) {
+    const scales = this.scales.map((scale) => ({ ...scale, scheme })) as [Scale, Scale], { small, now } = this, width = Math.round(camera.width * ratio), height = Math.round(camera.height * ratio), out = new OffscreenCanvas(width, height)
     if (small && now) this.surface.paint(0, this.recolour(scheme))
-    const image = this.surface.capture(camera, { ...this.look(), scales, front: null, gap: 0, corner: 0, pictured: false }, paperOf(scheme, this.frameElement).paper, width, height)
+    const image = this.surface.capture(camera, { ...this.look(), scales, front: null, gap: 0, corner: 0, pictured: false, earth: null }, paperOf(scheme, this.frameElement).paper, ratio, width, height)
     if (small && now) this.surface.paint(0, now.paint)
     if (image) out.getContext('2d')!.putImageData(image, 0, 0)
     return out
@@ -472,5 +479,5 @@ export class MapRenderer {
     for (let i = 0; i < plane.length; i++) if (!Number.isNaN(plane[i]!)) paint.set(colour(plane[i]!, { ...this.scales[0], scheme }).map(Math.round), i * 4)
     return paint
   }
-  dispose() { cancelAnimationFrame(this.frame); this.unsubscribe(); this.surface.onLost = () => {}; this.surface.reset() }
+  dispose() { cancelAnimationFrame(this.frame); this.ground.onChange = () => {}; this.ground.clear(); this.unsubscribe(); this.surface.onLost = () => {}; this.surface.reset() }
 }

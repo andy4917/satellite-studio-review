@@ -106,7 +106,7 @@ export function sameConditions(a: Conditions, b: Conditions): boolean {
 export const periodOf = (c: Conditions) => c.measure === 'epoch' ? { measure: c.measure, start: null, end: c.end }
   : c.measure === 'change' ? { measure: c.measure, start: c.start, end: c.end }
   : { measure: c.measure, start: c.start, end: c.end, minimumSamples: c.minimumSamples, exclude: c.exclude.length ? [...c.exclude].sort() : null }
-/** 원본에 적힌 기준점을 연 영역의 칸 번호로 바꾼 것. 파일에는 늘 원본 격자의 번호로 적혀 있다. 영역 밖이면 'outside', 적혀 있지 않으면 null이다. */
+/** 원본의 기준점을 불러온 영역의 칸 번호로 바꾼 것. 파일에는 늘 원본 격자의 번호로 적혀 있다. 영역 밖이면 'outside', 적혀 있지 않으면 null이다. */
 export function nativeOf({ reference, grid, input }: Dataset): Cell | 'outside' | null {
   if (reference?.row == null || reference.column == null) return null
   const row = reference.row - (input.window?.row ?? 0), column = reference.column - (input.window?.column ?? 0)
@@ -289,7 +289,7 @@ export function follow(job: JobRecord): Promise<JobRecord> {
   watch.catch(() => {})
   return watch
 }
-export const addPin = () => set({ picking: { prompt: '비교할 칸을 누르세요', mode: 'cell', pick: (cell) => { set({ picking: null }); pin(cell) } } })
+export const addPin = () => set({ picking: { prompt: '비교할 칸 고르기', mode: 'cell', pick: (cell) => { set({ picking: null }); pin(cell) } } })
 type Submission = 'analysis.regions' | 'analysis.plates' | 'analysis.slope' | 'analysis.decompose' | 'study.compare'
 export async function submit<M extends Submission>(method: M, params: Omit<Methods[M]['params'], 'jobId' | 'projectId'>, from: Tool, name: string): Promise<JobRecord | null> {
   set({ refused: null, opened: null })
@@ -361,10 +361,10 @@ export async function cancelAll() {
 let checking: AbortController | null = null
 const tooMany = ({ datasetId, measure }: Conditions) => {
   const { height, width } = get().project!.datasets.find(({ id }) => id === datasetId)!.grid, { velocityMapCells, displacementMapCells } = useApp.getState().limits!, most = measure === 'velocity' ? velocityMapCells : displacementMapCells
-  return height * width > most ? `${MEASURES[measure].name}는 ${count(most)}칸까지 저장할 수 있습니다. 영역을 정해 자료를 다시 여세요.` : null
+  return height * width > most ? `저장하려면 ${count(most)}칸 이하로 영역을 줄이세요.` : null
 }
-export const cannotSave = ({ seen, conditions }: Pick<StudyStore, 'seen' | 'conditions'>, engine: string) => engine !== 'ready' ? '계산 엔진이 연결되면 저장할 수 있습니다.'
-  : (conditions && tooMany(conditions)) ?? (!seen || !conditions || !sameConditions(seen, conditions) ? '지도를 다 읽은 뒤에 저장할 수 있습니다.' : null)
+export const cannotSave = ({ seen, conditions }: Pick<StudyStore, 'seen' | 'conditions'>, engine: string) => engine !== 'ready' ? '계산 엔진이 연결되지 않았습니다.'
+  : (conditions && tooMany(conditions)) ?? (!seen || !conditions || !sameConditions(seen, conditions) ? '지도를 읽고 있습니다.' : null)
 export async function save(focused = false): Promise<JobRecord | null> {
   const { conditions, point, jobs, saving } = get()
   if (!conditions || (saving && saving.stage !== 'failed')) return null

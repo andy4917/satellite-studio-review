@@ -11,11 +11,12 @@ export type { Tile } from './plane'
 type Parts = Partial<Record<LayerName, Samples>>
 
 interface Reader {
-  read(tiles: Tile[], layer: LayerName, signal: AbortSignal): Promise<Parts[]>
-  batch(layer: LayerName): number
-  next?: Partial<Record<LayerName, LayerName>>
+  read(tiles: Tile[], part: LayerName, signal: AbortSignal): Promise<Parts[]>
+  batch(part: LayerName): number
+  part(layer: LayerName): LayerName
+  then?: LayerName
 }
-interface Batch { layer: LayerName; tiles: Set<number>; abort: AbortController }
+interface Batch { part: LayerName; tiles: Set<number>; abort: AbortController }
 
 export class GridSource {
   readonly planes: Partial<Record<LayerName, TilePlane>> = {}
@@ -23,12 +24,10 @@ export class GridSource {
   readonly down: number
   readonly tiles: number
   error: EngineError | null = null
-  private seen: number[] = []
-  private near: number[] = []
   private layer: LayerName = 'value'
   private readonly active = new Set<Batch>()
   private readonly refused = new Set<LayerName>()
-  private readonly listeners = new Set<(tile: Tile | null, layer: LayerName) => void>()
+  private readonly listeners = new Set<() => void>()
   private closed = false
 
   constructor(readonly key: string, readonly height: number, readonly width: number, readonly unit: string,
@@ -41,8 +40,10 @@ export class GridSource {
   tile(index: number): Tile { return tileAt(index, this.height, this.width) }
 
   isLoaded(layer: LayerName, index: number) { return this.planes[layer]?.blocks[index] !== undefined }
-  progress(layer: LayerName) { return { read: this.seen.filter((index) => this.isLoaded(layer, index)).length, total: this.seen.length } }
   count(layer: LayerName) { return this.planes[layer]?.count ?? 0 }
+  whole(layer: LayerName) { return this.count(layer) === this.tiles }
+  ready(layer: LayerName) { const { then } = this.reader; return this.whole('value') && this.whole(layer) && (!then || this.whole(then) || this.refused.has(then)) }
+  private needs(layer: LayerName) { return new Set([this.reader.part('value'), this.reader.part(layer)]) }
   has(layer: LayerName, row: number, column: number) {
     return this.isLoaded(layer, Math.floor(row / TILE) * this.across + Math.floor(column / TILE))
   }
@@ -51,64 +52,53 @@ export class GridSource {
     return value === undefined || Number.isNaN(value) ? null : value
   }
 
-  subscribe(listener: (tile: Tile | null, layer: LayerName) => void) {
+  subscribe(listener: () => void) {
     this.listeners.add(listener)
     return () => void this.listeners.delete(listener)
   }
 
-  want(layer: LayerName, seen: number[], near: number[] = []) {
-    const moved = layer !== this.layer || seen.length !== this.seen.length || seen.some((index, i) => index !== this.seen[i])
+  want(layer: LayerName) {
     this.layer = layer
-    this.seen = seen
-    this.near = near
-    this.refused.delete(layer)
-    const wanted = new Set(seen)
-    for (const batch of this.active) {
-      const useful = batch.layer === layer || batch.layer === this.reader.next?.[layer]
-      if (useful && [...batch.tiles].some((index) => wanted.has(index))) continue
-      batch.abort.abort()
-      this.active.delete(batch)
-    }
+    this.refused.clear()
+    const parts = this.needs(layer)
+    for (const batch of this.active) if (!parts.has(batch.part) && batch.part !== this.reader.then) { batch.abort.abort(); this.active.delete(batch) }
     this.pump()
-    if (moved) queueMicrotask(() => { if (!this.closed) this.tell(null, layer) })
   }
 
-  retry() { this.error = null; this.tell(null, this.layer); this.pump() }
-  private tell(tile: Tile | null, layer: LayerName) { this.listeners.forEach((listener) => listener(tile, layer)) }
+  retry() { this.error = null; this.tell(); this.pump() }
+  private tell() { this.listeners.forEach((listener) => listener()) }
 
   private pump() {
     if (this.closed || this.error) return
-    for (const layer of [this.layer, this.reader.next?.[this.layer]]) {
-      if (!layer || this.refused.has(layer)) continue
-      const busy = new Set([...this.active].filter((batch) => batch.layer === layer).flatMap((batch) => [...batch.tiles]))
-      const missing = (list: number[]) => list.filter((index) => !busy.has(index) && !this.isLoaded(layer, index))
-      const waiting = missing(this.seen), spare = missing(this.near)
-      const size = Math.max(1, this.reader.batch(layer))
+    const parts = this.needs(this.layer)
+    if (this.reader.then) parts.add(this.reader.then)
+    for (const part of parts) {
+      if (this.refused.has(part)) continue
+      const busy = new Set([...this.active].filter((batch) => batch.part === part).flatMap((batch) => [...batch.tiles])), waiting: number[] = []
+      for (let index = 0; index < this.tiles; index++) if (!busy.has(index) && !this.isLoaded(part, index)) waiting.push(index)
       while (waiting.length) {
         if (this.active.size >= 2) return
-        const chosen = waiting.splice(0, size)
-        if (size > 1) chosen.push(...spare.splice(0, size - chosen.length))
-        this.fetch(layer, chosen)
+        this.fetch(part, waiting.splice(0, Math.max(1, this.reader.batch(part))))
       }
     }
   }
 
-  private fetch(layer: LayerName, indices: number[]) {
-    const batch: Batch = { layer, tiles: new Set(indices), abort: new AbortController() }
+  private fetch(part: LayerName, indices: number[]) {
+    const batch: Batch = { part, tiles: new Set(indices), abort: new AbortController() }
     const tiles = indices.map((index) => this.tile(index))
     this.active.add(batch)
-    this.reader.read(tiles, layer, batch.abort.signal).then((answers) => {
+    this.reader.read(tiles, part, batch.abort.signal).then((answers) => {
       this.active.delete(batch)
       if (this.closed || batch.abort.signal.aborted) return
       answers.forEach((parts, i) => { for (const name of Object.keys(parts) as LayerName[]) this.store(name, tiles[i]!, parts[name]!) })
-      answers.forEach((parts, i) => { for (const name of Object.keys(parts) as LayerName[]) this.tell(tiles[i]!, name) })
+      this.tell()
       this.pump()
     }, (error: unknown) => {
       this.active.delete(batch)
       if (this.closed || isAbort(error) || batch.abort.signal.aborted) return
-      if (layer !== this.layer) { this.refused.add(layer); return }
-      this.error = asError(error)
-      this.tell(null, layer)
+      if (this.needs(this.layer).has(part)) this.error = asError(error); else this.refused.add(part)
+      this.tell()
+      this.pump()
     })
   }
 
@@ -153,7 +143,8 @@ export function previewSource(projectId: string, item: Dataset, conditions: Cond
   return new GridSource(`preview:${JSON.stringify(conditions)}`, item.grid.height, item.grid.width, velocity ? 'mm/year' : 'mm',
     ['value', 'support', 'samples', ...(velocity ? ['rmse' as const] : []), 'network'], {
       batch: windows,
-      read: (tiles, _layer, signal) => previews(projectId, item, conditions, tiles, signal, { onExample })
+      part: () => 'value',
+      read: (tiles, _part, signal) => previews(projectId, item, conditions, tiles, signal, { onExample })
     })
 }
 
@@ -167,12 +158,13 @@ export async function resultSource(projectId: string, jobId: string, item: Datas
   const versions = Object.fromEntries(await Promise.all(Object.entries(files).filter(([, path]) => path).map(async ([name, path]) => [name, (await call('geotiff.inspect', { path: path! }, { signal })).sourceVersion]))) as Partial<Record<LayerName, string>>
   const file = (name: LayerName, tile: Tile, signal: AbortSignal) => tiffWindow(files[name]!, versions[name]!, windowOf(tile), signal).then(({ values }) => values, (reason) => { throw asError(reason).code === 'source_changed' ? new EngineError('output_changed', '') : reason })
   return new GridSource(`result:${jobId}`, item.grid.height, item.grid.width, conditions.measure === 'velocity' ? 'mm/year' : 'mm', layers, {
-    batch: (layer) => layer === 'support' || layer === 'network' ? windows() : 1,
-    next: { value: 'support', samples: 'support', rmse: 'support' },
-    async read(tiles, layer, signal) {
-      if (layer === 'support' || layer === 'network') return previews(projectId, item, conditions, tiles, signal, 'reasons')
+    batch: (part) => part === 'support' ? windows() : 1,
+    part: (layer) => layer === 'samples' ? 'value' : layer === 'network' ? 'support' : layer,
+    then: 'support',
+    async read(tiles, part, signal) {
+      if (part === 'support') return previews(projectId, item, conditions, tiles, signal, 'reasons')
       return Promise.all(tiles.map(async (tile): Promise<Parts> => {
-        if (layer === 'rmse') return { rmse: await file('rmse', tile, signal) }
+        if (part === 'rmse') return { rmse: await file('rmse', tile, signal) }
         const [value, samples] = await Promise.all([file('value', tile, signal), file('samples', tile, signal)])
         return { value, samples }
       }))
@@ -189,7 +181,8 @@ export function velocitySource(input: VelocityRequest, report: VelocityReport): 
   return new GridSource(`velocity:${JSON.stringify([input, report.sources])}`, height, width, 'mm/year',
     ['value', 'status', ...(report.hasSourceStd ? ['std' as const] : []), ...(input.coherencePath ? ['coherence' as const] : [])], {
       batch: windows,
-      async read(tiles, _layer, signal) {
+      part: () => 'value',
+      async read(tiles, _part, signal) {
         const answers = await call('raster.velocityWindows', { input, sources: report.sources, windows: tiles.map(windowOf) }, { signal, background: true })
         return answers.map(({ values, support, sourceStd, temporalCoherence }) => ({
           value: values, status: support.map((name, index) => VELOCITY_ORDER.indexOf(name === 'numeric' && values[index] === 0 ? 'zero' : name)),
@@ -202,7 +195,8 @@ export function velocitySource(input: VelocityRequest, report: VelocityReport): 
 export function tiffSource(path: string, { grid, unit, sourceVersion }: GeoRasterInfo): GridSource {
   return new GridSource(`tiff:${path}:${sourceVersion}`, grid.height, grid.width, unit, ['value'], {
     batch: () => 1,
-    read: (tiles, _layer, signal) => Promise.all(tiles.map(async (tile) => ({ value: (await tiffWindow(path, sourceVersion, windowOf(tile), signal)).values })))
+    part: () => 'value',
+    read: (tiles, _part, signal) => Promise.all(tiles.map(async (tile) => ({ value: (await tiffWindow(path, sourceVersion, windowOf(tile), signal)).values })))
   })
 }
 

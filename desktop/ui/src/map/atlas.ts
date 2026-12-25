@@ -27,7 +27,7 @@ export function windowsOf(rows: number, columns: number, most: number): Window[]
 export class TileSlots {
   readonly address: Int32Array
   readonly fixed: Float32Array
-  capacity = 0
+  get count() { return this.next }
   private next = 0
 
   constructor(count: number) {
