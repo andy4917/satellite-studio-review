@@ -219,7 +219,11 @@ public sealed partial class Workspace : IDisposable
 
     internal static void CheckRedirect(string path)
     {
-        if ((Directory.Exists(path) || File.Exists(path)) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+        FileAttributes attributes;
+        try { attributes = File.GetAttributes(path); }
+        catch (FileNotFoundException) { return; }
+        catch (DirectoryNotFoundException) { return; }
+        if ((attributes & FileAttributes.ReparsePoint) != 0)
             throw new InvalidDataException("Workspace records cannot be redirected.");
     }
 

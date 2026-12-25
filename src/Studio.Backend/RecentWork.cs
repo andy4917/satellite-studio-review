@@ -57,28 +57,41 @@ public sealed partial class Jobs
     {
         if (query.Limit is < 1 or > 200) throw new ArgumentOutOfRangeException(nameof(query));
         var index = _workspace.List(token);
-        return _workspace.Indexed(IndexScope.Jobs, LargeHistory(index, token), token, catalog => Recent(index, query, catalog, token));
+        var small = SmallHistory(index.Projects.Length, i => History(index.Projects[i].Id, token));
+        return _workspace.Indexed(IndexScope.Jobs, small is null, token, catalog => Recent(index, query, catalog, token, small));
     }
 
-    private bool LargeHistory(ProjectIndex index, CancellationToken token)
+    private IEnumerable<(Guid Id, string Path)> History(Guid projectId, CancellationToken token)
     {
-        if (index.Projects.Length >= Workspace.ProjectIndexThreshold) return true;
-        int left = Workspace.JobIndexThreshold;
-        foreach (var item in index.Projects)
+        token.ThrowIfCancellationRequested();
+        string root = _workspace.JobsDirectory(projectId);
+        if (!Directory.Exists(root)) yield break;
+        foreach (string path in Directory.EnumerateDirectories(root))
         {
             token.ThrowIfCancellationRequested();
-            string root = _workspace.JobsDirectory(item.Id);
-            if (Directory.Exists(root)) left -= Directory.EnumerateDirectories(root)
-                .Where(path => Workspace.RecordId(path) != Guid.Empty).Take(left).Count();
-            if (left == 0) return true;
+            var id = Workspace.RecordId(path);
+            if (id != Guid.Empty) yield return (id, path);
         }
-        return false;
+    }
+
+    internal static (Guid Id, string Path)[][]? SmallHistory(int projects, Func<int, IEnumerable<(Guid Id, string Path)>> folders)
+    {
+        if (projects >= Workspace.ProjectIndexThreshold) return null;
+        var small = new (Guid, string)[projects][];
+        int left = Workspace.JobIndexThreshold;
+        for (int i = 0; i < small.Length; i++)
+        {
+            small[i] = folders(i).Take(left).ToArray();
+            left -= small[i].Length;
+            if (left == 0) return null;
+        }
+        return small;
     }
 
     private static DateTimeOffset TimeOf(JobRecord job) => job.FinishedUtc ?? job.StartedUtc ?? job.CreatedUtc;
 
     private (DateTimeOffset Stamp, JobRecord? Record) ReadActivity(WorkspaceCatalog? catalog,
-        DirectoryInfo dir, Guid projectId, Guid jobId)
+        string dir, Guid projectId, Guid jobId)
     {
         lock (_gate)
         {
@@ -86,9 +99,9 @@ public sealed partial class Jobs
             if (catalog is null || _active.ContainsKey(key) || _unwritten.ContainsKey(key))
                 return Direct();
 
-            if (File.GetAttributes(dir.FullName).HasFlag(FileAttributes.ReparsePoint))
+            if (File.GetAttributes(dir).HasFlag(FileAttributes.ReparsePoint))
                 throw new InvalidDataException("Workspace records cannot be redirected.");
-            string path = Path.Combine(dir.FullName, "job.json");
+            string path = Path.Combine(dir, "job.json");
             string failure = FailurePath(path);
             JobRecord? loaded = null;
             if (!File.Exists(failure) && ReadStamp() is { } stamp)
@@ -113,55 +126,52 @@ public sealed partial class Jobs
         }
     }
 
-    private RecentIndex Recent(ProjectIndex index, RecentQuery query, WorkspaceCatalog? catalog, CancellationToken token)
+    private RecentIndex Recent(ProjectIndex index, RecentQuery query, WorkspaceCatalog? catalog, CancellationToken token,
+        (Guid Id, string Path)[][]? small = null)
     {
         List<RecentProject> projects = [];
         PriorityQueue<RecentJob, (DateTimeOffset, Guid)> recent = new();
-        foreach (var item in index.Projects)
+        for (int i = 0; i < index.Projects.Length; i++)
         {
             token.ThrowIfCancellationRequested();
+            var item = index.Projects[i];
             Project? project = null;
             var activity = _workspace.LastActivity(item);
-            string root = _workspace.JobsDirectory(item.Id);
             int unreadable = 0;
-            if (Directory.Exists(root))
+            foreach (var (id, dir) in small is null ? History(item.Id, token) : small[i])
             {
-                foreach (var dir in new DirectoryInfo(root).EnumerateDirectories())
+                token.ThrowIfCancellationRequested();
+                try
                 {
-                    token.ThrowIfCancellationRequested();
-                    if (!Guid.TryParseExact(dir.Name, "N", out var id) || id == Guid.Empty) continue;
-                    try
+                    var (stamp, loaded) = ReadActivity(catalog, dir, item.Id, id);
+                    if (stamp > activity) activity = stamp;
+                    if (recent.Count >= query.Limit && recent.TryPeek(out _, out var first) &&
+                        (stamp, id).CompareTo(first) <= 0) continue;
+                    var job = loaded ?? Get(item.Id, id);
+                    var args = job.Parameters;
+                    StudyPoint? focus = null;
+                    StudyReference? relativeTo = null;
+                    if (job.Process == "study.run")
                     {
-                        var (stamp, loaded) = ReadActivity(catalog, dir, item.Id, id);
-                        if (stamp > activity) activity = stamp;
-                        if (recent.Count >= query.Limit && recent.TryPeek(out _, out var first) &&
-                            (stamp, id).CompareTo(first) <= 0) continue;
-                        var job = loaded ?? Get(item.Id, id);
-                        var args = job.Parameters;
-                        StudyPoint? focus = null;
-                        StudyReference? relativeTo = null;
-                        if (job.Process == "study.run")
-                        {
-                            if (!args.TryGetProperty("draft", out var draft) || draft.ValueKind != JsonValueKind.Object)
-                                throw new InvalidDataException("Missing saved study settings.");
-                            args = draft;
-                            if (args.TryGetProperty("focus", out var picked))
-                                focus = picked.Deserialize<StudyPoint>(StudioJson.ReadOptions);
-                            if (args.TryGetProperty("relativeTo", out var basis))
-                                relativeTo = basis.Deserialize<StudyReference>(StudioJson.ReadOptions);
-                        }
-                        var dataset = args.TryGetProperty("datasetId", out var source) && source.TryGetGuid(out var key)
-                            ? (project ??= _workspace.Open(item.Id)).Datasets.FirstOrDefault(d => d.Id == key) : null;
-                        Period? period = args.TryGetProperty("period", out var p) ? p.Deserialize<Period>(StudioJson.ReadOptions) : null;
-                        Orbit? orbit = dataset is null ? null : Studies.ParseOrbit(dataset.Reference?.OrbitDirection);
-                        recent.Enqueue(new(item.Id, item.Name, id, job.Process, stamp, job.Status,
-                            dataset?.Id, period, orbit, focus, relativeTo), (stamp, id));
-                        if (recent.Count > query.Limit) recent.Dequeue();
+                        if (!args.TryGetProperty("draft", out var draft) || draft.ValueKind != JsonValueKind.Object)
+                            throw new InvalidDataException("Missing saved study settings.");
+                        args = draft;
+                        if (args.TryGetProperty("focus", out var picked))
+                            focus = picked.Deserialize<StudyPoint>(StudioJson.ReadOptions);
+                        if (args.TryGetProperty("relativeTo", out var basis))
+                            relativeTo = basis.Deserialize<StudyReference>(StudioJson.ReadOptions);
                     }
-                    catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
-                        or JsonException or InvalidOperationException)
-                    { unreadable++; }
+                    var dataset = args.TryGetProperty("datasetId", out var source) && source.TryGetGuid(out var key)
+                        ? (project ??= _workspace.Open(item.Id)).Datasets.FirstOrDefault(d => d.Id == key) : null;
+                    Period? period = args.TryGetProperty("period", out var p) ? p.Deserialize<Period>(StudioJson.ReadOptions) : null;
+                    Orbit? orbit = dataset is null ? null : Studies.ParseOrbit(dataset.Reference?.OrbitDirection);
+                    recent.Enqueue(new(item.Id, item.Name, id, job.Process, stamp, job.Status,
+                        dataset?.Id, period, orbit, focus, relativeTo), (stamp, id));
+                    if (recent.Count > query.Limit) recent.Dequeue();
                 }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
+                    or JsonException or InvalidOperationException)
+                { unreadable++; }
             }
             if (catalog is not null) catalog.Unreadable += unreadable;
             projects.Add(new(item, activity, unreadable));

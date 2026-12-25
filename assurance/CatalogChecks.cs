@@ -4,6 +4,66 @@ using Studio.Backend;
 
 internal static class CatalogChecks
 {
+    private static void CheckHistory(StringReader transcript)
+    {
+        int tested = 0;
+        void Check(params int[] sizes)
+        {
+            int visited = 0;
+            static (Guid, string) Entry(int i, int j) =>
+                (new Guid(i + 1, (short)j, 0, 0, 0, 0, 0, 0, 0, 0, 0), $"{i}/{j}");
+            IEnumerable<(Guid, string)> Read(int i)
+            {
+                for (int j = 0; j < sizes[i]; j++)
+                {
+                    visited++;
+                    yield return Entry(i, j);
+                }
+            }
+            var result = Jobs.SmallHistory(sizes.Length, Read);
+            var actual = $"H {sizes.Length} {sizes.Sum()} {(result is null ? 0 : 1)} {visited}";
+            if (transcript.ReadLine() != actual) throw new InvalidDataException($"catalog_history_bounds {tested}: {actual}");
+            if (result is not null)
+            {
+                if (result.Length != sizes.Length) throw new InvalidDataException("catalog_project_count");
+                for (int i = 0; i < sizes.Length; i++)
+                    if (!result[i].SequenceEqual(Enumerable.Range(0, sizes[i]).Select(j => Entry(i, j))))
+                        throw new InvalidDataException("catalog_folder_order");
+            }
+            tested++;
+        }
+
+        int[] sizes = [0, 1, 127, 128, 255, 256, 257];
+        Check();
+        foreach (int a in sizes)
+        {
+            Check(a);
+            foreach (int b in sizes)
+            {
+                Check(a, b);
+                foreach (int c in sizes) Check(a, b, c);
+            }
+        }
+        foreach (int n in new[] { 63, 64, 65 })
+        {
+            Check(new int[n]);
+            Check(Enumerable.Repeat(1, n).ToArray());
+        }
+        long seed = 4917;
+        int Next() => (int)(seed = seed * 48271 % 2147483647);
+        for (int run = 0; run < 512; run++)
+        {
+            int[] counts = new int[Next() % 70];
+            for (int i = 0; i < counts.Length; i++)
+            {
+                int data = Next();
+                counts[i] = data % 41 == 0 ? 257 : data % 9;
+            }
+            Check(counts);
+        }
+        if (tested != 918) throw new InvalidDataException("catalog_history_length");
+    }
+
     private static void CheckWaiting(Workspace workspace)
     {
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(LeanRunner.Cancellation);
@@ -36,6 +96,7 @@ internal static class CatalogChecks
         var (text, audit) = await LeanRunner.Run("Catalog.lean");
         string[] required =
         [
+            "WorkspaceIndex.bounded WorkspaceIndex.BoundedHistory WorkspaceIndex.history WorkspaceIndex.remaining Classical.choice Quot.sound propext",
             "WorkspaceIndex.noInversion WorkspaceIndex.Ordered WorkspaceIndex.useIndex",
             "WorkspaceIndex.rollback WorkspaceIndex.NoCommit WorkspaceIndex.publish",
             "WorkspaceIndex.projectOnly WorkspaceIndex.KeepJobs WorkspaceIndex.publish WorkspaceIndex.refresh",
@@ -56,11 +117,8 @@ internal static class CatalogChecks
                 throw new InvalidDataException($"catalog_proof_audit {proofs[i]}");
         }
 
-        string root = Directory.CreateTempSubdirectory("satsonar-catalog-").FullName;
-        string db = Path.Combine(root, WorkspaceCatalog.FileName);
-        string[] files = ["", Path.Combine(root, "one.json"), Path.Combine(root, "two.json")];
-        Guid project = Guid.NewGuid(), job = Guid.NewGuid();
         using var transcript = LeanRunner.Replay(text);
+        CheckHistory(transcript);
         foreach (var large in new[] { false, true })
             foreach (var writing in new[] { false, true })
             {
@@ -68,6 +126,11 @@ internal static class CatalogChecks
                 if (transcript.ReadLine() != $"{(large ? 1 : 0)} {(writing ? 1 : 0)} {(use ? 1 : 0)}")
                     throw new InvalidDataException("catalog_lock_order");
             }
+
+        string root = Directory.CreateTempSubdirectory("satsonar-catalog-").FullName;
+        string db = Path.Combine(root, WorkspaceCatalog.FileName);
+        string[] files = ["", Path.Combine(root, "one.json"), Path.Combine(root, "two.json")];
+        Guid project = Guid.NewGuid(), job = Guid.NewGuid();
         int count = 0;
         try
         {
@@ -160,6 +223,6 @@ internal static class CatalogChecks
             if (Directory.Exists(projects)) Directory.Delete(projects);
             Directory.Delete(root);
         }
-        Console.WriteLine($"PASS · {required.Length} catalog checks · {count} SQLite transitions, 4 lock decisions and wait cancellation.");
+        Console.WriteLine($"PASS · {required.Length} catalog checks · {count} SQLite transitions, 918 history scans, 4 lock decisions and wait cancellation.");
     }
 }
