@@ -49,15 +49,32 @@ public static partial class GeoRaster
         CancellationToken token = default, string? sourceVersion = null)
     {
         ArgumentNullException.ThrowIfNull(consume);
+        VisitCore(path, consume, token, sourceVersion, 0);
+    }
+
+    /// <summary>Each returned slice is valid until the next read or the end of this visit.</summary>
+    public static void VisitBuffered(string path, int capacity, Action<GeoRasterInfo, Func<RasterWindow, Memory<double>>> consume,
+        CancellationToken token = default, string? sourceVersion = null)
+    {
+        ArgumentNullException.ThrowIfNull(consume);
+        if (capacity is < 1 or > MaxWindowPixels) throw new ArgumentOutOfRangeException(nameof(capacity));
+        VisitCore(path, (info, read) => consume(info, w => read(w).AsMemory(0, w.Height * w.Width)),
+            token, sourceVersion, capacity);
+    }
+
+    private static void VisitCore(string path, Action<GeoRasterInfo, Func<RasterWindow, double[]>> consume,
+        CancellationToken token, string? sourceVersion, int capacity)
+    {
         Read(path, token, (band, info) =>
         {
+            var scratch = capacity > 0 ? new Scratch(capacity) : null;
             bool active = true;
             try
             {
                 consume(info, window =>
                 {
                     ObjectDisposedException.ThrowIf(!active, band);
-                    return ReadValues(band, info, window, token);
+                    return ReadValues(band, info, window, token, scratch);
                 });
             }
             finally { active = false; }
@@ -65,24 +82,38 @@ public static partial class GeoRaster
         }, sourceVersion);
     }
 
-    private static double[] ReadValues(Band band, GeoRasterInfo info, RasterWindow window, CancellationToken token)
+    private sealed class Scratch(int size)
+    {
+        internal readonly int Capacity = size;
+        private double[] _values = [];
+        private byte[] _mask = [];
+
+        internal double[] Values(int size) =>
+            size <= _values.Length ? _values : _values = new double[_values.Length == 0 ? size : Capacity];
+
+        internal byte[] Mask(int size) =>
+            size <= _mask.Length ? _mask : _mask = new byte[_mask.Length == 0 ? size : Capacity];
+    }
+
+    private static double[] ReadValues(Band band, GeoRasterInfo info, RasterWindow window, CancellationToken token,
+        Scratch? scratch = null)
     {
         token.ThrowIfCancellationRequested();
         var (row, column, height, width) = window;
-        if (!window.Fits(info.Grid.Height, info.Grid.Width) || (long)width * height > MaxWindowPixels)
+        if (!window.Fits(info.Grid.Height, info.Grid.Width) || (long)width * height > (scratch?.Capacity ?? MaxWindowPixels))
             throw new ArgumentOutOfRangeException(nameof(window), "Window exceeds the source grid or tile limit.");
-        var raw = new double[height * width];
+        var raw = scratch?.Values(height * width) ?? new double[height * width];
         Check(band.ReadRaster(column, row, width, height, raw, width, height, 0, 0));
         byte[]? mask = null;
         var flags = band.GetMaskFlags();
         if (flags != GdalConst.GMF_ALL_VALID && flags != GdalConst.GMF_NODATA)
         {
-            mask = new byte[raw.Length];
+            mask = scratch?.Mask(height * width) ?? new byte[raw.Length];
             using var maskBand = band.GetMaskBand();
             CheckBlockSize(maskBand);
             Check(maskBand.ReadRaster(column, row, width, height, mask, width, height, 0, 0));
         }
-        for (int i = 0; i < raw.Length; i++)
+        for (int i = 0; i < height * width; i++)
             if (!double.IsFinite(raw[i]) || raw[i] == info.NoDataValue || mask?[i] == 0) raw[i] = double.NaN;
         token.ThrowIfCancellationRequested();
         return raw;

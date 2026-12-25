@@ -41,6 +41,10 @@ $engine = '.\engine\SatSonar.Engine.exe'
 
 높이는 변위와 별개입니다. 로컬 자료의 수직 기준을 확인했다면 `terrain.inspect`, `terrain.window`, `terrain.preview`의 지형 입력에 `verticalDatum`을 지정하세요. 예를 들어 [Copernicus DEM의 원래 정표고](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM.html)는 `egm2008`, ASTER GDEM V003은 `egm96`입니다. 타원체 높이로 변환된 자료에는 해당 타원체 기준을 사용하세요. 수직 기준을 알 수 없으면 `unspecified`로 둡니다. 엔진은 지정한 기준을 기록하며 지오이드 사이의 높이 변환은 수행하지 않습니다.
 
+`terrain.inspect`가 단위를 `auto`로 반환하면 제공처의 설명에서 단위를 확인한 뒤 입력에 지정합니다. 한 번에 읽는 모든 창에는 같은 검사에서 받은 `sourceVersion`을 보냅니다. 파일이나 동반 자료의 변경으로 `source_changed`를 받으면 이전 조각을 버리고 다시 검사합니다. 이 표지는 내용을 장기간 비교하는 해시가 아닙니다.
+
+`terrain.window`는 목표 격자의 칸 가운데를 읽고 요청한 순서로 높이를 돌려줍니다. 원본 격자를 크게 축소할 때는 가까운 표본을 묶고, 멀리 떨어진 표본은 필요한 이웃만 읽습니다. HDF5를 읽는 순서가 달라져도 결과는 목표 행과 열 순서로 돌아옵니다. 쌍선형 보간에서 가중치가 있는 이웃이 하나라도 비었으면 해당 높이는 `null`입니다. 높이 0은 유효한 값입니다.
+
 ## V11 자료를 이용하는 경우
 
 1. `v11 inspect "<project.json>"`으로 목록과 항목 키를 확인합니다. 외부 자료가 자동으로 열리지 않거나 읽을 수 있는 시계열이 하나도 없으면 실패 코드와 함께 목록이 나올 수 있습니다.

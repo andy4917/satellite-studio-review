@@ -135,6 +135,7 @@ internal static class Hdf
     {
         private readonly H5DatasetAccess _access = new(ChunkCache: ChunkCache.DefaultReadingChunkCacheFactory());
         internal IH5Dataset Data => data;
+        internal H5DatasetAccess Access => _access;
 
         internal double[] Read(RasterWindow tile, int? epoch = null)
         {
@@ -175,11 +176,22 @@ internal static class Hdf
 
     /// <summary>One bounded, reusable decode buffer for a single numeric dataset.
     /// PureHDF reads the source type. A double dataset needs no conversion array.</summary>
-    internal sealed class SeriesBuffer(IH5Dataset data, int capacity, SeriesChunk? chunk)
+    internal sealed class SeriesBuffer(IH5Dataset data, int capacity, SeriesChunk? chunk, H5DatasetAccess? access = null)
     {
         private Array? _source;
         private double[]? _converted;
         internal int Capacity => capacity;
+
+        internal double[] ReadPlane(RasterWindow tile)
+        {
+            int count = checked(tile.Height * tile.Width);
+            var selection = new HyperslabSelection(2, [(ulong)tile.Row, (ulong)tile.Column],
+                [(ulong)tile.Height, (ulong)tile.Width]);
+            return ReadPlane(selection, count);
+        }
+
+        internal double[] ReadPlane(Selection selection, int count) =>
+            Numeric(data.Type, null, data, selection, this, count);
 
         internal ReadOnlySpan<double> Read(RasterWindow tile, int first, int days)
         {
@@ -192,7 +204,7 @@ internal static class Hdf
         internal T[] Decode<T>(Selection selection, int count) where T : unmanaged
         {
             var raw = (T[])(_source ??= new T[capacity]);
-            ((NativeDataset)data).Read(chunk?.Access ?? new H5DatasetAccess(), raw.AsSpan(0, count), selection);
+            ((NativeDataset)data).Read(chunk?.Access ?? access ?? new H5DatasetAccess(), raw.AsSpan(0, count), selection);
             return raw;
         }
 

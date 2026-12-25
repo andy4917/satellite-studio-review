@@ -67,10 +67,10 @@ internal sealed class TerrainSurface
             height * display.HeightScale + dz / 1000 * display.DisplacementScale);
     }
 
-    internal void Collect(RasterWindow tile, double[] values, double[] dest, CancellationToken token)
+    internal void Collect(RasterWindow tile, ReadOnlySpan<double> values, double[] dest, CancellationToken token)
     {
         int row = tile.Row - _area.Row, col = tile.Column - _area.Column;
-        if (row < 0 || col < 0 || row > _area.Height - tile.Height || col > _area.Width - tile.Width ||
+        if (!tile.Fits(_grid.Height, _grid.Width) || row < 0 || col < 0 || row > _area.Height - tile.Height || col > _area.Width - tile.Width ||
             tile.Width * (long)tile.Height != values.Length)
             throw new InvalidDataException("A terrain strip falls outside the selected area.");
         for (int i = 0; i < values.Length; i++)
@@ -95,12 +95,14 @@ internal sealed class TerrainSurface
         var vertex = new int[Heights.Length];
         for (int i = 0; i < vertex.Length; i++)
         {
+            if ((i & 8191) == 0) token.ThrowIfCancellationRequested();
             bool dem = double.IsFinite(Heights[i]);
             bool measured = (Motion == null || double.IsFinite(Motion[i])) && (East == null || double.IsFinite(East[i]));
             if (!dem) badDem++;
             if (!measured) badMotion++;
             vertex[i] = dem && measured ? n++ : -1;
         }
+        token.ThrowIfCancellationRequested();
         if (n == 0)
             throw new DomainException("terrain_no_overlap", "No selected samples share valid terrain and observation data.");
 

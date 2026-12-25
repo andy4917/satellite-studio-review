@@ -20,6 +20,7 @@ try
     await WorkflowChecks.RunAsync();
     await RegionEvidenceChecks.Run();
     await WireChecks.Run();
+    await TerrainChecks.Run();
     LeanRunner.Cancellation.ThrowIfCancellationRequested();
     return 0;
 }
